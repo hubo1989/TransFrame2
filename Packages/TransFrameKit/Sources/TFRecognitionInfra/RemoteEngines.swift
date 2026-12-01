@@ -351,11 +351,14 @@ public struct RecognitionEngineFactory: RecognitionEngineProviding {
     private let transport: any HTTPTransport
     private let secrets: SecretReader
     private let os: OSVersion
+    private let preparation: VisionTextPreparation
 
-    public init(transport: any HTTPTransport, secrets: @escaping SecretReader, os: OSVersion = .current) {
+    public init(transport: any HTTPTransport, secrets: @escaping SecretReader, os: OSVersion = .current,
+                preparation: VisionTextPreparation = VisionTextPreparation()) {
         self.transport = transport
         self.secrets = secrets
         self.os = os
+        self.preparation = preparation
     }
 
     public func descriptors(for settings: SettingsSnapshot) -> [EngineDescriptor] {
@@ -402,7 +405,7 @@ public struct RecognitionEngineFactory: RecognitionEngineProviding {
         guard descriptor.requirements.isSupported(on: os) else { return nil }
         let secrets = secrets
         switch id {
-        case .visionText: return VisionTextEngine(descriptor: descriptor)
+        case .visionText: return VisionTextEngine(descriptor: descriptor, preparation: preparation)
         case .visionDocument: return VisionDocumentEngine(descriptor: descriptor)
         case .paddleLocal: return PaddleLocalEngine(descriptor: descriptor, settings: settings.recognition.paddle)
         case .paddleCloud:

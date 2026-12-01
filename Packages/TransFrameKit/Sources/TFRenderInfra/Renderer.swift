@@ -26,8 +26,8 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
         }
         Bitmap.flip(context, height: plan.canvas.height)
         draw(plan, base: base, in: context)
-        guard let image = context.makeImage() else { throw .render(.contextUnavailable) }
-        return PixelImage(cgImage: image, scale: plan.scale)
+        guard let image = PixelImage(bitmap: context, scale: plan.scale) else { throw .render(.contextUnavailable) }
+        return image
     }
 
     public func draw(_ plan: RenderPlan, base: PixelImage, in context: CGContext) {

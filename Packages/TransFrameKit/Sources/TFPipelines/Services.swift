@@ -99,7 +99,16 @@ public struct RenderService: RenderWorkflow {
     public func image(of session: DocumentSession, purpose: RenderPurpose) async throws(AppError) -> PixelImage {
         let plan = try planner.plan(for: session, purpose: purpose)
         let start = ContinuousClock.now
-        let image = try await executor.image(for: plan, base: session.baseImage)
+        let base = session.baseImage.cgImage
+        let image: PixelImage
+        if case .analysisInput = purpose, plan.layers.count == 1, case .base(let source, _) = plan.layers[0],
+           source == session.imageBounds, plan.canvas == session.baseImage.pixelSize,
+           base.colorSpace?.model == .rgb, base.bitsPerComponent == 8, base.bitsPerPixel == 32, base.alphaInfo == .premultipliedLast {
+            // The plan has already resolved the input policy. Crops, decorations and privacy masks still go through the renderer.
+            image = session.baseImage
+        } else {
+            image = try await executor.image(for: plan, base: session.baseImage)
+        }
         performance.record(PerformanceSample(budget: Budget.renderExecute, duration: .now - start, scale: Int(plan.scale)))
         return image
     }

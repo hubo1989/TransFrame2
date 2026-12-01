@@ -36,6 +36,19 @@ struct OverlayStyleTests {
         #expect(style.monospaced == false)
     }
 
+    @Test func croppedSamplerMatchesFullImageAtEdgesAndWithDocumentOffset() throws {
+        let image = TestImages.pattern(width: 200, height: 61).cgImage
+        let whole = try #require(StyleSampler.Pixels(image))
+        let origin = DocumentPoint(x: 40, y: 70)
+        for box in [CGRect(x: 97.5, y: 31.5, width: 61, height: 12), CGRect(x: -3, y: 49, width: 30, height: 15)] {
+            let expected = try #require(whole.colors(in: box))
+            let document = analysis(["example"], box: DocumentRect(box.offsetBy(dx: origin.x, dy: origin.y)))
+            let styled = StyleSampler.annotate(document, image: image, origin: origin, appBundleID: nil)
+            #expect(styled.segments[0].style?.background == expected.background)
+            #expect(styled.segments[0].style?.foreground == expected.foreground)
+        }
+    }
+
     @Test func terminalAppsAndCodeAreMonospaced() {
         let fromTerminal = StyleSampler.annotate(analysis(["hello there"]), image: terminalImage(), origin: DocumentPoint(x: 0, y: 0),
                                                  appBundleID: "com.apple.Terminal")

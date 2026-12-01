@@ -108,6 +108,7 @@ public actor DocumentSessionStore: SessionManaging {
 
     private struct Entry {
         var session: DocumentSession
+        var baseFingerprint: ContentHash?
         var analysisRevision = 0
         var undo: [EditTransaction] = []
         var redo: [EditTransaction] = []
@@ -118,6 +119,7 @@ public actor DocumentSessionStore: SessionManaging {
     }
 
     private var entries: [SessionID: Entry] = [:]
+    private let recentFingerprints = ResultCache<ContentHash>(maxCount: 64, maxBytes: 8192) { _ in 128 }
     private let composer: any FrameComposing
     private let clock: @Sendable () -> Date
 
@@ -157,6 +159,25 @@ public actor DocumentSessionStore: SessionManaging {
     public func snapshot(of id: SessionID) async throws(AppError) -> DocumentSession {
         guard let entry = entries[id] else { throw .cancelled }
         return entry.session
+    }
+
+    /// Only the immutable, whole base image has a reusable digest. A crop or a rendered privacy mask always hashes its own pixels.
+    func inputFingerprint(_ image: PixelImage, in id: SessionID) async -> ContentHash {
+        if let entry = entries[id], entry.session.baseImage.cgImage === image.cgImage, let digest = entry.baseFingerprint { return digest }
+        let isBase = entries[id]?.session.baseImage.cgImage === image.cgImage
+        let digest = await Self.hashPixels(image, recent: isBase ? recentFingerprints : nil)
+        if entries[id]?.session.baseImage.cgImage === image.cgImage, !digest.sha256.isEmpty { entries[id]?.baseFingerprint = digest }
+        return digest
+    }
+
+    @concurrent private static func hashPixels(_ image: PixelImage, recent: ResultCache<ContentHash>?) async -> ContentHash {
+        guard image.pixelSize.pixelCount >= 4_000_000, let recent, let key = await CacheKey.parallelBitmapKey(image) else {
+            return CacheKey.fingerprint(image)
+        }
+        if let known = await recent.value(for: key) { return known }
+        let digest = CacheKey.fingerprint(image)
+        if !digest.sha256.isEmpty { await recent.store(digest, for: key) }
+        return digest
     }
 
     public func snapshots(of id: SessionID) async -> AsyncStream<DocumentSession> {
@@ -266,7 +287,9 @@ public actor DocumentSessionStore: SessionManaging {
         guard entries[id] != nil else { return }
         if var entry = entries[id] {
             let previous = entry.session.analysis
+            let base = entry.session.baseImage.cgImage
             body(&entry.session)
+            if entry.session.baseImage.cgImage !== base { entry.baseFingerprint = nil }
             if previous != entry.session.analysis {
                 entry.analysisRevision += 1
                 Self.pruneStaleRevisions(&entry)

@@ -52,6 +52,18 @@ final class CompositionRoot {
     let codec = ImageCodec()
     let files = FileExporter()
     let sessions = DocumentSessionStore(composer: FrameComposer())
+    private let visionPreparation = VisionTextPreparation()
+
+    func prepareScreenshotOCR() async {
+        guard settings.recognition.ocrEngine == .visionText || settings.recognition.analysisProvider == .vision else { return }
+        let start = ContinuousClock.now
+        do {
+            try await visionPreparation.prepareAtLaunch(hints: settings.languages.capture.source.map { [$0] } ?? [])
+            performance.record(PerformanceSample(budget: "vision-preparation", duration: .now - start, engine: EngineID.visionText.raw))
+        } catch {
+            if !Task.isCancelled { logger.log(.error, category: "recognition", "Vision text preparation failed") }
+        }
+    }
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -96,7 +108,7 @@ final class CompositionRoot {
         let transport = transport
         let credentials = credentials
         let secrets: @Sendable (CredentialRef) async throws(AppError) -> String? = { ref throws(AppError) in try await credentials.secret(for: ref) }
-        let detector = LocalSensitiveContentDetector()
+        let detector = LocalSensitiveContentDetector(preparation: visionPreparation)
         let guardian = PrivacyGuard(detector: detector)
         let uploader = ImageUploader(transport: transport, secrets: secrets)
         let translationEngines = TranslationEngineFactory(transport: transport, secrets: secrets)
@@ -109,7 +121,7 @@ final class CompositionRoot {
         )
         let colorPick = ColorPickService(sampler: ScreenColorSampler(), pasteboard: pasteboard, history: history)
         let capture = CaptureService(snapshotter: snapshotter, blocks: LocalContentBlockDetector(), performance: performance)
-        let recognitionEngines = RecognitionEngineFactory(transport: transport, secrets: secrets)
+        let recognitionEngines = RecognitionEngineFactory(transport: transport, secrets: secrets, preparation: visionPreparation)
         let recognition = RecognitionService(
             sessions: sessions, render: render, engines: recognitionEngines, guardian: guardian, performance: performance
         )

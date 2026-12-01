@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import os
 import TFDomain
 
 /// Samples each segment's background and text colour from the analysis input, and marks fixed-width sources, so in-place
@@ -14,20 +15,44 @@ public enum StyleSampler {
 
     /// `origin` is the document position of the image's top-left pixel.
     public static func annotate(_ result: AnalysisResult, image: CGImage, origin: DocumentPoint, appBundleID: String?) -> AnalysisResult {
-        guard let pixels = Pixels(image) else { return result }
+        annotate(result, image: image, origin: origin, appBundleID: appBundleID, colorCache: nil)
+    }
+
+    typealias Colors = (background: RGBA, foreground: RGBA)
+    struct Palette: Sendable {
+        let boxes: [CGRect]
+        let colors: [Colors?]
+    }
+    typealias ColorCache = OSAllocatedUnfairLock<Palette?>
+
+    static func annotate(_ result: AnalysisResult, image: CGImage, origin: DocumentPoint, appBundleID: String?, colorCache: ColorCache?) -> AnalysisResult {
+        guard !result.segments.isEmpty else { return result }
+        let boxes = result.segments.map { $0.box.raw.offsetBy(dx: -origin.x, dy: -origin.y) }
+        let colors: [Colors?]
+        if let saved = colorCache?.withLock({ $0 }), saved.boxes == boxes {
+            colors = saved.colors
+        } else {
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            // Only the text and its 2 px colour-sampling ring need conversion from the monitor profile to sRGB.
+            let sampleRect = boxes.reduce(CGRect.null) { $0.union($1) }.integral.insetBy(dx: -2, dy: -2).intersection(bounds)
+            if sampleRect.isEmpty {
+                colors = Array(repeating: nil, count: boxes.count)
+            } else {
+                let crop = sampleRect == bounds ? nil : image.cropping(to: sampleRect)
+                guard let pixels = Pixels(crop ?? image) else { return result }
+                let offset = crop == nil ? .zero : sampleRect.origin
+                colors = boxes.map { pixels.colors(in: $0.offsetBy(dx: -offset.x, dy: -offset.y)) }
+            }
+            colorCache?.withLock { $0 = Palette(boxes: boxes, colors: colors) }
+        }
         let appIsMonospaced = appBundleID.map(monospacedApps.contains) ?? false
-        let segments = result.segments.map { segment -> TextSegment in
-            let rect = segment.box.raw.offsetBy(dx: -origin.x, dy: -origin.y)
-            let colors = pixels.colors(in: rect)
+        var styled = result
+        styled.segments = zip(result.segments, colors).map { segment, colors in
             let monospaced = appIsMonospaced || segment.kind.isCode || CodeLines.looksLikeCode(segment.text)
             let base = segment.style ?? SegmentStyleHint()
             return segment.with(style: base.with(foreground: colors?.foreground, background: colors?.background, monospaced: monospaced))
         }
-        return AnalysisResult(
-            id: result.id, session: result.session, inputRevision: result.inputRevision, inputFingerprint: result.inputFingerprint,
-            region: result.region, segments: segments, blocks: result.blocks, excluded: result.excluded, languages: result.languages,
-            provenance: result.provenance
-        )
+        return styled
     }
 
     /// RGBA8 copy of an image in sRGB, top-left origin.

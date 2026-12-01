@@ -4,6 +4,12 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+## 0.0.003 — 2026-12-01
+
+- Prepare Apple Vision in the background at launch and reduce repeated image processing when reading text from screenshots.
+- Retry a failed Vision request once, with cancellation support.
+- Reread clipped text around large-image tile boundaries and keep complete lines when merging the results.
+
 ## 0.0.002 — 2026-11-24
 
 - Make the window under the pointer easier to see in region capture and use ScreenCaptureKit when Quartz returns no candidates.

@@ -6,6 +6,7 @@ import TFDomain
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var root: CompositionRoot?
     private var pendingOpenURLs: [URL] = []
+    private var ocrPreparation: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchInstant = ContinuousClock.now
@@ -13,12 +14,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let root = CompositionRoot(environment: environment)
         self.root = root
         root.coordinator.start(launchedAt: launchInstant)
+        if !environment.isSmokeTest, !environment.isUITest {
+            ocrPreparation = Task(priority: .utility) { await root.prepareScreenshotOCR() }
+        }
         installMainMenu(localizer: root.localizer)
         for url in pendingOpenURLs { root.coordinator.route(.openImage(url)) }
         pendingOpenURLs.removeAll()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ocrPreparation?.cancel()
         root?.coordinator.shutdown()
     }
 

@@ -9,8 +9,7 @@ history.
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-> **Status: 0.0.1 preview.** Feature-complete against the 1.x parity list in [`SPEC.md`](SPEC.md), but young. Please report what
-> breaks.
+> **[Download the latest release](https://github.com/hubo1989/TransFrame2/releases/latest).** Please report issues on GitHub.
 
 ## Requirements
 

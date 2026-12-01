@@ -7,7 +7,7 @@ TransFrame 2 是一款菜单栏应用：按下快捷键的瞬间冻结屏幕，�
 
 [English](README.md) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [安全](SECURITY.md)
 
-> **状态：0.0.1 预览版。** 已按 [`SPEC.md`](SPEC.md) 的 1.x 对等清单实现全部功能，但仍然年轻，遇到问题请提 Issue。
+> **[下载最新版](https://github.com/hubo1989/TransFrame2/releases/latest)。** 遇到问题请在 GitHub 提交 Issue。
 
 ## 系统要求
 
