@@ -78,7 +78,7 @@ public enum ImageTiling {
             let recognized = try await engine.recognize(PixelImage(cgImage: crop, scale: image.scale), hints: hints, detail: detail)
             parts.append((tile, recognized))
         }
-        var strips: [Seam] = []
+        var strips: [(Seam, RawRecognition)] = []
         for seam in seams(parts, maxEdge: maxEdge) {
             if Task.isCancelled { throw AppError.cancelled }
             guard let crop = image.cgImage.cropping(to: seam.rect) else { continue }
@@ -88,10 +88,9 @@ public enum ImageTiling {
             let strip = try await engine.recognize(
                 PixelImage(cgImage: try shrunk(crop, width: width, height: height), scale: image.scale * Double(zoom.x)), hints: hints, detail: detail
             )
-            parts.append((seam.rect, strip))
-            strips.append(Seam(rect: seam.rect, vertical: seam.vertical, cut: seam.cut, zoom: zoom))
+            strips.append((Seam(rect: seam.rect, vertical: seam.vertical, cut: seam.cut, zoom: zoom), strip))
         }
-        return merge(parts, seams: strips)
+        return merge(parts, strips: strips)
     }
 
     /// The crop at the given size. A strip that fits the engine's limit is used as it is; a longer one is scaled down.
@@ -233,15 +232,12 @@ public enum ImageTiling {
 
     // MARK: - Merging
 
-    /// Offsets tile observations into the full image and drops duplicates from the shared bands. A part named in
-    /// `seams` was read around a cut: its whole lines take the place of the fragments the tiles saw of them.
-    public static func merge(_ parts: [(CGRect, RawRecognition)], seams: [Seam] = []) -> RawRecognition {
+    /// Offsets tile observations into the full image and drops duplicates from the shared bands.
+    /// Each strip carries its own reading, even when it covers the same rectangle as a tile or another strip.
+    public static func merge(_ parts: [(CGRect, RawRecognition)], strips: [(Seam, RawRecognition)] = []) -> RawRecognition {
         var merged = Merge(parts: parts)
-        for (tile, raw) in parts where !seams.contains(where: { $0.rect == tile }) { merged.absorb(tile, raw, seam: nil) }
-        for seam in seams {
-            guard let part = parts.first(where: { $0.0 == seam.rect }) else { continue }
-            merged.absorb(part.0, part.1, seam: seam)
-        }
+        for (tile, raw) in parts { merged.absorb(tile, raw, seam: nil) }
+        for (seam, raw) in strips { merged.absorb(seam.rect, raw, seam: seam) }
         return merged.finish()
     }
 

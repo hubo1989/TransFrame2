@@ -33,7 +33,7 @@ struct ImageTilingTests {
     private func box(_ observation: RawObservation) -> CGRect { observation.box.raw }
 
     /// Left tile x 1497..1997, right tile x 1952 (its edge)..2066: the line at x 1497..2102 is cut.
-    private var cutLine: (tiles: [(CGRect, RawRecognition)], seam: ImageTiling.Seam, strip: CGRect) {
+    private var cutLine: (tiles: [(CGRect, RawRecognition)], seam: ImageTiling.Seam) {
         let tiles: [(CGRect, RawRecognition)] = [
             (left, lines(
                 ("任务 TF-3000已完成，等待复核后归档到季", CGRect(x: 1497, y: 70, width: 500, height: 32)),
@@ -41,7 +41,7 @@ struct ImageTilingTests {
             (right, lines(("小季度报表", CGRect(x: 0, y: 66, width: 114, height: 34)))),
         ]
         let seam = ImageTiling.Seam(rect: CGRect(x: 1465, y: 34, width: 633, height: 100), vertical: true, cut: 1952...2000)
-        return (tiles, seam, seam.rect)
+        return (tiles, seam)
     }
 
     @Test func linesCrossingACutGetAStripThatHoldsThemWhole() {
@@ -104,14 +104,14 @@ struct ImageTilingTests {
 
     @Test func stripLinesReplaceBothHalvesOfACutLine() {
         let fixture = cutLine
-        let parts = fixture.tiles + [(fixture.strip, lines(
+        let strip = lines(
             ("任务 TF-3000已完成，等待复核后归档到季度报表", CGRect(x: 32, y: 36, width: 569, height: 34)),
             // Read the same as the left tile: already present.
             ("Job TF-3002 completed", CGRect(x: 55, y: 79, width: 279, height: 29)),
             // Cut by the strip's own top edge: left to the tiles.
             ("季", CGRect(x: 32, y: 0, width: 50, height: 9)),
-        ))]
-        let merged = ImageTiling.merge(parts, seams: [fixture.seam])
+        )
+        let merged = ImageTiling.merge(fixture.tiles, strips: [(fixture.seam, strip)])
         #expect(merged.observations.map(\.text) == ["任务 TF-3000已完成，等待复核后归档到季度报表", "Job TF-3002 completed"])
         #expect(box(merged.observations[0]) == CGRect(x: 1497, y: 70, width: 569, height: 34))
         #expect(box(merged.observations[1]) == CGRect(x: 1520, y: 113, width: 279, height: 29))
@@ -128,7 +128,8 @@ struct ImageTilingTests {
         ]
         #expect(ImageTiling.merge(tiles).observations.map(\.text) == ["Job TF-", "TF-4050 completed"])
         let seam = ImageTiling.seams(tiles, maxEdge: 2000)[0]
-        let merged = ImageTiling.merge(tiles + [(seam.rect, lines(("Job TF-4050 completed", CGRect(x: 32, y: 32, width: 283, height: 29))))], seams: [seam])
+        let strip = lines(("Job TF-4050 completed", CGRect(x: 32, y: 32, width: 283, height: 29)))
+        let merged = ImageTiling.merge(tiles, strips: [(seam, strip)])
         #expect(merged.observations.map(\.text) == ["Job TF-4050 completed"])
         #expect(box(merged.observations[0]) == CGRect(x: 1907, y: 1811, width: 283, height: 29))
     }
@@ -145,21 +146,28 @@ struct ImageTilingTests {
         let seam = try #require(ImageTiling.seams(tiles, maxEdge: 2000).first)
         #expect(seam.rect == CGRect(x: 1875, y: 1779, width: 344, height: 93))
         let strip = lines(("Job TF-4050 completed", CGRect(x: 32, y: 32, width: 283, height: 29)))
-        let merged = ImageTiling.merge(tiles + [(seam.rect, strip)], seams: [seam])
+        let merged = ImageTiling.merge(tiles, strips: [(seam, strip)])
         #expect(Set(merged.observations.map(\.text)) == ["Job TF-4040 completed", "Job TF-4050 completed", "Job TF-4060 completed"])
     }
 
+    @Test func aStripThatSharesATileRectKeepsBothReadings() {
+        let tiles = [(left, lines(("First reading", CGRect(x: 400, y: 90, width: 115, height: 20)))), (right, lines())]
+        let seam = ImageTiling.Seam(rect: left, vertical: true, cut: 1952...2000)
+        let strip = lines(("Recovered text", CGRect(x: 1800, y: 140, width: 140, height: 20)))
+        let merged = ImageTiling.merge(tiles, strips: [(seam, strip)])
+        #expect(merged.observations.map(\.text) == ["First reading", "Recovered text"])
+    }
+
     @Test func aReadingTheTileGotWholeIsKeptOverTheStrip() {
-        let whole = cutLine.strip
         let variant = lines(("Job TF-3002 completec", CGRect(x: 55, y: 79, width: 279, height: 29)))
-        let kept = ImageTiling.merge(cutLine.tiles + [(whole, variant)], seams: [cutLine.seam])
+        let kept = ImageTiling.merge(cutLine.tiles, strips: [(cutLine.seam, variant)])
         #expect(kept.observations.map(\.text) == ["任务 TF-3000已完成，等待复核后归档到季", "Job TF-3002 completed", "小季度报表"])
     }
 
     @Test func aStripLineThatHoldsLessThanTheTileLeavesTheTilesReading() {
         // The strip split the line where the left tile's fragment ends, and read less of the end than the right tile did.
         let end = lines(("度报表", CGRect(x: 532, y: 36, width: 69, height: 34)))
-        let merged = ImageTiling.merge(cutLine.tiles + [(cutLine.strip, end)], seams: [cutLine.seam])
+        let merged = ImageTiling.merge(cutLine.tiles, strips: [(cutLine.seam, end)])
         #expect(merged.observations.map(\.text) == ["任务 TF-3000已完成，等待复核后归档到季", "Job TF-3002 completed", "小季度报表"])
     }
 
@@ -182,7 +190,7 @@ struct ImageTilingTests {
             ("Job TF-4050 completed", CGRect(x: 1688, y: 32, width: 283, height: 29)),
             ("Job TF-4056 completed", CGRect(x: 1688, y: 265, width: 283, height: 26)),
             ("任务 TF-4055已完成", CGRect(x: 1688, y: 225, width: 244, height: 32)))
-        let merged = ImageTiling.merge(tiles + [(seam.rect, strip)], seams: [seam])
+        let merged = ImageTiling.merge(tiles, strips: [(seam, strip)])
         #expect(merged.observations.map(\.text) == ["Job TF-4050 completed", "Job TF-4056 completed", "任务 TF-4055已完成"])
         #expect(box(merged.observations[1]) == CGRect(x: 1907, y: 2044, width: 283, height: 26))
         #expect(box(merged.observations[2]) == CGRect(x: 1907, y: 2004, width: 244, height: 32))
@@ -206,9 +214,8 @@ struct ImageTilingTests {
                 ("任务 TF-3000已完成，等待复核后归档到季", CGRect(x: 1497, y: 70, width: 500, height: 32)),
                 ("Job TF-3002 completed", CGRect(x: 1520, y: 113, width: 279, height: 29))), box: CGRect(x: 1497, y: 70, width: 500, height: 72))),
             (right, paragraph(lines(("小季度报表", CGRect(x: 0, y: 66, width: 114, height: 34))), box: CGRect(x: 0, y: 66, width: 114, height: 34))),
-            (cutLine.strip, strip),
         ]
-        let merged = ImageTiling.merge(parts, seams: [cutLine.seam])
+        let merged = ImageTiling.merge(parts, strips: [(cutLine.seam, strip)])
         // The right tile's paragraph lost its only line and the strip's figure lost its clipped line.
         #expect(merged.blocks == [
             RawBlock(kind: .paragraph, box: frame(CGRect(x: 1497, y: 70, width: 500, height: 72))),
@@ -223,11 +230,11 @@ struct ImageTilingTests {
             (left, paragraph(lines(("任务 TF-3000已完成，等待复核后归档到季", CGRect(x: 1497, y: 70, width: 500, height: 32))),
                              box: CGRect(x: 1497, y: 70, width: 500, height: 32))),
             (right, paragraph(lines(("小季度报表", CGRect(x: 0, y: 66, width: 114, height: 34))), box: CGRect(x: 0, y: 66, width: 114, height: 34))),
-            (cutLine.strip, paragraph(
-                lines(("任务 TF-3000已完成，等待复核后归档到季度报表", CGRect(x: 32, y: 36, width: 569, height: 34))),
-                box: CGRect(x: 32, y: 36, width: 569, height: 34))),
         ]
-        let merged = ImageTiling.merge(parts, seams: [cutLine.seam])
+        let strip = paragraph(
+            lines(("任务 TF-3000已完成，等待复核后归档到季度报表", CGRect(x: 32, y: 36, width: 569, height: 34))),
+            box: CGRect(x: 32, y: 36, width: 569, height: 34))
+        let merged = ImageTiling.merge(parts, strips: [(cutLine.seam, strip)])
         #expect(merged.blocks == [RawBlock(kind: .paragraph, box: frame(CGRect(x: 1497, y: 70, width: 569, height: 34)))])
         #expect(merged.observations.map(\.blockIndex) == [0])
     }
