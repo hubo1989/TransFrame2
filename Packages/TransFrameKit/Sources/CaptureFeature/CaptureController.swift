@@ -33,6 +33,7 @@ final class CaptureController: OverlayViewDelegate {
     let toolbarModel = ToolbarModel()
     private var creating: Task<SessionID?, Never>?
     private var pendingSelectionAction: Task<Void, Never>?
+    private let blockDetection = CaptureBlockDetection()
     private var finished = false
     /// Last toolbar placement; the panel is only moved when the selection or the toolbar size changes.
     private var toolbarPlacement: ToolbarPlacement?
@@ -92,15 +93,6 @@ final class CaptureController: OverlayViewDelegate {
             guard event.keyCode == 53 else { return }
             Task { @MainActor in self?.cancel() }
         }
-        // Content blocks (local Vision text regions) are only snap candidates with window detection on.
-        if selection.snapsToWindows {
-            Task { [weak self] in
-                guard let self, let frames = self.frames else { return }
-                let blocks = await self.deps.capture.contentBlocks(in: frames)
-                self.selection.setBlocks(blocks)
-                self.refresh()
-            }
-        }
     }
 
     private func recordFrozenVisible(_ frames: FrozenFrameSet) {
@@ -111,7 +103,8 @@ final class CaptureController: OverlayViewDelegate {
     }
 
     private func refresh() {
-        guard !overlays.isEmpty else { return }
+        guard !overlays.isEmpty, let frames else { return }
+        blockDetection.update(for: selection, frames: frames, capture: deps.capture) { [weak self] in self?.refresh() }
         let showHandles = selection.phase == .selected && !selection.isLocked
         let showMagnifier = selection.phase != .selected
         let hex = showMagnifier ? overlays.lazy.compactMap { $0.hex(at: self.selection.pointer) }.first : nil
@@ -571,6 +564,7 @@ extension CaptureController {
     private func finish() {
         guard !finished else { return }
         finished = true
+        blockDetection.cancel()
         pendingSelectionAction?.cancel()
         pendingSelectionAction = nil
         creating?.cancel()

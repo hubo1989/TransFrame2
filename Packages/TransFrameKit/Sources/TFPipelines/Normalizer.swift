@@ -5,7 +5,7 @@ import TFDomain
 /// Turns engine output into an `AnalysisResult` (SPEC §02 §10.1): ids, document coordinates, reading order,
 /// paragraph blocks for line-only engines, and filtering into `excluded` with reasons (OCR-13).
 public enum RecognitionNormalizer {
-    public static let preprocessingVersion = 1
+    public static let preprocessingVersion = 2
 
     public static func normalize(
         _ raw: RawRecognition, region: DocumentRect, session: SessionID, inputRevision: Int, fingerprint: ContentHash, provenance: Provenance
@@ -242,100 +242,4 @@ public enum RecognitionNormalizer {
         let union = a.area + b.area - i.area
         return union > 0 ? i.area / union : 0
     }
-}
-
-/// Splits a large image into ≤ 2000 px tiles with 48 px overlap (OCR-10) and merges results.
-public enum ImageTiling {
-    public static let maxEdge = 2000
-    public static let overlap = 48
-
-    public static func tiles(width: Int, height: Int, maxEdge: Int = maxEdge, overlap: Int = overlap) -> [CGRect] {
-        func ranges(_ length: Int) -> [(Int, Int)] {
-            guard length > maxEdge else { return [(0, length)] }
-            var result: [(Int, Int)] = []
-            var start = 0
-            while start < length {
-                let end = min(start + maxEdge, length)
-                result.append((start, end - start))
-                if end == length { break }
-                start = end - overlap
-            }
-            return result
-        }
-        return ranges(height).flatMap { y in ranges(width).map { x in CGRect(x: x.0, y: y.0, width: x.1, height: y.1) } }
-    }
-
-    /// Offsets tile observations into the full image and drops duplicates from overlapping strips.
-    public static func merge(_ parts: [(CGRect, RawRecognition)]) -> RawRecognition {
-        var merged = RawRecognition(observations: [], sent: parts.first?.1.sent ?? .nothing)
-        for (tile, raw) in parts {
-            let observations = raw.observations.map { source -> RawObservation in
-                var observation = source
-                observation.box = observation.box.offsetBy(dx: tile.minX, dy: tile.minY)
-                observation.quad = observation.quad?.map { CGPoint(x: $0.x + tile.minX, y: $0.y + tile.minY) }
-                observation.lines = observation.lines?.map { $0.offsetBy(dx: tile.minX, dy: tile.minY) }
-                return observation
-            }
-            var blocks: [Int: Int] = [:]
-            var cellOffsets: [Int: (row: Int, column: Int)] = [:]
-            for (index, source) in raw.blocks.enumerated() {
-                var block = source
-                block.box = block.box.offsetBy(dx: tile.minX, dy: tile.minY)
-                block.parentIndex = source.parentIndex.flatMap { blocks[$0] }
-                if case .table = block.kind,
-                   let match = tableMatch(for: index, observations: observations, merged: merged) {
-                    blocks[index] = match.index
-                    cellOffsets[index] = (match.row, match.column)
-                    merged.blocks[match.index].box = merged.blocks[match.index].box.union(block.box)
-                } else {
-                    blocks[index] = merged.blocks.count
-                    merged.blocks.append(block)
-                }
-            }
-            for var observation in observations {
-                let source = observation.blockIndex
-                observation.blockIndex = source.flatMap { blocks[$0] }
-                if let offset = source.flatMap({ cellOffsets[$0] }), let ref = observation.kind.tableCell {
-                    let shifted = TableCellRef(
-                        table: ref.table, row: ref.row + offset.row, column: ref.column + offset.column,
-                        rowSpan: ref.rowSpan, columnSpan: ref.columnSpan, isHeader: ref.isHeader
-                    )
-                    guard shifted.hasValidBounds else { continue }
-                    observation.kind = .tableCell(shifted)
-                }
-                if !merged.observations.contains(where: { overlaps($0, observation) }) { merged.observations.append(observation) }
-            }
-            merged.languages += raw.languages.filter { !merged.languages.contains($0) }
-        }
-        for index in merged.blocks.indices {
-            guard case .table = merged.blocks[index].kind else { continue }
-            let cells = merged.observations.filter { $0.blockIndex == index }.compactMap(\.kind.tableCell).filter(\.hasValidBounds)
-            merged.blocks[index].kind = .table(
-                rows: cells.map { $0.row + $0.rowSpan }.max() ?? 0, columns: cells.map { $0.column + $0.columnSpan }.max() ?? 0
-            )
-        }
-        return merged
-    }
-
-    private static func overlaps(_ a: RawObservation, _ b: RawObservation) -> Bool {
-        a.text == b.text && (a.box.intersection(b.box)?.area ?? 0) > 0.3 * min(a.box.area, b.box.area)
-    }
-
-    private static func tableMatch(
-        for index: Int, observations: [RawObservation], merged: RawRecognition
-    ) -> (index: Int, row: Int, column: Int)? {
-        let cells = observations.filter { $0.blockIndex == index }
-        for cell in cells {
-            guard let ref = cell.kind.tableCell, ref.hasValidBounds else { continue }
-            if let previous = merged.observations.first(where: { $0.kind.tableCell?.hasValidBounds == true && overlaps($0, cell) }),
-               let index = previous.blockIndex, let old = previous.kind.tableCell {
-                let row = old.row - ref.row, column = old.column - ref.column
-                guard cells.allSatisfy({ ($0.kind.tableCell?.row ?? 0) + row >= 0 && ($0.kind.tableCell?.column ?? 0) + column >= 0 })
-                else { return nil }
-                return (index, row, column)
-            }
-        }
-        return nil
-    }
-
 }

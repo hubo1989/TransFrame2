@@ -115,6 +115,48 @@ struct StructuredRecognitionTests {
         #expect(last.lines?.first == FrameRect(x: 12, y: 105, width: 25, height: 10))
         #expect(merged.languages == [.english, LanguageCode("fr")])
     }
+
+    @Test func tiledMergeDropsBoundaryResidualFragments() {
+        let tileA = CGRect(x: 0, y: 0, width: 2000, height: 2000)
+        let tileB = CGRect(x: 1952, y: 0, width: 1888, height: 2000)
+        // A line at full-image x=[1960, 2160]: tile A clips it to a short fragment, tile B reads it whole.
+        let clipped = RawRecognition(observations: [
+            RawObservation(text: "任", box: FrameRect(x: 1960, y: 100, width: 40, height: 20)),
+        ])
+        let full = RawRecognition(observations: [
+            RawObservation(text: "任务 TF-1850 已完成", box: FrameRect(x: 8, y: 100, width: 200, height: 20)),
+        ])
+        let forward = ImageTiling.merge([(tileA, clipped), (tileB, full)])
+        #expect(forward.observations.map(\.text) == ["任务 TF-1850 已完成"])
+        let backward = ImageTiling.merge([(tileB, full), (tileA, clipped)])
+        #expect(backward.observations.map(\.text) == ["任务 TF-1850 已完成"])
+    }
+
+    @Test func tiledMergeKeepsSeparateColumnsOnTheSameLine() {
+        let tileA = CGRect(x: 0, y: 0, width: 2000, height: 2000)
+        let tileB = CGRect(x: 1952, y: 0, width: 1888, height: 2000)
+        let left = RawRecognition(observations: [
+            RawObservation(text: "LEFT", box: FrameRect(x: 100, y: 100, width: 60, height: 20)),
+        ])
+        let right = RawRecognition(observations: [
+            RawObservation(text: "RIGHT", box: FrameRect(x: 100, y: 100, width: 80, height: 20)),
+        ])
+        let merged = ImageTiling.merge([(tileA, left), (tileB, right)])
+        #expect(merged.observations.map(\.text) == ["LEFT", "RIGHT"])
+    }
+
+    @Test func tiledMergeStillDeduplicatesIdenticalOverlapLines() {
+        let tileA = CGRect(x: 0, y: 0, width: 2000, height: 2000)
+        let tileB = CGRect(x: 1952, y: 0, width: 1888, height: 2000)
+        let first = RawRecognition(observations: [
+            RawObservation(text: "Shared line", box: FrameRect(x: 1970, y: 100, width: 30, height: 20)),
+        ])
+        let second = RawRecognition(observations: [
+            RawObservation(text: "Shared line", box: FrameRect(x: 18, y: 100, width: 30, height: 20)),
+        ])
+        let merged = ImageTiling.merge([(tileA, first), (tileB, second)])
+        #expect(merged.observations.map(\.text) == ["Shared line"])
+    }
 }
 
 @Suite("Smart actions from recognized content")

@@ -19,8 +19,8 @@ public struct FrameComposer: FrameComposing {
                   let crop = frame.image.cgImage.cropping(to: slice.pixels.raw) else { throw .recognition(.imageUnreadable) }
             Bitmap.drawImage(crop, in: slice.destination.raw, context: context)
         }
-        guard let image = context.makeImage() else { throw .render(.contextUnavailable) }
-        return PixelImage(cgImage: image, scale: selection.outputScale)
+        guard let image = PixelImage(bitmap: context, scale: selection.outputScale) else { throw .render(.contextUnavailable) }
+        return image
     }
 }
 

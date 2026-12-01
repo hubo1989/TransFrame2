@@ -1657,7 +1657,7 @@ EDT-04 的修正：1.x 的裁剪会重建截图对象，丢掉裁剪框外的标
 
 | ID | 能力 | 1.x 证据 | 目标模块 | 回归 | 阶段 | 类别 | 状态 |
 |---|---|---|---|---|---|---|---|
-| OCR-01 | Vision 识别：精确级别、语言纠错、指定语言或自动检测 | `Services/OCREngine.swift:238-249` | TFRecognitionInfra | I+P | 4 | 对等 | ☐ |
+| OCR-01 | Vision 识别：精确级别、语言纠错、指定语言或自动检测 | `Services/OCREngine.swift:238-249` | TFRecognitionInfra | I+P | 4 | 对等 | ◐ `VisionIntegrationTests` 验证识别和失败重试 |
 | OCR-02 | 识别语言跟随源语言设置，自动或不支持时回退自动检测 | `Features/Capture/SelectionOverlayWindow.swift:1670-1676` | TFPipelines | U | 4 | 对等 | ☐ |
 | OCR-03 | PaddleOCR 本地：快速与精确两种模式 | `Services/PaddleOCREngine.swift:475,490,526` | TFRecognitionInfra | C+R | 4 | 对等 | ☐ |
 | OCR-04 | PaddleOCR 云端接口 | `Services/PaddleOCREngine.swift:258` | TFRecognitionInfra | C | 4 | 对等 | ☐ |
@@ -1666,7 +1666,7 @@ EDT-04 的修正：1.x 的裁剪会重建截图对象，丢掉裁剪框外的标
 | OCR-07 | 截图翻译的分析引擎五选一：OpenAI 兼容、Claude、Gemini、本地模型、PaddleOCR | `Services/ScreenCoderEngine.swift:170-178`、`Features/Settings/EngineSettingsTab.swift:44` | TFRecognitionInfra、SettingsFeature | C+R | 4 | 对等 | ☐ |
 | OCR-08 | OpenAI 接口模式可选 Chat 或 Responses | `Models/VLMProviderType.swift:114`、`Features/Settings/EngineSettingsTab.swift:66` | TFNetworkInfra | C | 4 | 对等 | ☐ |
 | OCR-09 | 本地模型端点预设 | `Features/Settings/EngineSettingsTab.swift:125-129` | SettingsFeature | U | 4 | 对等 | ☐ |
-| OCR-10 | 大图分块分析（单边上限 2000 像素，重叠 48）再合并 | `Services/AnalysisImageTiling.swift:11,31`、`Services/AnalysisImageEncoder.swift:16` | TFPipelines | U | 4 | 对等 | ☐ |
+| OCR-10 | 大图分块分析（单边上限 2000 像素，重叠 48）再合并 | `Services/AnalysisImageTiling.swift:11,31`、`Services/AnalysisImageEncoder.swift:16` | TFPipelines | U | 4 | 对等 | ◐ `ImageTilingTests` 验证补读合并，`TiledRecognitionAccuracyTests` 实测 4K 样张 |
 | OCR-11 | 模型响应被截断时自动续写（最多 3 次）并去重 | `Services/OpenAIVLMProvider.swift:98,143`、`Services/VLMTextDeduplicator.swift:14` | TFRecognitionInfra | C | 4 | 对等 | ☐ |
 | OCR-12 | 分析结果为空或只回吐提示词时回退到 OCR | `Services/Pipelines/AnalysisPipeline.swift:41-52` | TFPipelines | U | 4 | 对等 | ☐ |
 | OCR-13 | 过滤噪声与提示词泄漏 | `Models/ScreenAnalysisResult.swift:66,113,276` | TFPipelines | U | 4 | 修正 | ☐ |

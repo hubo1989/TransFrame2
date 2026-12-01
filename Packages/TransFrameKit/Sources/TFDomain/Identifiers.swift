@@ -76,6 +76,7 @@ public struct ContentHash: Hashable, Sendable, Codable, CustomStringConvertible 
 /// Immutable pixel container that crosses actor boundaries (SPEC §02 §1.2).
 public struct PixelImage: Sendable {
     public let cgImage: CGImage
+    private var hasBitmapRGBA8 = false
     /// Pixels per point at capture time; > 0.
     public let scale: Double
 
@@ -83,6 +84,21 @@ public struct PixelImage: Sendable {
         precondition(scale > 0, "PixelImage scale must be positive")
         self.cgImage = cgImage
         self.scale = scale
+    }
+
+    /// Only a bitmap we flattened ourselves can expose its provider as the final pixels. Imported images,
+    /// subimages, masks and colour profiles can require a draw even when the provider has the expected length.
+    public init?(bitmap: CGContext, scale: Double) {
+        guard let image = bitmap.makeImage() else { return nil }
+        self.init(cgImage: image, scale: scale)
+        hasBitmapRGBA8 = bitmap.bitsPerComponent == 8 && bitmap.bitsPerPixel == 32 && bitmap.bytesPerRow >= bitmap.width * 4
+            && bitmap.bitmapInfo.rawValue == CGImageAlphaInfo.premultipliedLast.rawValue && bitmap.colorSpace?.model == .rgb
+    }
+
+    /// Rows use cgImage.bytesPerRow and the image's own RGB colour space, including custom display profiles.
+    public var bitmapRGBA8Data: CFData? {
+        guard hasBitmapRGBA8, let data = cgImage.dataProvider?.data, CFDataGetLength(data) == cgImage.bytesPerRow * cgImage.height else { return nil }
+        return data
     }
 
     public var pixelSize: PixelSize { PixelSize(width: cgImage.width, height: cgImage.height) }

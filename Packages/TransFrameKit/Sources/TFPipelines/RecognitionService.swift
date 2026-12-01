@@ -10,7 +10,12 @@ public struct RecognitionService: RecognitionWorkflow {
     private let render: RenderService
     private let engines: any RecognitionEngineProviding
     private let guardian: PrivacyGuard
-    private let cache: ResultCache<RawRecognition>
+    private struct CachedRecognition: Sendable {
+        let raw: RawRecognition
+        let colors = StyleSampler.ColorCache(initialState: nil)
+    }
+
+    private let cache: ResultCache<CachedRecognition>
     private let performance: any PerformanceRecording
 
     public init(
@@ -21,7 +26,10 @@ public struct RecognitionService: RecognitionWorkflow {
         self.render = render
         self.engines = engines
         self.guardian = guardian
-        cache = ResultCache(maxCount: 64, maxBytes: 8 * 1024 * 1024) { $0.observations.reduce(512) { $0 + $1.text.utf8.count + 160 } }
+        cache = ResultCache(maxCount: 64, maxBytes: 8 * 1024 * 1024) { cached in
+            let perLine = 160 + MemoryLayout<CGRect>.stride + MemoryLayout<StyleSampler.Colors?>.stride
+            return cached.raw.observations.reduce(512) { $0 + $1.text.utf8.count + perLine }
+        }
         self.performance = performance
     }
 
@@ -38,6 +46,7 @@ public struct RecognitionService: RecognitionWorkflow {
     func recognize(_ request: AnalysisRequest, settings: SettingsSnapshot, provider: AnalysisProvider?, overridePrivacy: Bool) async throws(AppError)
         -> Outcome
     {
+        let workflowStart = ContinuousClock.now
         let session = try await sessions.snapshot(of: request.session)
         guard session.analysisInputRevision == request.inputRevision else { throw .cancelled }
         let visible = session.visibleRect
@@ -69,7 +78,8 @@ public struct RecognitionService: RecognitionWorkflow {
             privacy = PrivacyReport(applied: false, redactedCount: 0, categories: [], overriddenByUser: true)
         }
 
-        let fingerprint = CacheKey.fingerprint(input)
+        let fingerprint = await sessions.inputFingerprint(input, in: request.session)
+        guard !fingerprint.sha256.isEmpty else { throw .render(.contextUnavailable) }
         let key = CacheKey.digest([
             fingerprint.hex, descriptor.id.raw, descriptor.configDigest, request.languageHints.map(\.bcp47).joined(separator: ","),
             request.detail.rawValue, "\(RecognitionNormalizer.preprocessingVersion)", "\(AnalysisResult.currentSchemaVersion)", "\(Contracts.version)",
@@ -77,14 +87,16 @@ public struct RecognitionService: RecognitionWorkflow {
         let start = ContinuousClock.now
         let frozenInput = input
         do {
-            let (raw, fromCache) = try await cache.value(for: key, force: request.cache == .forceRefresh) {
+            let (cached, fromCache) = try await cache.value(for: key, force: request.cache == .forceRefresh) {
                 do {
-                    return try await Self.run(engine, image: frozenInput, hints: request.languageHints, detail: request.detail)
+                    let raw = try await Self.run(engine, image: frozenInput, hints: request.languageHints, detail: request.detail)
+                    return CachedRecognition(raw: raw)
                 } catch AppError.engine(.invalidResponse(_, let detail)) where detail == "invalid OCR output" {
-                    return RawRecognition(observations: [], sent: .image)
+                    return CachedRecognition(raw: RawRecognition(observations: [], sent: .image))
                 }
             }
             try Task.checkCancellation()
+            let raw = cached.raw
             let provenance = Provenance(
                 engine: descriptor.id, configDigest: descriptor.configDigest, locality: descriptor.locality,
                 fromCache: fromCache, duration: .now - start,
@@ -93,10 +105,12 @@ public struct RecognitionService: RecognitionWorkflow {
             var result = RecognitionNormalizer.normalize(
                 raw, region: region, session: request.session, inputRevision: request.inputRevision, fingerprint: fingerprint, provenance: provenance
             )
-            performance.record(PerformanceSample(
-                budget: fromCache ? Budget.cacheHit : (descriptor.id == .visionText ? Budget.visionRecognition : Budget.recognitionEngine),
-                duration: ContinuousClock.now - start, engine: descriptor.id.raw, fromCache: fromCache
-            ))
+            if !fromCache {
+                performance.record(PerformanceSample(
+                    budget: descriptor.id == .visionText ? Budget.visionRecognition : Budget.recognitionEngine,
+                    operation: request.operation.shortDescription, duration: provenance.duration, engine: descriptor.id.raw
+                ))
+            }
             // OCR-12: an empty or prompt-only model result falls back to on-device OCR.
             if result.segments.isEmpty, descriptor.id != .visionText, provider?.isLanguageModel == true,
                let vision = engines.engine(.visionText, settings: settings) {
@@ -109,9 +123,14 @@ public struct RecognitionService: RecognitionWorkflow {
                     provenance: provenance)
             }
             try Task.checkCancellation()
-            result = StyleSampler.annotate(
-                result, image: unmasked.cgImage, origin: DocumentPoint(x: region.minX, y: region.minY), appBundleID: session.context?.appBundleID
-            )
+            // With a guard mask, two different originals can have the same outbound fingerprint. Their colours stay request-local.
+            let reuseColors = unmasked.cgImage === frozenInput.cgImage && result.provenance.fallbackFrom == nil
+            result = StyleSampler.annotate(result, image: unmasked.cgImage, origin: DocumentPoint(x: region.minX, y: region.minY),
+                appBundleID: session.context?.appBundleID, colorCache: reuseColors ? cached.colors : nil)
+            if result.provenance.fromCache {
+                performance.record(PerformanceSample(budget: Budget.cacheHit, operation: request.operation.shortDescription,
+                    duration: .now - workflowStart, engine: descriptor.id.raw, fromCache: true))
+            }
             return Outcome(result: result, privacy: privacy, input: frozenInput)
         } catch {
             throw AppError.from(error)
@@ -120,17 +139,10 @@ public struct RecognitionService: RecognitionWorkflow {
 
     /// Large inputs to size-limited engines are split into tiles with overlap and merged (OCR-10).
     static func run(_ engine: any RecognitionEngine, image: PixelImage, hints: [LanguageCode], detail: AnalysisDetail) async throws -> RawRecognition {
-        try Task.checkCancellation()
         let maxEdge = engine.descriptor.limits.maxImageEdge
         guard let maxEdge, max(image.cgImage.width, image.cgImage.height) > maxEdge else {
             return try await engine.recognize(image, hints: hints, detail: detail)
         }
-        var parts: [(CGRect, RawRecognition)] = []
-        for tile in ImageTiling.tiles(width: image.cgImage.width, height: image.cgImage.height, maxEdge: maxEdge) {
-            try Task.checkCancellation()
-            guard let crop = image.cgImage.cropping(to: tile) else { continue }
-            parts.append((tile, try await engine.recognize(PixelImage(cgImage: crop, scale: image.scale), hints: hints, detail: detail)))
-        }
-        return ImageTiling.merge(parts)
+        return try await ImageTiling.recognize(image, maxEdge: maxEdge, hints: hints, detail: detail, engine: engine)
     }
 }

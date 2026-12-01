@@ -10,10 +10,12 @@ import TFNetworkInfra
 
 struct VisionTextEngine: RecognitionEngine {
     let descriptor: EngineDescriptor
-    var fast = false
+    var preparation = VisionTextPreparation()
 
     func recognize(_ image: PixelImage, hints: [LanguageCode], detail: AnalysisDetail) async throws(AppError) -> RawRecognition {
-        let lines = try await VisionOCR.lines(in: image.cgImage, hints: hints, fast: fast, engine: descriptor.id)
+        let lines = try await preparation.recognize { () throws(AppError) in
+            try await VisionOCR.lines(in: image.cgImage, hints: hints)
+        }
         let observations = lines.map { line in
             RawObservation(
                 text: line.text, box: line.box, quad: line.quad, confidence: line.confidence,
@@ -33,30 +35,63 @@ enum VisionOCR {
         let findings: [SensitiveFinding]
     }
 
+    /// How long a failed request waits before its second attempt.
+    static let retryDelay = Duration.milliseconds(200)
+
+    /// Runs `work` once more after a transient Vision failure. Cancellation is never retried.
+    static func withRetry<Value>(_ work: () async throws -> Value) async throws -> Value {
+        var attempts = 0
+        while true {
+            do {
+                return try await work()
+            } catch {
+                attempts += 1
+                // The failure seen was a text model that failed to compile while another one was being loaded.
+                // The second attempt waits for that load to settle instead of meeting it again.
+                if attempts == 2 || Task.isCancelled || error is CancellationError { throw error }
+                do {
+                    try await Task.sleep(for: retryDelay)
+                } catch {
+                    throw AppError.cancelled
+                }
+            }
+        }
+    }
+
     /// Accurate recognition with language correction; cancelling the task cancels the Vision request.
-    static func lines(in image: CGImage, hints: [LanguageCode], fast: Bool, engine: EngineID, detectSensitive: Bool = false) async throws(AppError) -> [Line] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = fast ? .fast : .accurate
-        request.usesLanguageCorrection = !fast
-        let supported = (try? request.supportedRecognitionLanguages()) ?? []
+    static func lines(in image: CGImage, hints: [LanguageCode], detectSensitive: Bool = false) async throws(AppError) -> [Line] {
+        let probe = VNRecognizeTextRequest()
+        probe.recognitionLevel = .accurate
+        probe.usesLanguageCorrection = true
+        let supported = hints.isEmpty ? [] : (try? probe.supportedRecognitionLanguages()) ?? []
         let wanted = hints.map(\.bcp47).compactMap { hint in
             supported.first { $0.lowercased().hasPrefix(hint.lowercased()) || hint.lowercased().hasPrefix($0.lowercased()) }
         }
-        if wanted.isEmpty {
-            request.automaticallyDetectsLanguage = true
-        } else {
-            request.recognitionLanguages = wanted
+        func makeRequest() -> VNRecognizeTextRequest {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            if wanted.isEmpty {
+                request.automaticallyDetectsLanguage = true
+            } else {
+                request.recognitionLanguages = wanted
+            }
+            return request
         }
         let width = Double(image.width), height = Double(image.height)
         do {
-            let observations: [VNRecognizedTextObservation] = try await withTaskCancellationHandler {
-                try Task.checkCancellation()
-                let handler = VNImageRequestHandler(cgImage: image, options: [:])
-                try handler.perform([request])
-                try Task.checkCancellation()
-                return request.results ?? []
-            } onCancel: {
-                request.cancel()
+            // A fresh request per attempt: one that failed to compile its compute pipeline cannot be reused.
+            let observations: [VNRecognizedTextObservation] = try await withRetry {
+                let request = makeRequest()
+                return try await withTaskCancellationHandler {
+                    try Task.checkCancellation()
+                    let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                    try handler.perform([request])
+                    try Task.checkCancellation()
+                    return request.results ?? []
+                } onCancel: {
+                    request.cancel()
+                }
             }
             return observations.compactMap { observation in
                 guard let candidate = observation.topCandidates(1).first else { return nil }
@@ -104,9 +139,12 @@ enum DocumentRecognizer {
             return VisionGeometry.frameRect(b, width: width, height: height)
         }
         do {
-            var request = RecognizeDocumentsRequest()
-            if !hints.isEmpty { request.textRecognitionOptions.recognitionLanguages = hints.map { Locale.Language(identifier: $0.bcp47) } }
-            let documents = try await request.perform(on: image.cgImage)
+            let documents = try await VisionOCR.withRetry {
+                // A fresh request per attempt: one that failed to compile its model cannot be reused.
+                var request = RecognizeDocumentsRequest()
+                if !hints.isEmpty { request.textRecognitionOptions.recognitionLanguages = hints.map { Locale.Language(identifier: $0.bcp47) } }
+                return try await request.perform(on: image.cgImage)
+            }
             var observations: [RawObservation] = []
             var blocks: [RawBlock] = []
             for observation in documents {
@@ -152,6 +190,7 @@ enum DocumentRecognizer {
         } catch is CancellationError {
             throw .cancelled
         } catch {
+            if Task.isCancelled { throw .cancelled }
             throw .recognition(.imageUnreadable)
         }
     }
@@ -162,11 +201,20 @@ enum DocumentRecognizer {
 public struct VisionCodeDetector: CodeDetecting {
     public init() {}
     public func codes(in image: PixelImage) async -> [DetectedCode] {
-        let request = VNDetectBarcodesRequest()
-        let handler = VNImageRequestHandler(cgImage: image.cgImage, options: [:])
-        guard (try? handler.perform([request])) != nil else { return [] }
-        let w = Double(image.cgImage.width), h = Double(image.cgImage.height)
-        return (request.results ?? []).compactMap { observation in
+        let cgImage = image.cgImage
+        // A fresh request per attempt: one that failed to compile its model cannot be reused.
+        let observations: [VNBarcodeObservation] = (try? await VisionOCR.withRetry {
+            let request = VNDetectBarcodesRequest()
+            return try await withTaskCancellationHandler {
+                try Task.checkCancellation()
+                try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
+                return request.results ?? []
+            } onCancel: {
+                request.cancel()
+            }
+        }) ?? []
+        let w = Double(cgImage.width), h = Double(cgImage.height)
+        return observations.compactMap { observation in
             guard let payload = observation.payloadStringValue else { return nil }
             let b = observation.boundingBox
             return DetectedCode(payload: payload, box: VisionGeometry.frameRect(b, width: w, height: h))
@@ -177,10 +225,13 @@ public struct VisionCodeDetector: CodeDetecting {
 // MARK: - Privacy guard detector (ADR-0010 §4): Vision OCR + local rules, nothing leaves the device
 
 public struct LocalSensitiveContentDetector: SensitiveContentDetecting {
-    public init() {}
+    private let preparation: VisionTextPreparation
+    public init(preparation: VisionTextPreparation = VisionTextPreparation()) { self.preparation = preparation }
 
     public func detect(in image: PixelImage) async throws(AppError) -> [SensitiveFinding] {
-        let lines = try await VisionOCR.lines(in: image.cgImage, hints: [], fast: false, engine: .visionText, detectSensitive: true)
+        let lines = try await preparation.recognize { () throws(AppError) in
+            try await VisionOCR.lines(in: image.cgImage, hints: [], detectSensitive: true)
+        }
         let ordered = lines.sorted { ($0.box.minY, $0.box.minX) < ($1.box.minY, $1.box.minX) }
         let text = ordered.map(\.text).joined(separator: "\n")
         let keyBlocks = SensitiveTextClassifier.matches(in: text)
@@ -204,8 +255,28 @@ public struct LocalContentBlockDetector: ContentBlockDetecting {
     public init() {}
 
     public func blocks(in frame: CapturedFrame) async throws(AppError) -> [SelectionCandidate] {
-        let lines = try await VisionOCR.lines(in: frame.image.cgImage, hints: [], fast: true, engine: .visionText)
-        let clusters = TextClustering.cluster(lines.map(\.box.raw))
+        // Window snapping consumes geometry only. Decoding every word here competes with the user's selected-region OCR.
+        let image = frame.image.cgImage
+        let boxes: [CGRect]
+        do {
+            boxes = try await VisionOCR.withRetry {
+                // A fresh request per attempt: one that failed to compile its model cannot be reused.
+                let request = VNDetectTextRectanglesRequest()
+                return try await withTaskCancellationHandler {
+                    try Task.checkCancellation()
+                    try VNImageRequestHandler(cgImage: image).perform([request])
+                    try Task.checkCancellation()
+                    return (request.results ?? []).map {
+                        VisionGeometry.frameRect($0.boundingBox, width: Double(image.width), height: Double(image.height)).raw
+                    }
+                } onCancel: {
+                    request.cancel()
+                }
+            }
+        } catch {
+            throw Task.isCancelled ? .cancelled : .recognition(.imageUnreadable)
+        }
+        let clusters = TextClustering.cluster(boxes)
         let scale = frame.pixelScale
         return clusters.compactMap { cluster in
             guard cluster.rect.width > 24, cluster.rect.height > 12 else { return nil }
@@ -215,7 +286,7 @@ public struct LocalContentBlockDetector: ContentBlockDetecting {
                 width: padded.width / scale, height: padded.height / scale
             )
             let score = min(1, 0.4 + Double(cluster.count) * 0.08)
-            return SelectionCandidate(kind: cluster.count > 1 ? .paragraph : .paragraph, rect: quartz, score: score)
+            return SelectionCandidate(kind: .paragraph, rect: quartz, score: score)
         }
     }
 }

@@ -200,6 +200,37 @@ struct WindowSnapTests {
         #expect(old.detectsWindows)
         #expect(!old.playsSound)
     }
+
+    @Test func confirmingASelectionCancelsAnOutstandingScreenScan() async {
+        let point = QuartzPoint(x: 350, y: 250)
+        let frozen = frames(pointer: point)
+        let model = SelectionModel(frames: frozen)
+        let detection = CaptureBlockDetection()
+        let capture = PendingBlockScan()
+        detection.update(for: model, frames: frozen, capture: capture) { Issue.record("Applied a cancelled screen scan") }
+        for await _ in capture.started {}
+        model.mouseDown(at: point)
+        #expect(model.mouseUp(at: point))
+        detection.update(for: model, frames: frozen, capture: capture) { Issue.record("Started a scan after selection") }
+        for await _ in capture.stopped {}
+        #expect(capture.wasCancelled.current)
+        #expect(model.source == .window(WindowID(10)))
+    }
+}
+
+private final class PendingBlockScan: CaptureWorkflow {
+    private let start = AsyncStream<Void>.makeStream()
+    private let stop = AsyncStream<Void>.makeStream()
+    let wasCancelled = Locked(false)
+    var started: AsyncStream<Void> { start.stream }
+    var stopped: AsyncStream<Void> { stop.stream }
+    func freeze(_ request: CaptureRequest) async throws(AppError) -> FrozenFrameSet { throw .cancelled }
+    func contentBlocks(in frames: FrozenFrameSet) async -> [SelectionCandidate] {
+        start.continuation.finish()
+        do { try await Task.sleep(for: .seconds(3)) } catch { wasCancelled.current = Task.isCancelled }
+        stop.continuation.finish()
+        return []
+    }
 }
 
 private struct CaptureTestTopology: DisplayTopologyProviding {

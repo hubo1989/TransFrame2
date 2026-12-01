@@ -62,7 +62,7 @@ let package = Package(
         .target(name: "TFPipelines", dependencies: [domain], swiftSettings: strict),
         .target(name: "TFNetworkInfra", dependencies: [domain]),
         infra("TFCaptureInfra"),
-        infra("TFRecognitionInfra"),
+        infra("TFRecognitionInfra", resources: [.process("Resources")]),
         infra("TFTranslationInfra"),
         infra("TFAIInfra"),
         infra("TFRenderInfra"),
