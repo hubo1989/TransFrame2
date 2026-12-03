@@ -182,6 +182,60 @@ struct WindowSnapTests {
         #expect(files.written.calls.isEmpty)
     }
 
+    /// AppKit can reset `clickCount` when the two presses land on different views; the time + distance
+    /// fallback must still copy the image to the clipboard (CAP-13).
+    @Test(arguments: [0.0, 4.0])
+    func doubleClickCopiesEvenWhenClickCountIsReset(offset: Double) async throws {
+        let pointer = QuartzPoint(x: 350, y: 250)
+        let frozen = frames(pointer: pointer)
+        let sessions = DocumentSessionStore(composer: FakeFrameComposer())
+        let files = FakeFileExporter(), pasteboard = FakePasteboard(), sound = FakeSound(), performance = FakePerformanceRecorder()
+        let render = RenderService(
+            sessions: sessions, planner: RenderPlanner(measurer: FakeTextMeasurer()), executor: FakeRenderExecutor(), performance: performance)
+        let export = ExportService(
+            sessions: sessions, render: render, pasteboard: pasteboard, encoder: FakeImageCodec(), files: files, sound: sound, uploader: nil,
+            history: nil, namer: FileNamer(), guardian: PrivacyGuard(detector: FakeSensitiveDetector([])),
+            defaultDirectory: { FileManager.default.temporaryDirectory })
+        let workspace = WorkspaceServices(
+            sessions: sessions, render: render, export: export, pipeline: nil, glossary: nil,
+            colorPick: ColorPickService(sampler: FakeColorSampler(), pasteboard: pasteboard, history: FakeHistoryWorkflow()),
+            pasteboard: pasteboard, settings: FakeSettings(), localizer: Localizer(preference: "en"), errors: CaptureTestErrors(),
+            router: FakeRouter(), performance: performance)
+        let deps = CaptureDependencies(
+            workspace: workspace, capture: CaptureService(snapshotter: FakeSnapshotter(), blocks: nil, performance: performance),
+            topology: CaptureTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]),
+            scroll: RecordingScroll(), sound: sound)
+        var finished = false
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1)) { finished = true }
+        defer { controller.cancel() }
+        controller.overlayMouseDown(pointer, clickCount: 1)
+        controller.overlayMouseUp(pointer)
+        // The second press arrives with clickCount 1 because the hit view changed after the first click.
+        controller.overlayMouseDown(QuartzPoint(x: pointer.x + offset, y: pointer.y), clickCount: 1)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !finished, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(finished)
+        #expect(pasteboard.contents.current == [.image(Data(count: 800 * 600))])
+    }
+
+    @Test func aDragIsNotTheStartOfADoubleClick() {
+        var detector = DoubleClickDetector(interval: .seconds(1))
+        let point = QuartzPoint(x: 350, y: 250)
+        let first = detector.press(at: point, clickCount: 1)
+        #expect(!first)
+        detector.markDragged()
+        let second = detector.press(at: point, clickCount: 1)
+        #expect(!second)
+    }
+
+    @Test func distantPressesAreNotADoubleClick() {
+        var detector = DoubleClickDetector(interval: .seconds(1))
+        let first = detector.press(at: QuartzPoint(x: 100, y: 100), clickCount: 1)
+        #expect(!first)
+        let second = detector.press(at: QuartzPoint(x: 500, y: 500), clickCount: 1)
+        #expect(!second)
+    }
+
     @Test func turnedOffNothingIsHighlightedAndDoubleClickTakesTheDisplay() {
         let model = SelectionModel(frames: frames(pointer: QuartzPoint(x: 350, y: 250)), snapsToWindows: false)
         #expect(model.hovered == nil)
