@@ -275,6 +275,9 @@ struct MirroredCanvasTests {
             mirror?.update(session)
         }
         for _ in 0..<200 where mirror.plan == nil { try await Task.sleep(for: .milliseconds(5)) }
+        _ = try #require(mirror.plan)
+        mirror.needsLayout = true
+        mirror.layoutSubtreeIfNeeded()
         mirror.overlayDidDraw()
         h.editor.tool = .rectangle
         h.down(CGPoint(x: 100, y: 100))

@@ -184,7 +184,8 @@ struct WindowSnapTests {
 
     /// AppKit can reset `clickCount` when the two presses land on different views; the time + distance
     /// fallback must still copy the image to the clipboard (CAP-13).
-    @Test func doubleClickCopiesEvenWhenClickCountIsReset() async throws {
+    @Test(arguments: [0.0, 4.0])
+    func doubleClickCopiesEvenWhenClickCountIsReset(offset: Double) async throws {
         let pointer = QuartzPoint(x: 350, y: 250)
         let frozen = frames(pointer: pointer)
         let sessions = DocumentSessionStore(composer: FakeFrameComposer())
@@ -210,7 +211,7 @@ struct WindowSnapTests {
         controller.overlayMouseDown(pointer, clickCount: 1)
         controller.overlayMouseUp(pointer)
         // The second press arrives with clickCount 1 because the hit view changed after the first click.
-        controller.overlayMouseDown(pointer, clickCount: 1)
+        controller.overlayMouseDown(QuartzPoint(x: pointer.x + offset, y: pointer.y), clickCount: 1)
         let deadline = ContinuousClock.now + .seconds(2)
         while !finished, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         #expect(finished)
