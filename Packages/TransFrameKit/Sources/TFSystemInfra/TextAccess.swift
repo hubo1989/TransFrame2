@@ -71,21 +71,39 @@ public final class AccessibilityTextService: SelectedTextCapturing, TextInsertin
         return .paste
     }
 
+    enum ReadbackVerdict: Equatable {
+        case matched
+        case unchanged
+        case changedUnexpectedly
+    }
+
     /// Many apps (Chromium, Electron, WebKit) report success for an AX write they ignore, so the field is read back:
     /// `true` when the replacement landed, `false` when nothing changed (paste may follow), and an error when the field
     /// changed some other way — never write twice (TXT-06, TXT-08).
     private func replaceViaAccessibility(_ text: String, in element: AXUIElement, range: Range<Int>) async throws(AppError) -> Bool {
+        var settable = DarwinBoolean(false)
+        let probe = AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable)
+        guard probe == .success, settable.boolValue else { return false }
         guard let before = Self.string(element, kAXValueAttribute),
               let expected = Self.replacing(range, in: before, with: text) else { return false }
         _ = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFString)
         for attempt in 0..<5 {
-            let after = Self.string(element, kAXValueAttribute)
-            if let after, Self.sameText(after, expected) { return true }
-            if let after, !Self.sameText(after, before) { throw .textInput(.notVerified) }
+            switch Self.evaluateReadback(before: before, expected: expected, after: Self.string(element, kAXValueAttribute)) {
+            case .matched: return true
+            case .changedUnexpectedly: throw .textInput(.notVerified)
+            case .unchanged: break
+            }
             if attempt < 4 { do { try await Task.sleep(for: .milliseconds(40)) } catch { throw .cancelled } }
         }
         guard Self.selectedRange(element) == range else { throw .textInput(.notVerified) }
         return false
+    }
+
+    static func evaluateReadback(before: String, expected: String, after: String?) -> ReadbackVerdict {
+        guard let after else { return .unchanged }
+        if sameText(after, expected) { return .matched }
+        if !sameText(after, before) { return .changedUnexpectedly }
+        return .unchanged
     }
 
     /// `value` with the UTF-16 `range` (AX ranges count UTF-16 units) replaced, or nil when the range is out of bounds.
@@ -111,13 +129,32 @@ public final class AccessibilityTextService: SelectedTextCapturing, TextInsertin
     private func paste(
         _ text: String, to pid: Int32, element: AXUIElement? = nil, range: Range<Int>? = nil, selectedText: String = ""
     ) async throws(AppError) {
+        let readback: (element: AXUIElement, before: String, expected: String)? = if let element, let range,
+           let before = Self.string(element, kAXValueAttribute),
+           let expected = Self.replacing(range, in: before, with: text) {
+            (element, before, expected)
+        } else {
+            nil
+        }
         let snapshot = await pasteboard.snapshot()
         try Self.verify(pid, element: element, range: range, selectedText: selectedText)
         let generation = try pasteboard.stageString(text, restoring: snapshot)
         defer { pasteboard.restore(snapshot, ifCurrent: generation) }
         try Self.verify(pid, element: element, range: range, selectedText: selectedText)
         try Self.postKey(9)
-        do { try await Task.sleep(for: .milliseconds(400)) } catch { throw .cancelled }
+        if let readback {
+            for _ in 0..<10 {
+                do { try await Task.sleep(for: .milliseconds(80)) } catch { throw .cancelled }
+                switch Self.evaluateReadback(before: readback.before, expected: readback.expected, after: Self.string(readback.element, kAXValueAttribute)) {
+                case .matched: return
+                case .changedUnexpectedly: throw .textInput(.notVerified)
+                case .unchanged: break
+                }
+            }
+            throw .textInput(.notVerified)
+        } else {
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { throw .cancelled }
+        }
     }
 
     private func copyViaKeyboard(to pid: Int32, element: AXUIElement?) async throws(AppError) -> String? {
