@@ -63,12 +63,44 @@ public final class AccessibilityTextService: SelectedTextCapturing, TextInsertin
             selectedText = ""
         }
         try Self.verify(target.processID, element: element, range: target.selectedRange, selectedText: selectedText)
-        if let element, target.canVerify,
-           AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFString) == .success {
+        if let element, target.canVerify, let range = target.selectedRange,
+           try await replaceViaAccessibility(text, in: element, range: range) {
             return .accessibility
         }
         try await paste(text, to: target.processID, element: element, range: target.selectedRange, selectedText: selectedText)
         return .paste
+    }
+
+    /// Many apps (Chromium, Electron, WebKit) report success for an AX write they ignore, so the field is read back:
+    /// `true` when the replacement landed, `false` when nothing changed (paste may follow), and an error when the field
+    /// changed some other way — never write twice (TXT-06, TXT-08).
+    private func replaceViaAccessibility(_ text: String, in element: AXUIElement, range: Range<Int>) async throws(AppError) -> Bool {
+        guard let before = Self.string(element, kAXValueAttribute),
+              let expected = Self.replacing(range, in: before, with: text) else { return false }
+        _ = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFString)
+        for attempt in 0..<5 {
+            let after = Self.string(element, kAXValueAttribute)
+            if let after, Self.sameText(after, expected) { return true }
+            if let after, !Self.sameText(after, before) { throw .textInput(.notVerified) }
+            if attempt < 4 { do { try await Task.sleep(for: .milliseconds(40)) } catch { throw .cancelled } }
+        }
+        guard Self.selectedRange(element) == range else { throw .textInput(.notVerified) }
+        return false
+    }
+
+    /// `value` with the UTF-16 `range` (AX ranges count UTF-16 units) replaced, or nil when the range is out of bounds.
+    static func replacing(_ range: Range<Int>, in value: String, with text: String) -> String? {
+        let string = value as NSString
+        guard range.lowerBound >= 0, range.upperBound <= string.length else { return nil }
+        return string.replacingCharacters(in: NSRange(location: range.lowerBound, length: range.count), with: text)
+    }
+
+    /// Equal, or equal once line endings are normalized (fields often store CR or CRLF).
+    static func sameText(_ lhs: String, _ rhs: String) -> Bool {
+        func normalized(_ text: String) -> String {
+            text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        }
+        return lhs == rhs || normalized(lhs) == normalized(rhs)
     }
 
     public func pasteAnchored(_ text: String, processID: Int32?) async throws(AppError) {
@@ -84,15 +116,15 @@ public final class AccessibilityTextService: SelectedTextCapturing, TextInsertin
         let generation = try pasteboard.stageString(text, restoring: snapshot)
         defer { pasteboard.restore(snapshot, ifCurrent: generation) }
         try Self.verify(pid, element: element, range: range, selectedText: selectedText)
-        try Self.postKey(9, to: pid)
-        do { try await Task.sleep(for: .milliseconds(250)) } catch { throw .cancelled }
+        try Self.postKey(9)
+        do { try await Task.sleep(for: .milliseconds(400)) } catch { throw .cancelled }
     }
 
     private func copyViaKeyboard(to pid: Int32, element: AXUIElement?) async throws(AppError) -> String? {
         let snapshot = await pasteboard.snapshot()
         let before = await pasteboard.changeCount()
         try Self.verify(pid, element: element)
-        try Self.postKey(8, to: pid)
+        try Self.postKey(8)
         do throws(AppError) {
             for _ in 0..<20 {
                 do { try await Task.sleep(for: .milliseconds(25)) } catch { throw AppError.cancelled }
@@ -119,24 +151,34 @@ public final class AccessibilityTextService: SelectedTextCapturing, TextInsertin
         if !selectedText.isEmpty, string(element, kAXSelectedTextAttribute) != selectedText { throw .textInput(.targetChanged) }
     }
 
+    /// Per-app first: the system-wide query can keep failing (kAXErrorCannotComplete) after the screen was locked.
     private static func focusedElement() -> AXUIElement? {
-        let system = AXUIElementCreateSystemWide()
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           let element = focusedElement(of: AXUIElementCreateApplication(pid)) {
+            return element
+        }
+        return focusedElement(of: AXUIElementCreateSystemWide())
+    }
+
+    private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) == .success, let value,
+        guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &value) == .success, let value,
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
-    private static func postKey(_ keyCode: CGKeyCode, to pid: Int32) throws(AppError) {
-        let source = CGEventSource(stateID: .combinedSessionState)
+    /// Posted at the HID tap like a real keystroke (as 1.x did): some apps ignore ⌘C/⌘V posted to their pid.
+    /// Callers verify the target is still frontmost right before.
+    private static func postKey(_ keyCode: CGKeyCode) throws(AppError) {
+        let source = CGEventSource(stateID: .hidSystemState)
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else {
             throw .textInput(.targetChanged)
         }
         down.flags = .maskCommand
         up.flags = .maskCommand
-        down.postToPid(pid)
-        up.postToPid(pid)
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
     }
 
     private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
