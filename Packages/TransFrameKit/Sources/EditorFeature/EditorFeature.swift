@@ -183,6 +183,13 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         model.canvas = canvas
         canvas.onEscapeUnhandled = { [weak self] in self?.escape() }
         canvas.onRender = { [weak self] plan in self?.sizeToFit(plan) }
+        canvas.mouseDownHandler = { [weak self] event, point in
+            guard let self, event.clickCount >= 2,
+                  self.model.editor.tool == nil, self.model.editor.textEditing == nil,
+                  self.model.editor.hitTest(point) == nil else { return false }
+            self.model.copyAndClose { [weak self] in self?.window.close() }
+            return true
+        }
         model.observer.onChange = { [weak self] session in
             self?.canvas.update(session)
             self?.model.results.update(session)

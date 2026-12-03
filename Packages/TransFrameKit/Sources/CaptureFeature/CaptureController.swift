@@ -35,6 +35,7 @@ final class CaptureController: OverlayViewDelegate {
     private var pendingSelectionAction: Task<Void, Never>?
     private let blockDetection = CaptureBlockDetection()
     private var finished = false
+    private var doubleClicks: DoubleClickDetector
     /// Last toolbar placement; the panel is only moved when the selection or the toolbar size changes.
     private var toolbarPlacement: ToolbarPlacement?
     private var toolbarSize: NSSize?
@@ -52,6 +53,7 @@ final class CaptureController: OverlayViewDelegate {
         self.frames = frames
         self.deps = deps
         self.doubleClickInterval = doubleClickInterval
+        self.doubleClicks = DoubleClickDetector(interval: doubleClickInterval)
         self.onFinish = onFinish
         selection = SelectionModel(frames: frames, snapsToWindows: deps.workspace.settings.general.detectsWindows)
         owner = .capture(frames.request.id)
@@ -129,7 +131,7 @@ final class CaptureController: OverlayViewDelegate {
 
     func overlayMouseDown(_ point: QuartzPoint, clickCount: Int) {
         guard !busy, !finished else { return }
-        if clickCount >= 2, let target = selection.doubleClickTarget(at: point) {
+        if doubleClicks.press(at: point, clickCount: clickCount), let target = selection.doubleClickTarget(at: point) {
             selection.select(target.0, source: target.1)
             refresh()
             perform(.copy)
@@ -141,6 +143,7 @@ final class CaptureController: OverlayViewDelegate {
 
     func overlayMouseDragged(_ point: QuartzPoint) {
         guard !busy, !finished else { return }
+        doubleClicks.markDragged()
         let start = ContinuousClock.now
         let previousGeometry = selection.geometry()
         selection.mouseDragged(to: point)
@@ -291,9 +294,11 @@ extension CaptureController {
             canvas.frame = overlay.local(rect)
             canvas.onEscapeUnhandled = { [weak self] in self?.cancel() }
             canvas.keyHandler = { [weak self] event in self?.overlayKeyDown(event) ?? false }
-            canvas.mouseDownHandler = { [weak self, weak editor] event, point in
-                guard let self, let editor, event.clickCount >= 2, editor.tool == nil, editor.textEditing == nil, editor.hitTest(point) == nil
+            canvas.mouseDownHandler = { [weak self, weak editor, weak overlay] event, point in
+                guard let self, let editor, let overlay, editor.tool == nil, editor.textEditing == nil, editor.hitTest(point) == nil
                 else { return false }
+                let global = overlay.global(overlay.convert(event.locationInWindow, from: nil))
+                guard self.doubleClicks.press(at: global, clickCount: event.clickCount) else { return false }
                 self.perform(.copy)
                 return true
             }
