@@ -4,6 +4,11 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+## 0.0.004
+
+- Fix double-click to copy the image to the clipboard from the capture overlay and editor.
+- Fix Translate and Insert in browser and Electron text fields by verifying the write and falling back to paste when needed.
+
 ## 0.0.003 — 2026-12-01
 
 - Prepare Apple Vision in the background at launch and reduce repeated image processing when reading text from screenshots.
