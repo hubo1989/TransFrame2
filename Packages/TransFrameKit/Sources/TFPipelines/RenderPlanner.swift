@@ -31,6 +31,12 @@ public struct RenderPlanner: Sendable {
         let content = CanvasRect(x: padding, y: padding, width: visible.width, height: visible.height)
 
         var layers: [RenderLayer] = [.base(source: visible, destination: content)]
+        let annotations = session.annotations.filter { !excluded.contains($0.id) }
+        if isAnalysis != .original {
+            let retouches = annotations.filter { $0.kind == .retouch }
+                .map { PlacedAnnotation(annotation: $0, offsetX: offsetX, offsetY: offsetY) }
+            if !retouches.isEmpty { layers.append(.retouches(retouches)) }
+        }
 
         if isAnalysis == nil, session.presentation.showsTranslationOverlay,
            let analysis = session.analysis, let segments = session.effectiveTranslation {
@@ -43,10 +49,9 @@ public struct RenderPlanner: Sendable {
             }
         }
 
-        let annotations = session.annotations.filter { !excluded.contains($0.id) }
         let includeDecorations = isAnalysis == nil || isAnalysis == .asDisplayed
         if includeDecorations {
-            let decorations = annotations.filter { $0.role == .decoration }
+            let decorations = annotations.filter { $0.role == .decoration && $0.kind != .retouch }
                 .map { PlacedAnnotation(annotation: $0, offsetX: offsetX, offsetY: offsetY) }
             if !decorations.isEmpty { layers.append(.decorations(decorations)) }
         }
@@ -70,14 +75,17 @@ public struct RenderPlanner: Sendable {
         }
 
         let background: CanvasBackground
-        switch purpose {
-        case .file(.jpeg): background = beautify ? .beautify(.matte(.white)) : .white
-        default: background = beautify ? .beautify(session.presentation.beautifyStyle) : .transparent
+        if beautify {
+            let style = session.presentation.beautifyStyle
+            background = .beautify(purpose == .file(.jpeg) && style == .transparent ? .matte(.white) : style)
+        } else {
+            background = purpose == .file(.jpeg) ? .white : .transparent
         }
 
         return RenderPlan(
             session: session.id, editRevision: session.editRevision, canvas: PixelSize(width: width, height: height),
-            scale: session.baseImage.scale, background: background, layers: layers, contentFrame: content
+            scale: session.baseImage.scale, background: background, layers: layers, contentFrame: content,
+            protectedSource: session.annotations.filter { $0.role == .redaction }.map(\.bounds)
         )
     }
 }

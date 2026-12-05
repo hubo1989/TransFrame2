@@ -5,6 +5,13 @@ import TFDomainTestSupport
 
 @Suite("Settings compatibility and isolation")
 struct SettingsCompatibilityTests {
+    @Test func desktopIconSettingDefaultsToVisibleAndRoundTrips() throws {
+        var settings = try JSONDecoder().decode(GeneralSettings.self, from: Data("{}".utf8))
+        #expect(!settings.hidesDesktopIcons)
+        settings.hidesDesktopIcons = true
+        #expect(try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(settings)).hidesDesktopIcons)
+    }
+
     @Test func builtinDefaultsAndInstanceOverridesKeepLocalityAndIdentitySeparate() throws {
         var settings = EngineSettings()
         let hosts: [(EngineID, String)] = [

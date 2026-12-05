@@ -163,9 +163,17 @@ public protocol ColorPickWorkflow: Sendable {
     func copy(_ color: RGBA, format: ColorCopyFormat) async throws(AppError)
 }
 
-public enum ColorCopyFormat: String, Sendable, Codable, CaseIterable { case hex, rgb
+public enum ColorCopyFormat: String, Sendable, Codable, CaseIterable {
+    case hex, rgb, swiftUI, oklch
 
-    public func string(for color: RGBA) -> String { self == .hex ? color.hexString : color.rgbString }
+    public func string(for color: RGBA) -> String {
+        switch self {
+        case .hex: color.hexString
+        case .rgb: color.rgbString
+        case .swiftUI: color.swiftUIString
+        case .oklch: color.oklchString
+        }
+    }
 }
 
 // MARK: Glossary (AI-04)

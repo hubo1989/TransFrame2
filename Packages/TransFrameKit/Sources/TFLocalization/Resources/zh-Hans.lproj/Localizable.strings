@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision（本机）";
 "analysis.visionDocument" = "Apple 文档识别（macOS 26）";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "%lld 秒后截图";
+"captureTimer.seconds" = "%lld 秒";
 "coexistence.changeShortcuts" = "修改快捷键…";
 "coexistence.ignore" = "忽略";
 "coexistence.message" = "TransFrame 1.x 正在运行并使用相同的快捷键，部分快捷键可能会触发错误的应用。请退出 TransFrame 1.x，或修改 TransFrame 2 的快捷键。";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "查看历史";
 "color.white" = "白";
 "color.yellow" = "黄";
+"editor.background" = "背景";
+"editor.backgroundBlue" = "蓝色渐变";
+"editor.backgroundDotted" = "深蓝点阵壁纸";
+"editor.backgroundPeach" = "蜜桃渐变";
+"editor.backgroundTransparent" = "透明";
+"editor.backgroundWhite" = "纯白";
+"editor.canvas" = "画布";
+"editor.collageLimits" = "请选择 2 至 %lld 张图片。";
+"editor.editImageText" = "编辑原图文字";
+"editor.socialCanvas" = "社媒画布";
 "editor.title" = "TransFrame 2 编辑器";
 "engine.duration" = "%d 毫秒";
 "engine.name.apple.foundation" = "Apple 智能（端侧）";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "区域截图";
 "menu.capture.scroll" = "滚动长截图";
 "menu.capture.translate" = "截图翻译";
+"menu.captureRatio" = "按比例框选";
+"menu.captureTimer" = "延时截图";
+"menu.collage" = "拼接图片";
+"menu.collageGrid" = "网格";
+"menu.collageHorizontal" = "横向";
+"menu.collageVertical" = "纵向";
 "menu.colorHistory" = "取色历史";
 "menu.cut" = "剪切";
 "menu.edit" = "编辑";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "把全部钉图带到前面";
 "menu.polishSelection" = "润色并替换选中文本";
 "menu.quit" = "退出 TransFrame 2";
+"menu.screenRuler" = "屏幕像素标尺";
 "menu.selectAll" = "全选";
 "menu.settings" = "设置…";
 "menu.translateAndInsert" = "翻译并插入";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "自动识别窗口";
 "settings.general.detectWindowsNote" = "框选时高亮指针下的窗口。单击选中，双击复制到剪贴板。按 Tab 切换重叠窗口，按空格切换自由框选。";
 "settings.general.format" = "图片格式";
+"settings.general.hideDesktopIcons" = "截图时隐藏桌面图标";
 "settings.general.history" = "历史";
 "settings.general.historyLimit" = "最多保留条数";
 "settings.general.interface" = "界面";
@@ -496,6 +516,7 @@
 "tool.callout" = "气泡";
 "tool.callout.hint" = "拖拽绘制气泡后输入文字；拖动蓝色圆点调整指向";
 "tool.delete.hint" = "删除选中的标注";
+"tool.effects" = "图像效果";
 "tool.ellipse" = "椭圆";
 "tool.ellipse.hint" = "拖拽绘制，按住 ⌘ 画正圆";
 "tool.fill" = "填充";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "拖拽框选需要高亮的区域";
 "tool.line" = "直线";
 "tool.line.hint" = "拖拽绘制，按住 ⌘ 按 45° 吸附";
+"tool.magnifier" = "局部放大";
+"tool.magnifier.hint" = "拖拽放置 2 倍放大镜。";
 "tool.mosaic" = "马赛克";
 "tool.mosaic.hint" = "拖拽框选区域打马赛克";
 "tool.numberLabel" = "编号";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "拖拽绘制，按住 ⌘ 画正方形";
 "tool.redaction" = "隐私遮挡";
 "tool.redaction.hint" = "拖拽用实色块遮住敏感内容";
+"tool.retouch" = "对象擦除";
+"tool.retouch.hint" = "拖拽框选对象，用周围的颜色修补区域。";
+"tool.spotlight" = "聚光灯";
+"tool.spotlight.hint" = "拖拽圈出要突出显示的区域。";
 "tool.style" = "样式";
 "tool.style.hint" = "颜色、线宽、字号、填充与马赛克强度";
 "tool.systemColor" = "更多颜色";

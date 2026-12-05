@@ -19,7 +19,7 @@ final class ToolbarModel {
     var scrollEnabled = false
     var scrollRunning = false
     var scrollHeight = 0
-    @ObservationIgnored var onFinishScroll: (() -> Void)?
+    var onFinishScroll: (() -> Void)?
     /// The toolbar's size changed (the style bar opened or closed): the panel is re-laid out.
     @ObservationIgnored var onResize: ((NSSize) -> Void)?
 }
@@ -42,6 +42,7 @@ struct InPlaceToolbarView: View {
                     Label(l10n.string(.scrollCaptureProgress, model.scrollHeight), systemImage: "arrow.down.to.line").font(DS.Typography.secondary)
                     ToolbarDivider()
                     Button(l10n[.scrollCaptureFinish]) { model.onFinishScroll?() }.prominentActionStyle()
+                        .disabled(model.onFinishScroll == nil)
                     IconButton(l10n[.actionCancel], systemImage: "xmark", shortcutHint: "Esc", detail: l10n[.actionCancelHint]) { perform(.cancel) }
                 } else {
                     tools

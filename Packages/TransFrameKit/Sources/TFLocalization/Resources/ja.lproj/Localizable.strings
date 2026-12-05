@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision（デバイス上）";
 "analysis.visionDocument" = "Apple 書類認識（macOS 26）";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "%lld 秒後に撮影";
+"captureTimer.seconds" = "%lld 秒";
 "coexistence.changeShortcuts" = "ショートカットを変更…";
 "coexistence.ignore" = "無視";
 "coexistence.message" = "TransFrame 1.x が実行中で同じショートカットを使用しているため、一部のショートカットで別のアプリが起動する場合があります。TransFrame 1.x を終了するか、TransFrame 2 のショートカットを変更してください。";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "履歴を表示";
 "color.white" = "白";
 "color.yellow" = "黄色";
+"editor.background" = "背景";
+"editor.backgroundBlue" = "青のグラデーション";
+"editor.backgroundDotted" = "ミッドナイトドット";
+"editor.backgroundPeach" = "ピーチのグラデーション";
+"editor.backgroundTransparent" = "透明";
+"editor.backgroundWhite" = "白";
+"editor.canvas" = "キャンバス";
+"editor.collageLimits" = "画像を 2〜%lld 枚選択してください。";
+"editor.editImageText" = "画像内のテキストを編集";
+"editor.socialCanvas" = "SNS 用キャンバス";
 "editor.title" = "TransFrame 2 エディタ";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence（オンデバイス）";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "選択範囲をキャプチャ";
 "menu.capture.scroll" = "スクロールキャプチャ";
 "menu.capture.translate" = "キャプチャして翻訳";
+"menu.captureRatio" = "縦横比を指定して撮影";
+"menu.captureTimer" = "タイマー撮影";
+"menu.collage" = "画像を結合";
+"menu.collageGrid" = "グリッド";
+"menu.collageHorizontal" = "横並び";
+"menu.collageVertical" = "縦並び";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "カット";
 "menu.edit" = "編集";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "すべてのピンを最前面に表示";
 "menu.polishSelection" = "選択したテキストを推敲して置き換える";
 "menu.quit" = "TransFrame 2 を終了";
+"menu.screenRuler" = "スクリーン定規";
 "menu.selectAll" = "すべてを選択";
 "menu.settings" = "設定…";
 "menu.translateAndInsert" = "翻訳して挿入";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "ウインドウを自動認識";
 "settings.general.detectWindowsNote" = "範囲選択中はポインタの下のウインドウを強調表示します。クリックで選択し、ダブルクリックでスクリーンショットをクリップボードにコピーします。Tab で重なったウインドウを切り替え、スペースで自由選択に切り替えます。";
 "settings.general.format" = "画像フォーマット";
+"settings.general.hideDesktopIcons" = "撮影時にデスクトップのアイコンを隠す";
 "settings.general.history" = "履歴";
 "settings.general.historyLimit" = "最大保存件数";
 "settings.general.interface" = "インターフェース";
@@ -496,6 +516,7 @@
 "tool.callout" = "吹き出し";
 "tool.callout.hint" = "ドラッグで吹き出しを描いて入力。青い点をドラッグして向きを調整";
 "tool.delete.hint" = "選択した注釈を削除";
+"tool.effects" = "画像効果";
 "tool.ellipse" = "楕円";
 "tool.ellipse.hint" = "ドラッグで描画。⌘ を押すと正円";
 "tool.fill" = "塗りつぶし";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "ドラッグした範囲をハイライト";
 "tool.line" = "直線";
 "tool.line.hint" = "ドラッグで描画。⌘ を押すと 45° 単位に吸着";
+"tool.magnifier" = "拡大鏡";
+"tool.magnifier.hint" = "ドラッグして 2 倍の拡大鏡を配置します。";
 "tool.mosaic" = "モザイク";
 "tool.mosaic.hint" = "ドラッグした範囲にモザイク";
 "tool.numberLabel" = "番号";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "ドラッグで描画。⌘ を押すと正方形";
 "tool.redaction" = "墨消し";
 "tool.redaction.hint" = "ドラッグした範囲を塗りつぶして隠す";
+"tool.retouch" = "オブジェクト消しゴム";
+"tool.retouch.hint" = "オブジェクトを囲み、周囲の色で置き換えます。";
+"tool.spotlight" = "スポットライト";
+"tool.spotlight.hint" = "強調する範囲をドラッグして囲みます。";
 "tool.style" = "スタイル";
 "tool.style.hint" = "色、線の太さ、文字サイズ、塗りつぶし、モザイクの強さ";
 "tool.systemColor" = "その他のカラー";

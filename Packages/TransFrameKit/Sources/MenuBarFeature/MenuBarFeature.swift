@@ -54,17 +54,32 @@ public enum MenuBuilder {
             MenuItemModel(title: l[.menuPinsRestoreInteractions], kind: .action(.restorePinInteractions), isEnabled: pinCount > 0),
             MenuItemModel(title: l[.menuPinsShowAll], kind: .action(.showAllPins), isEnabled: pinCount > 0),
         ]
+        let timedCaptures = CaptureDelay.allCases.map { delay in
+            MenuItemModel(title: l.string(.captureTimerSeconds, delay.rawValue), kind: .action(.captureAfter(delay)))
+        }
+        let aspectRatios = CaptureAspectRatio.allCases.map { ratio in
+            MenuItemModel(title: ratio.rawValue, kind: .action(.captureWithRatio(ratio)))
+        }
+        let collageLayouts: [MenuItemModel] = [
+            MenuItemModel(title: l[.menuCollageHorizontal], kind: .action(.openCollage(.horizontal))),
+            MenuItemModel(title: l[.menuCollageVertical], kind: .action(.openCollage(.vertical))),
+            MenuItemModel(title: l[.menuCollageGrid], kind: .action(.openCollage(.grid))),
+        ]
         var items: [MenuItemModel] = [
             MenuItemModel(title: l[.menuCaptureRegion], kind: .action(.capture(.region)), shortcut: shortcuts[.selection]),
             MenuItemModel(title: l[.menuCaptureFullScreen], kind: .action(.capture(.fullDisplay)), shortcut: shortcuts[.fullScreen]),
             MenuItemModel(title: l[.menuCaptureTranslate], kind: .action(.capture(.regionThenTranslate)), shortcut: shortcuts[.translationMode]),
             MenuItemModel(title: l[.menuCaptureScroll], kind: .action(.capture(.scroll))),
+            MenuItemModel(title: l[.menuCaptureTimer], kind: .submenu(timedCaptures)),
+            MenuItemModel(title: l[.menuCaptureRatio], kind: .submenu(aspectRatios)),
+            MenuItemModel(title: l[.menuScreenRuler], kind: .action(.capture(.screenRuler))),
             .separator,
             MenuItemModel(title: l[.menuTranslateSelection], kind: .action(.translateSelectedText), shortcut: shortcuts[.textSelectionTranslation]),
             MenuItemModel(title: l[.menuTranslateAndInsert], kind: .action(.translateAndInsert), shortcut: shortcuts[.translateAndInsert]),
             .separator,
             MenuItemModel(title: l[.menuPickColor], kind: .action(.pickColor), shortcut: shortcuts[.pickColor]),
             MenuItemModel(title: l[.menuOpenImage], kind: .action(.openImage(nil)), keyEquivalent: ("o", [.command])),
+            MenuItemModel(title: l[.menuCollage], kind: .submenu(collageLayouts)),
             .separator,
             MenuItemModel(title: l[.menuHistory], kind: .action(.openHistory(nil)), keyEquivalent: ("h", [.command, .shift])),
             MenuItemModel(title: l[.menuColorHistory], kind: .action(.openColorHistory)),

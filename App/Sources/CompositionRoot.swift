@@ -102,7 +102,7 @@ final class CompositionRoot {
 
     private func makePipelines() -> Pipelines {
         // Pipelines over infrastructure.
-        let snapshotter = ScreenSnapshotter(topology: topology, windows: WindowEnumerator())
+        let snapshotter = ScreenSnapshotter(topology: topology, windows: WindowEnumerator()) { [settings] in settings.general.hidesDesktopIcons }
         let render = RenderService(sessions: sessions, planner: RenderPlanner(measurer: renderer), executor: renderer, performance: performance)
         let history = makeHistory()
         let transport = transport
@@ -204,13 +204,34 @@ final class CompositionRoot {
             ),
             capture: CaptureCoordinator(dependencies: CaptureDependencies(
                 workspace: workspace, capture: capture, topology: topology, permissions: permissions,
-                scroll: ScrollCaptureService(capturer: snapshotter, sessions: sessions), sound: sound
+                scroll: ScrollCaptureService(capturer: snapshotter, sessions: sessions), sound: sound, previewEncoder: codec
             )),
-            editor: EditorCoordinator(services: workspace) { url throws(AppError) in
-                guard let data = try? Data(contentsOf: url) else { throw .recognition(.imageUnreadable) }
-                let image = try codec.decode(data)
-                return await sessions.create(importing: image, name: url.lastPathComponent)
-            },
+            editor: EditorCoordinator(
+                services: workspace,
+                importImage: { url throws(AppError) in
+                    guard let data = try? Data(contentsOf: url) else { throw .recognition(.imageUnreadable) }
+                    let image = try codec.decode(data)
+                    return await sessions.create(importing: image, name: url.lastPathComponent)
+                },
+                importCollage: { [localizer] urls, layout throws(AppError) in
+                    let image = try await Task.detached {
+                        Result<PixelImage, AppError> { () throws(AppError) in
+                            var images: [PixelImage] = []
+                            for url in urls { images.append(try codec.decodeImage(at: url, maxEdge: 1_200)) }
+                            return try ImageCanvas.collage(images, layout: layout)
+                        }
+                    }.value.get()
+                    return await sessions.create(importing: image, name: localizer[.menuCollage])
+                },
+                makeSocialCanvas: { id, preset throws(AppError) in
+                    let image = try await workspace.render.image(for: id, purpose: .clipboard)
+                    let canvas = try await Task.detached {
+                        Result<PixelImage, AppError> { () throws(AppError) in try ImageCanvas.fit(image, to: preset) }
+                    }.value.get()
+                    let size = preset.pixelSize
+                    return await sessions.create(importing: canvas, name: "\(size.width) × \(size.height)")
+                }
+            ),
             pins: PinCoordinator(services: workspace),
             history: HistoryCoordinator(workflow: history, colors: colorPick, settings: settings, localizer: localizer, errors: errors, pasteboard: pasteboard),
             text: TextTranslationCoordinator(

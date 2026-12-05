@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 import TFDomain
 @testable import TFCaptureInfra
@@ -6,6 +7,14 @@ import TFDomain
 struct WindowEnumeratorTests {
     private let enumerator = WindowEnumerator(ownPID: 100, ownBundleID: "com.transframe.test")
     private let frame = QuartzRect(x: 10, y: 20, width: 300, height: 200)
+
+    @Test func filtersOnlyFinderDesktopIconLayer() {
+        let iconLayer = Int(CGWindowLevelForKey(.desktopIconWindow))
+        #expect(ScreenSnapshotter.isDesktopIconWindow(owner: "com.apple.finder", layer: iconLayer))
+        #expect(!ScreenSnapshotter.isDesktopIconWindow(owner: "com.apple.finder", layer: 0))
+        #expect(!ScreenSnapshotter.isDesktopIconWindow(owner: "com.apple.finder", layer: Int(CGWindowLevelForKey(.desktopWindow))))
+        #expect(!ScreenSnapshotter.isDesktopIconWindow(owner: "com.apple.wallpaper", layer: iconLayer))
+    }
 
     @Test func keepsAppWindowsAndPinsAndSkipsDesktopAndOverlays() {
         #expect(enumerator.candidate(id: WindowID(1), pid: 200, owner: "Browser", title: nil, frame: frame, layer: 0)?.kind == .window)

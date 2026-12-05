@@ -50,7 +50,7 @@ public final class DocumentObserver {
     public func redo() { let s = sessions, id = sessionID; Task { _ = await s.redo(id) } }
 }
 
-/// The eleven tool buttons in toolbar order (ANN-01, ANN-02) with hover hints: name, shortcut keys and how to use it.
+/// Tool buttons in toolbar order (ANN-01, ANN-02) with hover hints: name, shortcut keys and how to use it.
 /// `reservedKeys` are letters the host uses for its own actions (the capture overlay's T translates).
 public struct AnnotationToolButtons: View {
     let active: AnnotationTool?
@@ -65,12 +65,25 @@ public struct AnnotationToolButtons: View {
     }
 
     public var body: some View {
-        ForEach(AnnotationTool.allCases, id: \.self) { tool in
+        let effects: [AnnotationTool] = [.retouch, .spotlight, .magnifier]
+        ForEach(AnnotationTool.allCases.filter { !effects.contains($0) }, id: \.self) { tool in
             IconButton(
                 l10n.string(rawKey: "tool.\(tool.rawValue)"), systemImage: tool.systemImage, shortcutKeys: tool.shortcutKeys(reserved: reservedKeys),
                 detail: l10n.string(rawKey: "tool.\(tool.rawValue).hint"), isActive: active == tool
             ) { select(tool) }
         }
+        Menu {
+            ForEach(effects, id: \.self) { tool in
+                Button { select(tool) } label: {
+                    Label(l10n.string(rawKey: "tool.\(tool.rawValue)"), systemImage: tool.systemImage)
+                }
+            }
+        } label: {
+            Image(systemName: active.flatMap { effects.contains($0) ? $0.systemImage : nil } ?? "wand.and.stars")
+                .accessibilityLabel(l10n[.toolEffects])
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
     }
 }
 

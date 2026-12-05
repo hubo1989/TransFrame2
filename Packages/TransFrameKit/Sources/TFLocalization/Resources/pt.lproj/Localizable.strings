@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (no dispositivo)";
 "analysis.visionDocument" = "Reconhecimento de Documentos da Apple (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Captura em %lld s";
+"captureTimer.seconds" = "%lld s";
 "coexistence.changeShortcuts" = "Alterar atalhos…";
 "coexistence.ignore" = "Ignorar";
 "coexistence.message" = "O TransFrame 1.x está em execução e usa os mesmos atalhos, portanto alguns atalhos podem acionar o app errado. Encerre o TransFrame 1.x ou altere os atalhos do TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "Ver histórico";
 "color.white" = "Branco";
 "color.yellow" = "Amarelo";
+"editor.background" = "Fundo";
+"editor.backgroundBlue" = "Degradê azul";
+"editor.backgroundDotted" = "Pontos azul-noite";
+"editor.backgroundPeach" = "Degradê pêssego";
+"editor.backgroundTransparent" = "Transparente";
+"editor.backgroundWhite" = "Branco";
+"editor.canvas" = "Tela";
+"editor.collageLimits" = "Selecione de 2 a %lld imagens.";
+"editor.editImageText" = "Editar texto na imagem";
+"editor.socialCanvas" = "Tela para redes sociais";
 "editor.title" = "Editor do TransFrame 2";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence (no dispositivo)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Capturar região";
 "menu.capture.scroll" = "Captura com rolagem";
 "menu.capture.translate" = "Capturar e traduzir";
+"menu.captureRatio" = "Capturar por proporção";
+"menu.captureTimer" = "Captura com atraso";
+"menu.collage" = "Combinar imagens";
+"menu.collageGrid" = "Grade";
+"menu.collageHorizontal" = "Horizontal";
+"menu.collageVertical" = "Vertical";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Recortar";
 "menu.edit" = "Editar";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Trazer todos os fixados para a frente";
 "menu.polishSelection" = "Aprimorar e substituir a seleção";
 "menu.quit" = "Encerrar o TransFrame 2";
+"menu.screenRuler" = "Régua de tela";
 "menu.selectAll" = "Selecionar Tudo";
 "menu.settings" = "Ajustes…";
 "menu.translateAndInsert" = "Traduzir e Inserir";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Detectar janelas automaticamente";
 "settings.general.detectWindowsNote" = "Ao selecionar, a janela sob o ponteiro é destacada: clique para selecioná-la ou clique duas vezes para copiar a captura para a área de transferência. Tab alterna entre janelas sobrepostas; Espaço muda para seleção livre.";
 "settings.general.format" = "Formato de imagem";
+"settings.general.hideDesktopIcons" = "Ocultar ícones da área de trabalho nas capturas";
 "settings.general.history" = "Histórico";
 "settings.general.historyLimit" = "Manter no máximo";
 "settings.general.interface" = "Interface";
@@ -496,6 +516,7 @@
 "tool.callout" = "Balão";
 "tool.callout.hint" = "Arraste para desenhar um balão e digite. Arraste o ponto azul para apontar.";
 "tool.delete.hint" = "Apagar a anotação selecionada";
+"tool.effects" = "Efeitos de imagem";
 "tool.ellipse" = "Elipse";
 "tool.ellipse.hint" = "Arraste para desenhar. Mantenha ⌘ para um círculo.";
 "tool.fill" = "Preenchimento";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Arraste sobre uma área para destacá-la.";
 "tool.line" = "Linha";
 "tool.line.hint" = "Arraste para desenhar. Mantenha ⌘ para alinhar a 45°.";
+"tool.magnifier" = "Lupa";
+"tool.magnifier.hint" = "Arraste para posicionar uma lupa 2×.";
 "tool.mosaic" = "Mosaico";
 "tool.mosaic.hint" = "Arraste sobre uma área para pixelizá-la.";
 "tool.numberLabel" = "Número";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Arraste para desenhar. Mantenha ⌘ para um quadrado.";
 "tool.redaction" = "Ocultar";
 "tool.redaction.hint" = "Arraste para cobrir uma área com um bloco sólido.";
+"tool.retouch" = "Borracha de objetos";
+"tool.retouch.hint" = "Arraste sobre um objeto para preencher a área com as cores do entorno.";
+"tool.spotlight" = "Holofote";
+"tool.spotlight.hint" = "Arraste ao redor da área a destacar.";
 "tool.style" = "Estilo";
 "tool.style.hint" = "Cores, espessura da linha, tamanho do texto, preenchimento e intensidade do mosaico";
 "tool.systemColor" = "Mais cores";

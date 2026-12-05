@@ -40,4 +40,37 @@ struct BeautifyRenderTests {
         #expect(pixel(image, 1, 1) == [255, 255, 255, 255])
         #expect(pixel(image, 136, 86) == [255, 0, 0, 255])
     }
+
+    @Test func gradientFillsTheMarginsAndLeavesContentIntact() async throws {
+        let image = try await render(.gradient(start: .black, end: .white))
+        #expect(pixel(image, 2, 2)[0] < 16)
+        #expect(pixel(image, 269, 169)[0] > 230)
+        #expect(pixel(image, 136, 86) == [255, 0, 0, 255])
+    }
+
+    @Test(arguments: SocialCanvasPreset.allCases)
+    func socialCanvasUsesExactOutputPixelsAndContainsTheImage(preset: SocialCanvasPreset) throws {
+        let output = try ImageCanvas.fit(TestImages.solid(width: 60, height: 30, color: .black), to: preset)
+        let size = preset.pixelSize
+        #expect(output.pixelSize == size)
+        #expect(TestImages.pixel(output, x: 0, y: 0).r == 255)
+        #expect(TestImages.pixel(output, x: size.width / 2, y: size.height / 2).r == 0)
+    }
+
+    @Test func collagePreservesInputOrderWithMixedAspectRatios() throws {
+        let first = TestImages.solid(width: 30, height: 10, color: RGBA(red: 1, green: 0, blue: 0))
+        let second = TestImages.solid(width: 10, height: 30, color: RGBA(red: 0, green: 0, blue: 1))
+        let horizontal = try ImageCanvas.collage([first, second], layout: .horizontal)
+        let vertical = try ImageCanvas.collage([first, second], layout: .vertical)
+        let grid = try ImageCanvas.collage([first, second], layout: .grid)
+        #expect(horizontal.pixelSize == PixelSize(width: 148, height: 62))
+        #expect(vertical.pixelSize == PixelSize(width: 62, height: 148))
+        #expect(grid.pixelSize == PixelSize(width: 108, height: 62))
+        #expect(TestImages.pixel(horizontal, x: 20, y: 20).b == 0)
+        #expect(TestImages.pixel(horizontal, x: 126, y: 20).r == 0)
+        #expect(TestImages.pixel(vertical, x: 20, y: 20).b == 0)
+        #expect(TestImages.pixel(vertical, x: 20, y: 126).r == 0)
+        #expect(TestImages.pixel(grid, x: 20, y: 31).b == 0)
+        #expect(TestImages.pixel(grid, x: 78, y: 20).r == 0)
+    }
 }

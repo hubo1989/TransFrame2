@@ -110,6 +110,7 @@ struct GeneralPage: View {
             Section(l10n[.settingsGeneralCapture]) {
                 Toggle(l10n[.settingsGeneralDetectWindows], isOn: settings.general.detectsWindows)
                 Text(l10n[.settingsGeneralDetectWindowsNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
+                Toggle(l10n[.settingsGeneralHideDesktopIcons], isOn: settings.general.hidesDesktopIcons)
             }
             Section(l10n[.settingsGeneralInterface]) {
                 Picker(l10n[.settingsGeneralLanguage], selection: Binding(

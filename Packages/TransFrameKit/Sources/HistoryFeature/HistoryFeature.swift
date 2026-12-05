@@ -351,8 +351,12 @@ final class ColorHistoryModel {
         guard let color = RGBA(hex: entry.result) else { return }
         let format = format ?? self.format
         Task {
-            try? await colors.copy(color, format: format)
-            errors.toast(ToastModel(message: l10n.string(.feedbackColorCopied, format.string(for: color))), near: nil)
+            do {
+                try await colors.copy(color, format: format)
+                errors.toast(ToastModel(message: l10n.string(.feedbackColorCopied, format.string(for: color))), near: nil)
+            } catch {
+                errors.present(error, near: nil)
+            }
         }
     }
 
@@ -377,10 +381,11 @@ struct ColorHistoryView: View {
                             storedFormat = $0.rawValue; model.format = $0
                         })
                 ) {
-                    Text(verbatim: "HEX").tag(ColorCopyFormat.hex)
-                    Text(verbatim: "RGB").tag(ColorCopyFormat.rgb)
+                    ForEach(ColorCopyFormat.allCases, id: \.self) { format in
+                        Text(verbatim: format.title).tag(format)
+                    }
                 }
-                .pickerStyle(.segmented).frame(maxWidth: 160)
+                .pickerStyle(.menu)
                 Toggle(l10n[.historyFavorites], isOn: Binding(get: { model.favoritesOnly }, set: { model.favoritesOnly = $0; model.reload() }))
                 Spacer()
                 Button(l10n[.colorClear], role: .destructive) { model.confirmingClear = true }.disabled(model.entries.isEmpty)
@@ -410,6 +415,17 @@ struct ColorHistoryView: View {
     }
 }
 
+private extension ColorCopyFormat {
+    var title: String {
+        switch self {
+        case .hex: "HEX"
+        case .rgb: "RGB"
+        case .swiftUI: "SwiftUI"
+        case .oklch: "OKLCH"
+        }
+    }
+}
+
 private struct ColorCell: View {
     let entry: HistoryEntry
     let model: ColorHistoryModel
@@ -431,6 +447,10 @@ private struct ColorCell: View {
         .contextMenu {
             Button(l10n[.colorCopyHex]) { model.copy(entry, as: .hex) }
             Button(l10n[.colorCopyRgb]) { model.copy(entry, as: .rgb) }
+            Menu(l10n[.actionCopy]) {
+                Button { model.copy(entry, as: .swiftUI) } label: { Text(verbatim: ColorCopyFormat.swiftUI.title) }
+                Button { model.copy(entry, as: .oklch) } label: { Text(verbatim: ColorCopyFormat.oklch.title) }
+            }
             Button(entry.isFavorite ? l10n[.historyUnfavorite] : l10n[.historyFavorite]) { model.toggleFavorite(entry) }
             Divider()
             Button(l10n[.actionDelete], role: .destructive) { model.delete(entry) }
