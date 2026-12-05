@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (на устройстве)";
 "analysis.visionDocument" = "Распознавание документов Apple (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Снимок через %lld с";
+"captureTimer.seconds" = "%lld с";
 "coexistence.changeShortcuts" = "Изменить сочетания клавиш…";
 "coexistence.ignore" = "Игнорировать";
 "coexistence.message" = "Приложение TransFrame 1.x запущено и использует те же сочетания клавиш, поэтому некоторые из них могут срабатывать в другом приложении. Завершите TransFrame 1.x или измените сочетания клавиш TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "Показать историю";
 "color.white" = "Белый";
 "color.yellow" = "Жёлтый";
+"editor.background" = "Фон";
+"editor.backgroundBlue" = "Синий градиент";
+"editor.backgroundDotted" = "Полуночные точки";
+"editor.backgroundPeach" = "Персиковый градиент";
+"editor.backgroundTransparent" = "Прозрачный";
+"editor.backgroundWhite" = "Белый";
+"editor.canvas" = "Холст";
+"editor.collageLimits" = "Выберите от 2 до %lld изображений.";
+"editor.editImageText" = "Редактировать текст на изображении";
+"editor.socialCanvas" = "Холст для соцсетей";
 "editor.title" = "Редактор TransFrame 2";
 "engine.duration" = "%d мс";
 "engine.name.apple.foundation" = "Apple Intelligence (на устройстве)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Снимок области";
 "menu.capture.scroll" = "Снимок с прокруткой";
 "menu.capture.translate" = "Снять и перевести";
+"menu.captureRatio" = "Снимок с заданными пропорциями";
+"menu.captureTimer" = "Снимок с задержкой";
+"menu.collage" = "Объединить изображения";
+"menu.collageGrid" = "Сетка";
+"menu.collageHorizontal" = "Горизонтально";
+"menu.collageVertical" = "Вертикально";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Вырезать";
 "menu.edit" = "Правка";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Все закреплённые окна на передний план";
 "menu.polishSelection" = "Улучшить и заменить выделенный текст";
 "menu.quit" = "Завершить TransFrame 2";
+"menu.screenRuler" = "Экранная линейка";
 "menu.selectAll" = "Выбрать все";
 "menu.settings" = "Настройки…";
 "menu.translateAndInsert" = "Перевести и вставить";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Автоматически распознавать окна";
 "settings.general.detectWindowsNote" = "При выделении окно под указателем подсвечивается: один щелчок выбирает окно, двойной щелчок копирует снимок в буфер обмена. Tab переключает перекрывающиеся окна, пробел включает свободное выделение.";
 "settings.general.format" = "Формат изображения";
+"settings.general.hideDesktopIcons" = "Скрывать значки рабочего стола на снимках";
 "settings.general.history" = "История";
 "settings.general.historyLimit" = "Хранить не более";
 "settings.general.interface" = "Интерфейс";
@@ -496,6 +516,7 @@
 "tool.callout" = "Выноска";
 "tool.callout.hint" = "Нарисуйте выноску и введите текст. Перетащите синюю точку, чтобы направить указатель.";
 "tool.delete.hint" = "Удалить выбранную пометку";
+"tool.effects" = "Эффекты изображения";
 "tool.ellipse" = "Эллипс";
 "tool.ellipse.hint" = "Перетащите, чтобы нарисовать. Удерживайте ⌘ для круга.";
 "tool.fill" = "Заливка";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Обведите область, чтобы выделить её.";
 "tool.line" = "Линия";
 "tool.line.hint" = "Перетащите, чтобы нарисовать. Удерживайте ⌘ для привязки к 45°.";
+"tool.magnifier" = "Лупа";
+"tool.magnifier.hint" = "Перетащите, чтобы разместить лупу 2×.";
 "tool.mosaic" = "Мозаика";
 "tool.mosaic.hint" = "Обведите область, чтобы пикселизировать её.";
 "tool.numberLabel" = "Номер";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Перетащите, чтобы нарисовать. Удерживайте ⌘ для квадрата.";
 "tool.redaction" = "Скрыть";
 "tool.redaction.hint" = "Перетащите, чтобы закрыть область сплошным блоком.";
+"tool.retouch" = "Удаление объектов";
+"tool.retouch.hint" = "Выделите объект, чтобы заполнить область соседними цветами.";
+"tool.spotlight" = "Прожектор";
+"tool.spotlight.hint" = "Выделите область, которую нужно подсветить.";
 "tool.style" = "Стиль";
 "tool.style.hint" = "Цвета, толщина линии, размер текста, заливка и сила мозаики";
 "tool.systemColor" = "Другие цвета";

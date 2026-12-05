@@ -12,6 +12,62 @@ import TFWorkspaceUI
 @Suite("Window snapping")
 @MainActor
 struct WindowSnapTests {
+    @Test(arguments: CaptureAspectRatio.allCases)
+    func ratioSelectionStaysOnStartDisplayAndResolvesAtNativePixels(ratio: CaptureAspectRatio) throws {
+        let secondary = TestImages.display(2, x: -500, y: 0, width: 500, height: 400, scale: 2)
+        let primary = TestImages.display(1, x: 0, y: 0, width: 500, height: 400, scale: 1)
+        let anchor = QuartzPoint(x: -35, y: 310)
+        let selectionFrames = TestImages.frozen([primary, secondary], pointer: anchor)
+        let model = SelectionModel(frames: selectionFrames, ratio: ratio)
+        model.toggleSnapping()
+        #expect(!model.snapsToWindows)
+        #expect(model.doubleClickTarget(at: anchor) == nil)
+        model.mouseDown(at: anchor)
+        let target = QuartzPoint(x: -550, y: -60)
+        model.mouseDragged(to: target)
+        #expect(model.mouseUp(at: target))
+        let original = try #require(model.rect)
+        #expect(secondary.frame.contains(original))
+        try checkRatio()
+
+        model.mouseDown(at: original.origin)
+        let moved = original.origin.offsetBy(dx: 44, dy: 30)
+        model.mouseDragged(to: moved)
+        _ = model.mouseUp(at: moved)
+        try checkRatio()
+
+        model.nudge(dx: 1, dy: 0, resize: true)
+        try checkRatio()
+
+        func checkRatio() throws {
+            let geometry = try #require(model.geometry())
+            let resolved = try geometry.resolve(in: selectionFrames)
+            let proportions = ratio.proportions
+            #expect(resolved.outputSize.width * proportions.height == resolved.outputSize.height * proportions.width)
+            #expect(resolved.slices.map(\.display) == [secondary.id])
+        }
+    }
+
+    @Test func rulerMeasuresHorizontalAndVerticalDistancesInPhysicalPixels() throws {
+        let standard = TestImages.display(1, x: 0, y: 0, width: 400, height: 300, scale: 1)
+        let retina = TestImages.display(2, x: -350, y: -100, width: 350, height: 300, scale: 2)
+        let start = QuartzPoint(x: -335, y: 7)
+        let rulerFrames = TestImages.frozen([standard, retina], intent: .screenRuler, pointer: start)
+        let ruler = SelectionModel(frames: rulerFrames)
+        #expect(!ruler.snapsToWindows)
+        ruler.mouseDown(at: start)
+        let horizontalEnd = QuartzPoint(x: 50, y: 7)
+        ruler.mouseDragged(to: horizontalEnd)
+        #expect(ruler.mouseUp(at: horizontalEnd))
+        #expect(ruler.pixelSizeLabel == "670 × 1 px")
+
+        ruler.mouseDown(at: start)
+        let verticalEnd = start.offsetBy(dx: 0, dy: -20)
+        ruler.mouseDragged(to: verticalEnd)
+        #expect(ruler.mouseUp(at: verticalEnd))
+        #expect(ruler.pixelSizeLabel == "1 × 40 px")
+    }
+
     private let display = DisplayDescriptor(
         id: DisplayID(1), localizedName: "Main", frame: QuartzRect(x: 0, y: 0, width: 1000, height: 800),
         pixelSize: PixelSize(width: 2000, height: 1600), scale: 2)

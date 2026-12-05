@@ -11,7 +11,7 @@ public final class AnnotationEditor {
     public var tool: AnnotationTool? {
         didSet {
             guard tool != oldValue else { return }
-            if tool != nil { flushStyle(); selectedID = nil }
+            if tool != nil { flushStyle(); selectedID = nil; imageTextSegments = [] }
             notify(.cursor)
         }
     }
@@ -22,6 +22,7 @@ public final class AnnotationEditor {
     public private(set) var hiddenID: AnnotationID? { didSet { if hiddenID != oldValue { notify(.render) } } }
     public private(set) var pending: [PendingEdit] = [] { didSet { notify([.overlay, .render]) } }
     public var textEditing: TextEditingState? { didSet { if !(textEditing?.isSameField(as: oldValue) ?? (oldValue == nil)) { notify(.text) } } }
+    public private(set) var imageTextSegments: [TextSegment] = [] { didSet { notify([.overlay, .cursor]) } }
     public private(set) var session: DocumentSession?
     /// Keeps the style bar open without a tool or selection (the style button).
     public var stylePinned = false
@@ -62,11 +63,21 @@ public final class AnnotationEditor {
 
     public func update(_ session: DocumentSession) {
         batch {
+            if self.session?.crop != session.crop { imageTextSegments = [] }
             self.session = session
             if pending.contains(where: { $0.baseRevision < session.editRevision - 16 }) {
                 pending.removeAll { $0.baseRevision < session.editRevision - 16 }
             }
             if let selectedID, effectiveAnnotation(selectedID) == nil { self.selectedID = nil }
+        }
+    }
+
+    public func showImageText(_ segments: [TextSegment]) {
+        batch {
+            cancelText()
+            tool = nil
+            selectedID = nil
+            imageTextSegments = segments
         }
     }
 
@@ -126,6 +137,18 @@ public final class AnnotationEditor {
         batch {
             if textEditing != nil { commitText() }
             flushStyle()
+            if !imageTextSegments.isEmpty {
+                if case .retouch(let retouch)? = hitTest(point).flatMap(effectiveAnnotation), retouch.replacement != nil {
+                    beginRetouchedText(retouch)
+                } else if let segment = imageTextSegments.filter({ $0.box.contains(point) }).min(by: { $0.box.area < $1.box.area }) {
+                    textEditing = TextEditingState(
+                        annotationID: nil, anchor: segment.box.origin, text: segment.text,
+                        fontSize: segment.style?.fontSize ?? segment.box.height * 0.8, color: segment.style?.foreground ?? .black, isCallout: false,
+                        pixelBox: segment.box.insetBy(dx: -1, dy: -1), originalText: segment.text
+                    )
+                }
+                return
+            }
             if clickCount >= 2, let hit = hitTest(point), let annotation = effectiveAnnotation(hit) {
                 switch annotation {
                 case .text(let t):
@@ -135,6 +158,9 @@ public final class AnnotationEditor {
                     selectedID = nil
                     textEditing = TextEditingState(
                         annotationID: c.id, anchor: c.bubble.origin, text: c.text, fontSize: c.fontSize, color: c.color, isCallout: true)
+                    return
+                case .retouch(let retouch) where retouch.replacement != nil:
+                    beginRetouchedText(retouch)
                     return
                 default:
                     break
@@ -253,6 +279,7 @@ public final class AnnotationEditor {
     /// Esc ladder (EDT-08): text input → selection → tool → pinned style bar. Returns false when nothing was left to cancel.
     public func cancelStep() -> Bool {
         if textEditing != nil { cancelText(); return true }
+        if !imageTextSegments.isEmpty { showImageText([]); return true }
         if selectedID != nil { flushStyle(); selectedID = nil; return true }
         if tool != nil { tool = nil; return true }
         if stylePinned { stylePinned = false; return true }
@@ -292,24 +319,38 @@ public final class AnnotationEditor {
         textEditing = TextEditingState(annotationID: t.id, anchor: t.anchor, text: t.text, fontSize: t.fontSize, color: t.color, isCallout: false)
     }
 
+    private func beginRetouchedText(_ retouch: RetouchAnnotation) {
+        selectedID = nil
+        textEditing = TextEditingState(
+            annotationID: retouch.id, anchor: retouch.rect.origin, text: retouch.replacement ?? "",
+            fontSize: retouch.fontSize ?? retouch.rect.height * 0.8, color: retouch.color, isCallout: false, pixelBox: retouch.rect
+        )
+    }
+
     public func commitText() {
         guard let editing = textEditing, let session else { return }
         batch {
             textEditing = nil
             let text = editing.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if let id = editing.annotationID, let existing = effectiveAnnotation(id) {
-                if text.isEmpty, !editing.isCallout, let remove = EditTransaction.remove([id], from: session, label: labelProvider("undo.delete")) {
+                if text.isEmpty, !editing.isCallout, editing.pixelBox == nil,
+                   let remove = EditTransaction.remove([id], from: session, label: labelProvider("undo.delete")) {
                     submit(remove, pending: PendingEdit(annotation: nil, hidden: id, baseRevision: session.editRevision))
                 } else {
                     var updated = existing
                     switch existing {
                     case .text(var t): t.text = text; updated = .text(t)
                     case .callout(var c): c.text = text; updated = .callout(c)
+                    case .retouch(var retouch): retouch.replacement = text; updated = .retouch(retouch)
                     default: break
                     }
                     if updated == existing { restoreHidden(id) } else { commitReplace(updated, old: existing, label: "undo.edit") }
                 }
                 if hiddenID == id { hiddenID = nil }
+            } else if let rect = editing.pixelBox {
+                if text != editing.originalText {
+                    commitInsert(.retouch(RetouchAnnotation(rect: rect, replacement: text, fontSize: editing.fontSize, color: editing.color)))
+                }
             } else if !text.isEmpty {
                 commitInsert(.text(TextAnnotation(anchor: editing.anchor, text: text, color: editing.color, fontSize: editing.fontSize)))
             }
@@ -430,6 +471,7 @@ public final class AnnotationEditor {
         if case .move? = gesture { return .moving }
         if let resize = gesture.flatMap({ if case .resize(_, let h) = $0 { h } else { nil } }) { return .resize(resize) }
         if gesture == nil, let target = chromeTarget, let handle = handle(at: point, for: target) { return .resize(handle) }
+        if imageTextSegments.contains(where: { $0.box.contains(point) }) { return .iBeam }
         switch tool {
         case .text?: return .iBeam
         case nil: return hitTest(point) != nil ? .move : .arrow
@@ -441,7 +483,7 @@ public final class AnnotationEditor {
 
     private func makeShape(from start: DocumentPoint, to end: DocumentPoint, constrain: Bool) -> Annotation? {
         guard let tool else { return nil }
-        let rect = AnnotationGeometry.rect(from: start, to: end, square: constrain && [.rectangle, .ellipse].contains(tool))
+        let rect = AnnotationGeometry.rect(from: start, to: end, square: constrain && [.rectangle, .ellipse, .magnifier].contains(tool))
         let width = style.lineWidth * scale
         switch tool {
         case .rectangle:
@@ -461,6 +503,9 @@ public final class AnnotationEditor {
                     id: strokeID, start: start, end: constrain ? AnnotationGeometry.snap45(start, end) : end, color: style.color, lineWidth: width))
         case .mosaic: return .mosaic(MosaicAnnotation(id: strokeID, rect: rect, blockSize: style.mosaicBlockSize * scale))
         case .redaction: return .redaction(RedactionAnnotation(id: strokeID, rect: rect))
+        case .spotlight: return .spotlight(FocusAnnotation(id: strokeID, rect: rect))
+        case .magnifier: return .magnifier(FocusAnnotation(id: strokeID, rect: rect))
+        case .retouch: return .retouch(RetouchAnnotation(id: strokeID, rect: rect))
         case .callout:
             return .callout(
                 CalloutAnnotation(

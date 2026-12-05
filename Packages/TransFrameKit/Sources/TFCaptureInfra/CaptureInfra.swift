@@ -164,12 +164,17 @@ public struct WindowEnumerator: WindowEnumerating {
 public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
     private let topology: any DisplayTopologyProviding
     private let windows: WindowEnumerator
+    private let hidesDesktopIcons: @MainActor @Sendable () -> Bool
     private var content: SCShareableContent?
     private let logger = Logger(subsystem: "com.transframe.v2", category: "capture")
 
-    public init(topology: any DisplayTopologyProviding, windows: WindowEnumerator) {
+    public init(
+        topology: any DisplayTopologyProviding, windows: WindowEnumerator,
+        hidesDesktopIcons: @MainActor @Sendable @escaping () -> Bool = { false }
+    ) {
         self.topology = topology
         self.windows = windows
+        self.hidesDesktopIcons = hidesDesktopIcons
     }
 
     /// Warms the shareable-content cache so the first capture is not cold.
@@ -184,7 +189,7 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         let quartzWindows = WindowEnumerator.selectable(windows.list(excluding: request.excludedWindows), on: topology)
         let useShareableWindows = quartzWindows.isEmpty && request.intent != .fullDisplay
         let before = useShareableWindows ? await shareableWindows(excluding: request.excludedWindows) : quartzWindows
-        let frames = try await captureAll(topology)
+        let frames = try await captureAll(topology, excluding: request.excludedWindows, hideDesktopIcons: hidesDesktopIcons())
         let after = useShareableWindows ? await shareableWindows(excluding: request.excludedWindows) : windows.list(excluding: request.excludedWindows)
         var candidates = WindowEnumerator.compare(before: before, after: WindowEnumerator.selectable(after, on: topology))
         if !useShareableWindows, request.intent != .fullDisplay, !candidates.contains(where: \.isStable) {
@@ -205,12 +210,17 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         }
     }
 
-    private func captureAll(_ topology: DisplayTopology) async throws(AppError) -> [CapturedFrame] {
-        let shareable = try await shareableContent(refresh: false)
+    private func captureAll(
+        _ topology: DisplayTopology, excluding: Set<WindowID>, hideDesktopIcons: Bool
+    ) async throws(AppError) -> [CapturedFrame] {
+        let shareable = try await shareableContent(refresh: hideDesktopIcons || !excluding.isEmpty)
         do {
-            return try await capture(topology.displays, using: shareable)
+            return try await capture(topology.displays, using: shareable, excluding: excluding, hideDesktopIcons: hideDesktopIcons)
         } catch where error == .capture(.displayDisconnected("")) || error == .capture(.noDisplays) {
-            return try await capture(topology.displays, using: try await shareableContent(refresh: true))
+            return try await capture(
+                topology.displays, using: try await shareableContent(refresh: true),
+                excluding: excluding, hideDesktopIcons: hideDesktopIcons
+            )
         }
     }
 
@@ -225,14 +235,18 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         }
     }
 
-    private func capture(_ displays: [DisplayDescriptor], using shareable: SCShareableContent) async throws(AppError) -> [CapturedFrame] {
+    private func capture(
+        _ displays: [DisplayDescriptor], using shareable: SCShareableContent, excluding: Set<WindowID>, hideDesktopIcons: Bool
+    ) async throws(AppError) -> [CapturedFrame] {
         let scDisplays = Dictionary(shareable.displays.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first })
+        let excluded = Self.excludedWindows(in: shareable, ids: excluding, hideDesktopIcons: hideDesktopIcons)
         for display in displays where scDisplays[display.id.raw] == nil { throw .capture(.displayDisconnected("")) }
         do {
             return try await withThrowingTaskGroup(of: CapturedFrame.self) { group in
                 for display in displays {
                     guard let scDisplay = scDisplays[display.id.raw] else { continue }
-                    group.addTask { try await Self.capture(display, scDisplay) }
+                    let filter = SCContentFilter(display: scDisplay, excludingWindows: excluded)
+                    group.addTask { try await Self.capture(display, filter: filter) }
                 }
                 group.addTask {
                     try await Task.sleep(for: .seconds(2))
@@ -251,8 +265,7 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         }
     }
 
-    private static func capture(_ display: DisplayDescriptor, _ scDisplay: SCDisplay) async throws -> CapturedFrame {
-        let filter = SCContentFilter(display: scDisplay, excludingWindows: [])
+    private static func capture(_ display: DisplayDescriptor, filter: SCContentFilter) async throws -> CapturedFrame {
         let configuration = SCStreamConfiguration()
         configuration.width = display.pixelSize.width
         configuration.height = display.pixelSize.height
@@ -269,16 +282,16 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         )
     }
 
-    /// Live strip of one rect for scrolling capture; this app's windows are excluded.
+    /// Live strip of one display for scrolling capture.
     public func captureStrip(_ rect: QuartzRect, excluding: Set<WindowID>) async throws(AppError) -> PixelImage {
         let topology = try await topology.topology()
-        guard let display = topology.display(containing: QuartzPoint(x: rect.midX, y: rect.midY)) else { throw .capture(.selectionOutOfBounds) }
+        guard let display = topology.displays.first(where: { $0.frame.contains(rect) }) else { throw .capture(.selectionOutOfBounds) }
         let shareable = try await shareableContent(refresh: true)
         guard let scDisplay = shareable.displays.first(where: { $0.displayID == display.id.raw }) else {
             throw .capture(.displayDisconnected(display.localizedName))
         }
-        let own = shareable.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display: scDisplay, excludingApplications: own, exceptingWindows: [])
+        let excluded = await Self.excludedWindows(in: shareable, ids: excluding, hideDesktopIcons: hidesDesktopIcons())
+        let filter = SCContentFilter(display: scDisplay, excludingWindows: excluded)
         let configuration = SCStreamConfiguration()
         let local = rect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
         configuration.sourceRect = local.raw
@@ -287,11 +300,22 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         configuration.showsCursor = false
         configuration.captureResolution = .best
         do {
-            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+            let image = try await OneShotCapture.image(filter: filter, configuration: configuration, timeout: .seconds(2))
             return PixelImage(cgImage: image, scale: display.scale)
         } catch {
             throw .capture(.timedOut)
         }
+    }
+
+    private static func excludedWindows(in content: SCShareableContent, ids: Set<WindowID>, hideDesktopIcons: Bool) -> [SCWindow] {
+        content.windows.filter { window in
+            ids.contains(WindowID(window.windowID))
+                || (hideDesktopIcons && Self.isDesktopIconWindow(owner: window.owningApplication?.bundleIdentifier, layer: window.windowLayer))
+        }
+    }
+
+    static func isDesktopIconWindow(owner: String?, layer: Int) -> Bool {
+        owner == "com.apple.finder" && layer == Int(CGWindowLevelForKey(.desktopIconWindow))
     }
 }
 

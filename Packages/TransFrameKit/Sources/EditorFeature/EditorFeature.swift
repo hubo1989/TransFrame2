@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 public protocol EditorCoordinating: AnyObject {
     func open(_ id: SessionID, focus: EditorFocus?)
     func openImage(_ url: URL?)
+    func openCollage(_ layout: CollageLayout)
 }
 
 /// Editor windows, one per session (EDT-01…EDT-15, APP-08).
@@ -18,11 +19,19 @@ public protocol EditorCoordinating: AnyObject {
 public final class EditorCoordinator: EditorCoordinating {
     private let services: WorkspaceServices
     private let importImage: (URL) async throws(AppError) -> SessionID
+    private let importCollage: ([URL], CollageLayout) async throws(AppError) -> SessionID
+    private let makeSocialCanvas: (SessionID, SocialCanvasPreset) async throws(AppError) -> SessionID
     private var windows: [SessionID: EditorWindowController] = [:]
 
-    public init(services: WorkspaceServices, importImage: @escaping (URL) async throws(AppError) -> SessionID) {
+    public init(
+        services: WorkspaceServices, importImage: @escaping (URL) async throws(AppError) -> SessionID,
+        importCollage: @escaping ([URL], CollageLayout) async throws(AppError) -> SessionID,
+        makeSocialCanvas: @escaping (SessionID, SocialCanvasPreset) async throws(AppError) -> SessionID
+    ) {
         self.services = services
         self.importImage = importImage
+        self.importCollage = importCollage
+        self.makeSocialCanvas = makeSocialCanvas
     }
 
     public func open(_ id: SessionID, focus: EditorFocus?) {
@@ -30,24 +39,39 @@ public final class EditorCoordinator: EditorCoordinating {
             existing.present(focus: focus)
             return
         }
-        let controller = EditorWindowController(services: services, sessionID: id) { [weak self] in self?.windows[id] = nil }
+        let controller = EditorWindowController(services: services, sessionID: id, makeSocialCanvas: { [weak self] preset in
+            guard let self else { return }
+            self.open(try await self.makeSocialCanvas(id, preset), focus: nil)
+        }) { [weak self] in self?.windows[id] = nil }
         windows[id] = controller
         controller.present(focus: focus)
     }
 
     public func openImage(_ url: URL?) {
-        guard let url = url ?? chooseImage() else { return }
+        guard let url = url ?? chooseImages(multiple: false).first else { return }
         Task {
             do { open(try await importImage(url), focus: nil) } catch { services.errors.present(error, near: nil) }
         }
     }
 
-    private func chooseImage() -> URL? {
+    public func openCollage(_ layout: CollageLayout) {
+        let urls = chooseImages(multiple: true)
+        guard !urls.isEmpty else { return }
+        guard (2...CollageLayout.maximumInputs).contains(urls.count) else {
+            services.errors.toast(ToastModel(message: services.localizer.string(.editorCollageLimits, CollageLayout.maximumInputs)), near: nil)
+            return
+        }
+        Task {
+            do { open(try await importCollage(urls, layout), focus: nil) } catch { services.errors.present(error, near: nil) }
+        }
+    }
+
+    private func chooseImages(multiple: Bool) -> [URL] {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg, .heic, .tiff, .gif, .webP, .bmp]
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = multiple
         NSApp.activate()
-        return panel.runModal() == .OK ? panel.url : nil
+        return panel.runModal() == .OK ? panel.urls : []
     }
 }
 
@@ -59,6 +83,7 @@ final class EditorModel {
     let observer: DocumentObserver
     let editor: AnnotationEditor
     let results: ResultsModel
+    @ObservationIgnored private let makeSocialCanvas: (SocialCanvasPreset) async throws -> Void
     var showsResults = false
     var isCropping = false
     var cropRect: DocumentRect?
@@ -66,9 +91,13 @@ final class EditorModel {
     var scanning = false
     @ObservationIgnored weak var canvas: DocumentCanvasView?
 
-    init(services: WorkspaceServices, sessionID: SessionID) {
+    init(
+        services: WorkspaceServices, sessionID: SessionID,
+        makeSocialCanvas: @escaping (SocialCanvasPreset) async throws -> Void
+    ) {
         self.services = services
         self.sessionID = sessionID
+        self.makeSocialCanvas = makeSocialCanvas
         observer = DocumentObserver(sessions: services.sessions, sessionID: sessionID)
         editor = services.makeEditor(for: sessionID)
         results = ResultsModel(services: services, sessionID: sessionID)
@@ -112,6 +141,42 @@ final class EditorModel {
         var presentation = session.presentation
         presentation.beautify.toggle()
         apply(EditTransaction.setPresentation(presentation, in: session, label: "undo.presentation"))
+    }
+
+    func setBackground(_ style: BeautifyStyle) {
+        act {
+            let sessions = self.services.sessions, id = self.sessionID
+            let session = try await sessions.snapshot(of: id)
+            var presentation = session.presentation
+            presentation.beautify = true
+            presentation.beautifyStyle = style
+            if let edit = EditTransaction.setPresentation(presentation, in: session, label: "undo.presentation") {
+                try await sessions.apply(edit, to: id)
+            }
+        }
+    }
+
+    func createSocialCanvas(_ preset: SocialCanvasPreset) {
+        act { try await self.makeSocialCanvas(preset) }
+    }
+
+    func editImageText() {
+        if !editor.imageTextSegments.isEmpty {
+            editor.showImageText([])
+            return
+        }
+        guard let pipeline = services.pipeline else { return }
+        act {
+            var settings = self.services.settings.snapshot
+            settings.recognition.ocrEngine = .visionText
+            for try await event in pipeline.recognize(self.sessionID, options: DocumentPipelineOptions(settings: settings)) {
+                if case .recognized(let result) = event {
+                    let lines = result.segments.filter { $0.kind == .text && !$0.box.isEmpty && ($0.confidence ?? 1) >= 0.3 }
+                    self.editor.showImageText(lines)
+                    if lines.isEmpty { self.toast(self.l10n[.resultsNoTextTitle]) }
+                }
+            }
+        }
     }
 
     // Crop (EDT-04): non-destructive and undoable.
@@ -162,8 +227,11 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     private let owner = SessionOwner.editor(UUID())
     private var sized = false
 
-    init(services: WorkspaceServices, sessionID: SessionID, onClose: @escaping () -> Void) {
-        model = EditorModel(services: services, sessionID: sessionID)
+    init(
+        services: WorkspaceServices, sessionID: SessionID,
+        makeSocialCanvas: @escaping (SocialCanvasPreset) async throws -> Void, onClose: @escaping () -> Void
+    ) {
+        model = EditorModel(services: services, sessionID: sessionID, makeSocialCanvas: makeSocialCanvas)
         canvas = DocumentCanvasView(render: services.render, sessionID: sessionID, editor: model.editor)
         self.onClose = onClose
         window = EditorWindow(
@@ -303,6 +371,7 @@ struct EditorRootView: View {
                 IconButton(
                     l10n[.actionBeautify], systemImage: "sparkles.rectangle.stack", detail: l10n[.actionBeautifyHint], isActive: model.observer.beautify
                 ) { model.toggleBeautify() }
+                canvasMenu
                 if model.services.pipeline != nil {
                     IconButton(
                         l10n[.actionSmartMosaic], systemImage: "eye.trianglebadge.exclamationmark", detail: l10n[.actionSmartMosaicHint],
@@ -341,6 +410,36 @@ struct EditorRootView: View {
         }
         .background(DS.Palette.surfaceWindow)
         .hoverHintScope()
+    }
+
+    private var canvasMenu: some View {
+        Menu {
+            if model.services.pipeline != nil {
+                Button(l10n[.editorEditImageText]) { model.editImageText() }
+            }
+            Menu(l10n[.editorBackground]) {
+                Button(l10n[.editorBackgroundTransparent]) { model.setBackground(.transparent) }
+                Button(l10n[.editorBackgroundWhite]) { model.setBackground(.matte(.white)) }
+                Button(l10n[.editorBackgroundBlue]) {
+                    model.setBackground(.gradient(start: RGBA(red: 0.12, green: 0.21, blue: 0.49), end: RGBA(red: 0.55, green: 0.81, blue: 0.99)))
+                }
+                Button(l10n[.editorBackgroundPeach]) {
+                    model.setBackground(.gradient(start: RGBA(red: 1, green: 0.67, blue: 0.49), end: RGBA(red: 0.97, green: 0.83, blue: 0.75)))
+                }
+                Button(l10n[.editorBackgroundDotted]) { model.setBackground(.dottedWallpaper) }
+            }
+            Menu(l10n[.editorSocialCanvas]) {
+                ForEach(SocialCanvasPreset.allCases, id: \.self) { preset in
+                    let size = preset.pixelSize
+                    Button { model.createSocialCanvas(preset) } label: { Text(verbatim: "\(size.width) × \(size.height)") }
+                }
+            }
+        } label: {
+            Image(systemName: "rectangle.on.rectangle.angled").accessibilityLabel(l10n[.editorCanvas])
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(model.busy || model.observer.session == nil)
     }
 }
 

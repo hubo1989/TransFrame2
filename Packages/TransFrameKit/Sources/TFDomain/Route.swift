@@ -10,8 +10,11 @@ public enum SettingsPage: String, Sendable, Equatable, Hashable, CaseIterable, C
 
 public indirect enum AppRoute: Sendable, Equatable {
     case capture(CaptureIntent)
+    case captureAfter(CaptureDelay)
+    case captureWithRatio(CaptureAspectRatio)
     case pickColor
     case openImage(URL?)
+    case openCollage(CollageLayout)
     case translateSelectedText
     case translateAndInsert
     case polishSelection

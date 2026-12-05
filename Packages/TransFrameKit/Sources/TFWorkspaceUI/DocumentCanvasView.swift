@@ -273,6 +273,8 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private func coverage(of annotation: Annotation) -> CGRect {
         var rect = viewRect(for: annotation.bounds)
         switch annotation {
+        case .spotlight:
+            return overlayView.bounds
         case .text(let t):
             // Glyph metrics are estimated; leave room for wide scripts and overhang.
             rect.size.width *= 1.25
@@ -296,6 +298,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private func currentCoverage() -> CGRect {
         var rect = overlayAnnotations.reduce(CGRect.null) { $0.union(coverage(of: $1)) }
         if let target = editor?.chromeTarget { rect = rect.union(chromeCoverage(target)) }
+        if editor?.imageTextSegments.isEmpty == false { rect = rect.union(overlayView.bounds) }
         return rect
     }
 
@@ -347,17 +350,31 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
             let offset = documentOffset
             let clip = DocumentRect(context.boundingBoxOfClipPath.offsetBy(dx: -offset.x, dy: -offset.y))
             let layers: [RenderLayer] = items.map { Self.trimmed($0, to: clip) }.map { annotation in
-                annotation.role == .redaction
-                    ? .redactions([PlacedRedaction(
+                if annotation.role == .redaction {
+                    return .redactions([PlacedRedaction(
                         id: annotation.id, frame: CanvasRect(annotation.bounds.raw.offsetBy(dx: offset.x, dy: offset.y)), source: annotation.bounds,
                         style: Self.redactionStyle(annotation))])
-                    : .decorations([PlacedAnnotation(annotation: annotation, offsetX: offset.x, offsetY: offset.y)])
+                }
+                let item = PlacedAnnotation(annotation: annotation, offsetX: offset.x, offsetY: offset.y)
+                return annotation.kind == .retouch ? .retouches([item]) : .decorations([item])
             }
             let overlayPlan = RenderPlan(
                 session: plan.session, editRevision: plan.editRevision, canvas: plan.canvas, scale: plan.scale,
-                background: .transparent, layers: layers, contentFrame: plan.contentFrame
+                background: .transparent, layers: layers, contentFrame: plan.contentFrame,
+                protectedSource: plan.protectedSource + items.filter { $0.role == .redaction }.map(\.bounds)
             )
             render.draw(overlayPlan, base: session.baseImage, in: context)
+            context.restoreGState()
+        }
+        if !editor.imageTextSegments.isEmpty {
+            context.saveGState()
+            context.setStrokeColor(DS.Overlay.accent.cgColor)
+            context.setLineWidth(1)
+            let visible = context.boundingBoxOfClipPath
+            for segment in editor.imageTextSegments {
+                let box = viewRect(for: segment.box).insetBy(dx: -1, dy: -1)
+                if visible.intersects(box) { context.stroke(box) }
+            }
             context.restoreGState()
         }
         if let target = editor.chromeTarget { drawSelection(target, in: context) }

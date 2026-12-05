@@ -33,6 +33,8 @@ public enum BeautifyStyle: Sendable, Codable, Equatable, Hashable {
     case transparent
     /// The same frame on a solid matte, for formats without alpha (JPEG).
     case matte(RGBA)
+    case gradient(start: RGBA, end: RGBA)
+    case dottedWallpaper
 
     public static let `default` = BeautifyStyle.transparent
     public static let padding = 36.0

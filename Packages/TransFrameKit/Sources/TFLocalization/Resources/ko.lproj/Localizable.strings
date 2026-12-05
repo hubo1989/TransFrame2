@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision(기기 내 처리)";
 "analysis.visionDocument" = "Apple 문서 인식(macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "%lld초 후 캡처";
+"captureTimer.seconds" = "%lld초";
 "coexistence.changeShortcuts" = "단축키 변경…";
 "coexistence.ignore" = "무시";
 "coexistence.message" = "TransFrame 1.x가 실행 중이며 동일한 단축키를 사용하고 있어 일부 단축키가 잘못된 앱을 실행할 수 있습니다. TransFrame 1.x를 종료하거나 TransFrame 2의 단축키를 변경하세요.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "기록 보기";
 "color.white" = "흰색";
 "color.yellow" = "노란색";
+"editor.background" = "배경";
+"editor.backgroundBlue" = "파란색 그라디언트";
+"editor.backgroundDotted" = "미드나이트 도트";
+"editor.backgroundPeach" = "복숭아색 그라디언트";
+"editor.backgroundTransparent" = "투명";
+"editor.backgroundWhite" = "흰색";
+"editor.canvas" = "캔버스";
+"editor.collageLimits" = "이미지를 2~%lld개 선택하세요.";
+"editor.editImageText" = "이미지 속 텍스트 편집";
+"editor.socialCanvas" = "소셜 미디어 캔버스";
 "editor.title" = "TransFrame 2 편집기";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence(온디바이스)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "영역 캡처";
 "menu.capture.scroll" = "스크롤 캡처";
 "menu.capture.translate" = "캡처 및 번역";
+"menu.captureRatio" = "가로세로 비율로 캡처";
+"menu.captureTimer" = "타이머 캡처";
+"menu.collage" = "이미지 합치기";
+"menu.collageGrid" = "격자";
+"menu.collageHorizontal" = "가로";
+"menu.collageVertical" = "세로";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "오려두기";
 "menu.edit" = "편집";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "모든 고정 항목을 앞으로 가져오기";
 "menu.polishSelection" = "선택한 텍스트 다듬어 바꾸기";
 "menu.quit" = "TransFrame 2 종료";
+"menu.screenRuler" = "화면 눈금자";
 "menu.selectAll" = "모두 선택";
 "menu.settings" = "설정…";
 "menu.translateAndInsert" = "번역하고 삽입";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "윈도우 자동 인식";
 "settings.general.detectWindowsNote" = "영역을 선택할 때 포인터 아래의 윈도우를 강조 표시합니다. 클릭하면 선택하고 이중 클릭하면 스크린샷을 클립보드에 복사합니다. Tab으로 겹친 윈도우를 전환하고 스페이스로 자유 선택으로 바꿉니다.";
 "settings.general.format" = "이미지 포맷";
+"settings.general.hideDesktopIcons" = "캡처에 데스크탑 아이콘 숨기기";
 "settings.general.history" = "기록";
 "settings.general.historyLimit" = "최대 보관 수";
 "settings.general.interface" = "인터페이스";
@@ -496,6 +516,7 @@
 "tool.callout" = "말풍선";
 "tool.callout.hint" = "드래그하여 말풍선을 그린 뒤 입력. 파란 점을 드래그해 꼬리 방향 조정";
 "tool.delete.hint" = "선택한 주석 삭제";
+"tool.effects" = "이미지 효과";
 "tool.ellipse" = "타원";
 "tool.ellipse.hint" = "드래그하여 그리기. ⌘를 누르면 원";
 "tool.fill" = "채우기";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "드래그한 영역을 강조 표시";
 "tool.line" = "선";
 "tool.line.hint" = "드래그하여 그리기. ⌘를 누르면 45° 단위로 맞춤";
+"tool.magnifier" = "돋보기";
+"tool.magnifier.hint" = "드래그하여 2배 돋보기를 배치하세요.";
 "tool.mosaic" = "모자이크";
 "tool.mosaic.hint" = "드래그한 영역에 모자이크";
 "tool.numberLabel" = "번호";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "드래그하여 그리기. ⌘를 누르면 정사각형";
 "tool.redaction" = "가리기";
 "tool.redaction.hint" = "드래그한 영역을 단색 블록으로 가리기";
+"tool.retouch" = "개체 지우개";
+"tool.retouch.hint" = "개체 위로 드래그하여 주변 색으로 영역을 채우세요.";
+"tool.spotlight" = "스포트라이트";
+"tool.spotlight.hint" = "강조할 영역을 드래그하세요.";
 "tool.style" = "스타일";
 "tool.style.hint" = "색상, 선 굵기, 글자 크기, 채우기, 모자이크 강도";
 "tool.systemColor" = "더 많은 색상";

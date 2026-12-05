@@ -17,7 +17,7 @@ struct MenuModelTests {
         let items = MenuBuilder.build(shortcuts: ShortcutSettings(), pinCount: 0, localizer: l10n)
         let routes = items.compactMap(\.route)
         #expect(routes == [
-            .capture(.region), .capture(.fullDisplay), .capture(.regionThenTranslate), .capture(.scroll),
+            .capture(.region), .capture(.fullDisplay), .capture(.regionThenTranslate), .capture(.scroll), .capture(.screenRuler),
             .translateSelectedText, .translateAndInsert, .pickColor, .openImage(nil), .openHistory(nil), .openColorHistory,
             .openSettings(nil), .openAbout, .quit,
         ])
@@ -31,12 +31,25 @@ struct MenuModelTests {
     @Test func pinSubmenuReflectsCount() {
         let l10n = Localizer(preference: "en")
         let empty = MenuBuilder.build(shortcuts: ShortcutSettings(), pinCount: 0, localizer: l10n)
-        guard case .submenu(let children) = empty.first(where: { if case .submenu = $0.kind { true } else { false } })?.kind else {
+        guard case .submenu(let children) = empty.first(where: { $0.title == l10n[.menuPins] })?.kind else {
             Issue.record("no pin submenu"); return
         }
         #expect(children.allSatisfy { !$0.isEnabled })
         let some = MenuBuilder.build(shortcuts: ShortcutSettings(), pinCount: 2, localizer: l10n)
         #expect(some.contains { $0.title == "Pinned Images (2)" })
+    }
+
+    @Test func exposesDelayedAndFixedAspectCaptureCommands() throws {
+        let l10n = Localizer(preference: "en")
+        let menu = MenuBuilder.build(shortcuts: ShortcutSettings(), pinCount: 0, localizer: l10n)
+        let timedMenu = try #require(menu.first { $0.title == l10n[.menuCaptureTimer] })
+        let aspectMenu = try #require(menu.first { $0.title == l10n[.menuCaptureRatio] })
+        #expect(timedMenu.kind == .submenu(CaptureDelay.allCases.map { delay in
+            MenuItemModel(title: "\(delay.rawValue) s", kind: .action(.captureAfter(delay)))
+        }))
+        #expect(aspectMenu.kind == .submenu(CaptureAspectRatio.allCases.map { ratio in
+            MenuItemModel(title: ratio.rawValue, kind: .action(.captureWithRatio(ratio)))
+        }))
     }
 
     @Test func rebuildsWithLanguageAndShortcutChanges() {

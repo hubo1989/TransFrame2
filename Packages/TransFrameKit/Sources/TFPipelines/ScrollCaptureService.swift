@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import TFDomain
 
-/// Scrolling capture (N-09): samples the rect, appends only newly scrolled rows found by overlap search, stops at 32 768 px.
+/// Scrolling capture (N-09): samples the rect, appends only newly scrolled rows found by overlap search, stops at 20 000 px.
 public actor ScrollCaptureService: ScrollCaptureWorkflow {
     public static let maxHeight = 20_000
     private let capturer: any ScrollCapturing
@@ -22,6 +22,7 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
     }
 
     public func begin(_ rect: QuartzRect, excluding: Set<WindowID>) async throws(AppError) -> AsyncStream<ScrollCaptureEvent> {
+        guard !Task.isCancelled else { throw .cancelled }
         cancelRun()
         let id = UUID()
         runID = id
@@ -32,7 +33,11 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
             if runID == id { cancelRun() }
             throw error
         }
-        guard runID == id, !Task.isCancelled else { throw .cancelled }
+        guard runID == id else { throw .cancelled }
+        if Task.isCancelled {
+            cancelRun()
+            throw .cancelled
+        }
         let original = first.cgImage
         let initial = if original.height > Self.maxHeight {
             original.cropping(to: CGRect(x: 0, y: 0, width: original.width, height: Self.maxHeight))
@@ -54,8 +59,19 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
             if self.runID == id, self.height >= Self.maxHeight { continuation.yield(.reachedLimit) }
             continuation.finish()
         }
-        continuation.onTermination = { [weak self] _ in Task { await self?.stopLoop(for: id) } }
+        continuation.onTermination = { [weak self] reason in
+            Task { await self?.endStream(for: id, reason: reason) }
+        }
         return stream
+    }
+
+    private func endStream(for id: UUID, reason: AsyncStream<ScrollCaptureEvent>.Continuation.Termination) {
+        guard runID == id else { return }
+        switch reason {
+        case .cancelled: cancelRun()
+        case .finished: stopLoop(for: id)
+        @unknown default: cancelRun()
+        }
     }
 
     private func stopLoop(for id: UUID) {
@@ -74,7 +90,7 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
     func ingest(_ strip: CGImage) -> Bool {
         guard strip.width == width, let last = rows.last else { return false }
         let hashes = Self.rowHashes(strip)
-        guard hashes != last else { return false }
+        guard hashes.count == last.count, hashes != last else { return false }
         guard let shift = Self.scrollShift(previous: last, current: hashes), shift > 0 else { return false }
         let newRows = min(shift, Self.maxHeight - height)
         guard newRows > 0, let crop = strip.cropping(to: CGRect(x: 0, y: strip.height - newRows, width: strip.width, height: newRows)) else { return false }

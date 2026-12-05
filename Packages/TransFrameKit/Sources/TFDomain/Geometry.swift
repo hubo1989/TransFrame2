@@ -206,6 +206,42 @@ public struct RGBA: Sendable, Codable, Hashable {
     }
     public var rgbString: String { "rgb(\(Self.byte(red)), \(Self.byte(green)), \(Self.byte(blue)))" }
 
+    var swiftUIString: String {
+        String(
+            format: "Color(.sRGB, red: %.5f, green: %.5f, blue: %.5f, opacity: %.5f)",
+            locale: Locale(identifier: "en_US_POSIX"),
+            Self.unit(red), Self.unit(green), Self.unit(blue), Self.unit(alpha)
+        )
+    }
+
+    var oklchString: String {
+        let red = Self.linearSRGB(red), green = Self.linearSRGB(green), blue = Self.linearSRGB(blue)
+        let lmsLong = cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
+        let lmsMedium = cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
+        let lmsShort = cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
+        let lightness = 0.2104542553 * lmsLong + 0.7936177850 * lmsMedium - 0.0040720468 * lmsShort
+        let labA = 1.9779984951 * lmsLong - 2.4285922050 * lmsMedium + 0.4505937099 * lmsShort
+        let labB = 0.0259040371 * lmsLong + 0.7827717662 * lmsMedium - 0.8086757660 * lmsShort
+        let chroma = hypot(labA, labB)
+        let degrees = atan2(labB, labA) * 180 / .pi
+        let hue = (degrees + 360).truncatingRemainder(dividingBy: 360)
+        let components = String(
+            format: "%.3f%% %.5f %.3f", locale: Locale(identifier: "en_US_POSIX"),
+            lightness * 100, chroma, chroma < 0.000005 ? 0 : hue
+        )
+        let opacity = Self.unit(alpha)
+        if opacity == 1 { return "oklch(\(components))" }
+        let alphaComponent = String(format: "%.5f", locale: Locale(identifier: "en_US_POSIX"), opacity)
+        return "oklch(\(components) / \(alphaComponent))"
+    }
+
+    private static func unit(_ value: Double) -> Double { min(max(value, 0), 1) }
+
+    private static func linearSRGB(_ component: Double) -> Double {
+        let value = unit(component)
+        return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    }
+
     /// WCAG relative luminance.
     public var luminance: Double {
         func channel(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }

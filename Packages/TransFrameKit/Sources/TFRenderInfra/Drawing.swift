@@ -139,6 +139,15 @@ enum AnnotationDrawing {
             Bitmap.drawImage(tile.image, in: tile.cover, context: context)
         case .redaction(let a):
             fill(a.rect.raw.standardized, a.fill, context)
+        case .spotlight(let a):
+            let mask = CGMutablePath()
+            mask.addRect(context.boundingBoxOfClipPath.union(a.rect.raw))
+            mask.addRect(a.rect.raw)
+            context.addPath(mask)
+            context.setFillColor(CGColor(gray: 0, alpha: 0.56))
+            context.drawPath(using: .eoFill)
+        case .magnifier, .retouch:
+            break
         }
     }
 

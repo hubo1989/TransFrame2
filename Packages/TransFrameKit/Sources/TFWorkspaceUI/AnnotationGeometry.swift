@@ -41,6 +41,8 @@ public enum AnnotationGeometry {
         case .rectangle(let a), .ellipse(let a), .highlight(let a): a.rect
         case .mosaic(let a): a.rect
         case .redaction(let a): a.rect
+        case .spotlight(let a), .magnifier(let a): a.rect
+        case .retouch(let a): a.rect
         case .callout(let a): a.bubble
         default: nil
         }
@@ -112,6 +114,9 @@ public enum AnnotationGeometry {
         case .highlight(var a): a.rect = rect; return .highlight(a)
         case .mosaic(var a): a.rect = rect; return .mosaic(a)
         case .redaction(var a): a.rect = rect; return .redaction(a)
+        case .spotlight(var a): a.rect = rect; return .spotlight(a)
+        case .magnifier(var a): a.rect = rect; return .magnifier(a)
+        case .retouch(var a): a.rect = rect; return .retouch(a)
         case .callout(var a): a.bubble = rect; return .callout(a)
         default: return annotation
         }
@@ -156,7 +161,7 @@ public enum AnnotationGeometry {
         case .mosaic(var a):
             if fields.contains(.mosaic) { a.blockSize = style.mosaicBlockSize * scale }
             return .mosaic(a)
-        case .redaction: return annotation
+        case .redaction, .spotlight, .magnifier, .retouch: return annotation
         }
     }
 
@@ -173,7 +178,7 @@ public enum AnnotationGeometry {
         case .numberLabel(let a): s.color = a.color; s.fontSize = a.diameter / scale / 1.6
         case .callout(let a): s.color = a.color; s.fontSize = a.fontSize / scale
         case .mosaic(let a): s.mosaicBlockSize = a.blockSize / scale
-        case .redaction: break
+        case .redaction, .spotlight, .magnifier, .retouch: break
         }
         return s
     }

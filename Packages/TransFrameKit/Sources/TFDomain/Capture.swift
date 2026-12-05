@@ -69,7 +69,29 @@ public struct DisplayDescriptor: Sendable, Equatable, Identifiable {
 // MARK: - Capture (SPEC §02 §3)
 
 public enum CaptureIntent: String, Sendable, Equatable, Codable, CaseIterable {
-    case region, regionThenTranslate, fullDisplay, scroll
+    case region, regionThenTranslate, fullDisplay, scroll, screenRuler
+}
+
+public enum CaptureDelay: Int, Sendable, Equatable, CaseIterable {
+    case threeSeconds = 3
+    case fiveSeconds = 5
+    case tenSeconds = 10
+}
+
+public enum CaptureAspectRatio: String, Sendable, Equatable, CaseIterable {
+    case square = "1:1"
+    case standard = "4:3"
+    case landscape = "16:9"
+    case portrait = "9:16"
+
+    public var proportions: PixelSize {
+        switch self {
+        case .square: PixelSize(width: 1, height: 1)
+        case .standard: PixelSize(width: 4, height: 3)
+        case .landscape: PixelSize(width: 16, height: 9)
+        case .portrait: PixelSize(width: 9, height: 16)
+        }
+    }
 }
 
 public enum CaptureTrigger: String, Sendable, Equatable, Codable {

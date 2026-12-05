@@ -3,7 +3,7 @@ import TFDomain
 
 /// Tools in toolbar order; digits 1–9 follow this order (EDT-03), letters follow 1.x (EDT-02).
 public enum AnnotationTool: String, CaseIterable, Sendable, Hashable {
-    case rectangle, ellipse, line, arrow, freehand, highlight, mosaic, text, numberLabel, redaction, callout
+    case rectangle, ellipse, line, arrow, freehand, highlight, mosaic, text, numberLabel, redaction, callout, spotlight, magnifier, retouch
 
     public init?(kind: AnnotationKind) { self.init(rawValue: kind.rawValue) }
 
@@ -20,6 +20,9 @@ public enum AnnotationTool: String, CaseIterable, Sendable, Hashable {
         case .numberLabel: "n"
         case .redaction: "x"
         case .callout: "b"
+        case .spotlight: "g"
+        case .magnifier: "u"
+        case .retouch: "e"
         }
     }
 
@@ -36,6 +39,9 @@ public enum AnnotationTool: String, CaseIterable, Sendable, Hashable {
         case .numberLabel: "1.circle"
         case .redaction: "eye.slash"
         case .callout: "bubble.left"
+        case .spotlight: "scope"
+        case .magnifier: "plus.magnifyingglass"
+        case .retouch: "eraser"
         }
     }
 
@@ -61,7 +67,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable, Hashable {
         case .highlight: [.color]
         case .mosaic: [.mosaic]
         case .text, .callout, .numberLabel: [.color, .fontSize]
-        case .redaction: []
+        case .redaction, .spotlight, .magnifier, .retouch: []
         }
     }
 }
@@ -137,6 +143,8 @@ public struct TextEditingState: Equatable {
     public var fontSize: Double
     public var color: RGBA
     public var isCallout: Bool
+    var pixelBox: DocumentRect?
+    var originalText: String?
 
     /// Same field on screen (typing changes only `text`).
     func isSameField(as other: TextEditingState?) -> Bool {

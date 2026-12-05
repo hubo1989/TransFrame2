@@ -11,6 +11,7 @@ import TFWorkspaceUI
 @MainActor
 final class CaptureController: OverlayViewDelegate {
     let selection: SelectionModel
+    private let isRuler: Bool
     private var frames: FrozenFrameSet?
     private let deps: CaptureDependencies
     private let doubleClickInterval: Duration
@@ -33,6 +34,7 @@ final class CaptureController: OverlayViewDelegate {
     let toolbarModel = ToolbarModel()
     private var creating: Task<SessionID?, Never>?
     private var pendingSelectionAction: Task<Void, Never>?
+    private var scrolling: ScrollCaptureController?
     private let blockDetection = CaptureBlockDetection()
     private var finished = false
     private var doubleClicks: DoubleClickDetector
@@ -47,7 +49,7 @@ final class CaptureController: OverlayViewDelegate {
     }
 
     init(
-        frames: FrozenFrameSet, deps: CaptureDependencies,
+        frames: FrozenFrameSet, deps: CaptureDependencies, ratio: CaptureAspectRatio? = nil,
         doubleClickInterval: Duration = .seconds(NSEvent.doubleClickInterval), onFinish: @escaping () -> Void
     ) {
         self.frames = frames
@@ -55,7 +57,8 @@ final class CaptureController: OverlayViewDelegate {
         self.doubleClickInterval = doubleClickInterval
         self.doubleClicks = DoubleClickDetector(interval: doubleClickInterval)
         self.onFinish = onFinish
-        selection = SelectionModel(frames: frames, snapsToWindows: deps.workspace.settings.general.detectsWindows)
+        isRuler = frames.request.intent == .screenRuler
+        selection = SelectionModel(frames: frames, snapsToWindows: deps.workspace.settings.general.detectsWindows, ratio: ratio)
         owner = .capture(frames.request.id)
     }
 
@@ -106,9 +109,11 @@ final class CaptureController: OverlayViewDelegate {
 
     private func refresh() {
         guard !overlays.isEmpty, let frames else { return }
-        blockDetection.update(for: selection, frames: frames, capture: deps.capture) { [weak self] in self?.refresh() }
-        let showHandles = selection.phase == .selected && !selection.isLocked
-        let showMagnifier = selection.phase != .selected
+        if !isRuler {
+            blockDetection.update(for: selection, frames: frames, capture: deps.capture) { [weak self] in self?.refresh() }
+        }
+        let showHandles = !isRuler && selection.phase == .selected && !selection.isLocked
+        let showMagnifier = !isRuler && selection.phase != .selected
         let hex = showMagnifier ? overlays.lazy.compactMap { $0.hex(at: self.selection.pointer) }.first : nil
         for overlay in overlays {
             overlay.labelTexts = (selection.hovered?.title, selection.pixelSizeLabel)
@@ -131,7 +136,7 @@ final class CaptureController: OverlayViewDelegate {
 
     func overlayMouseDown(_ point: QuartzPoint, clickCount: Int) {
         guard !busy, !finished else { return }
-        if doubleClicks.press(at: point, clickCount: clickCount), let target = selection.doubleClickTarget(at: point) {
+        if !isRuler, doubleClicks.press(at: point, clickCount: clickCount), let target = selection.doubleClickTarget(at: point) {
             selection.select(target.0, source: target.1)
             refresh()
             perform(.copy)
@@ -157,7 +162,7 @@ final class CaptureController: OverlayViewDelegate {
         let outsideClick = selection.isOutsideClick(at: point)
         let wasDragging = selection.phase == .dragging
         let created = selection.mouseUp(at: point)
-        if outsideClick { cancel(); return }
+        if !isRuler, outsideClick { cancel(); return }
         refresh()
         if created { performSelectionAction(waitForDoubleClick: !wasDragging) }
     }
@@ -193,6 +198,15 @@ final class CaptureController: OverlayViewDelegate {
     }
 
     func overlayKeyDown(_ event: NSEvent) -> Bool {
+        if isRuler {
+            if event.keyCode == 53 { cancel() }
+            return true
+        }
+        if toolbarModel.scrollRunning {
+            if event.keyCode == 53 { cancel() }
+            if [36, 76].contains(event.keyCode) { toolbarModel.onFinishScroll?() }
+            return true
+        }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         switch event.keyCode {
@@ -362,23 +376,26 @@ extension CaptureController {
     enum Action { case copy, save, pin, upload, recognize, translate, smartMosaic, beautify, cancel, scroll, tool(AnnotationTool) }
 
     func perform(_ action: Action) {
+        if case .cancel = action { cancel(); return }
         guard !busy, !finished else { return }
         pendingSelectionAction?.cancel()
         pendingSelectionAction = nil
         let settings = services.settings.snapshot
         switch action {
-        case .cancel: cancel()
+        case .cancel: break
         case .tool(let tool): selectTool(tool)
         case .copy:
             run(retry: .copy) { id in
                 try await self.services.export.copyImage(of: id, settings: settings)
                 self.services.errors.toast(ToastModel(message: self.l10n[.feedbackCopied]), near: nil)
+                self.deps.preview?.show(id, using: self.services, near: self.selection.cocoaCenter)
                 self.finish()
             }
         case .save:
             run(retry: .save) { id in
                 let receipt = try await self.services.export.save(id, as: nil, settings: settings)
                 self.services.errors.toast(ToastModel(message: self.l10n.string(.feedbackSaved, receipt.url.lastPathComponent)), near: nil)
+                self.deps.preview?.show(id, using: self.services, near: self.selection.cocoaCenter)
                 self.finish()
             }
         case .pin:
@@ -399,7 +416,7 @@ extension CaptureController {
             run(finishes: false, retry: .smartMosaic) { id in
                 self.toolbarModel.scanning = true
                 defer { self.toolbarModel.scanning = false }
-                try await self.services.smartMosaic(id, on: self.canvas, near: self.selectionAnchor)
+                try await self.services.smartMosaic(id, on: self.canvas, near: self.selection.cocoaCenter)
             }
         case .beautify:
             run(finishes: false) { id in
@@ -413,14 +430,6 @@ extension CaptureController {
         case .scroll:
             startScrollCapture()
         }
-    }
-
-    /// Center of the selection in Cocoa coordinates (toasts appear on its screen).
-    private var selectionAnchor: CGPoint? {
-        guard let rect = selection.rect, let frames else { return nil }
-        let primaryHeight = frames.topology.display(frames.topology.primary)?.frame.height ?? 0
-        let cocoa = QuartzConversion.cocoaRect(fromQuartz: rect, primaryHeight: primaryHeight)
-        return CGPoint(x: cocoa.midX, y: cocoa.midY)
     }
 
     private func run(finishes: Bool = true, retry action: Action? = nil, _ body: @escaping (SessionID) async throws -> Void) {
@@ -468,6 +477,7 @@ extension CaptureController {
     // MARK: Toolbar placement (INP-01)
 
     private func layoutToolbar() {
+        guard !isRuler else { return }
         guard selection.phase == .selected, let rect = selection.rect, let frames else {
             if toolbarPlacement != nil {
                 toolbarPanel?.orderOut(nil)
@@ -525,34 +535,25 @@ extension CaptureController {
     // MARK: Scroll capture (N-09)
 
     private func startScrollCapture() {
-        guard let scroll = deps.scroll, let rect = selection.rect else { return }
-        let excluded = Set(windows.map { WindowID(UInt32($0.windowNumber)) })
+        guard let workflow = deps.scroll, let rect = selection.rect else { return }
+        guard selection.topology.displays.contains(where: { $0.frame.contains(rect) }) else {
+            services.errors.present(.capture(.selectionOutOfBounds), near: selection.cocoaCenter)
+            return
+        }
+        let captureWindows: [NSWindow] = windows + [toolbarPanel, drawerPanel].compactMap { $0 }
+        let excluded = Set(captureWindows.compactMap { window in UInt32(exactly: window.windowNumber).map(WindowID.init) })
         for window in windows { window.ignoresMouseEvents = true }
         for overlay in overlays { overlay.alphaValue = 0.15 }
-        toolbarModel.scrollRunning = true
-        Task {
-            do {
-                let events = try await scroll.begin(rect, excluding: excluded)
-                for await event in events {
-                    if case .progress(let height) = event { toolbarModel.scrollHeight = height }
-                    if case .reachedLimit = event { finishScrollCapture() }
-                }
-            } catch {
-                services.errors.present(error, near: nil)
-                cancel()
-            }
-        }
-        toolbarModel.onFinishScroll = { [weak self] in self?.finishScrollCapture() }
-    }
-
-    private func finishScrollCapture() {
-        guard let scroll = deps.scroll, toolbarModel.scrollRunning else { return }
-        toolbarModel.scrollRunning = false
-        Task {
-            do {
-                let id = try await scroll.finish()
+        busy = true
+        let scrolling = ScrollCaptureController(workflow: workflow, toolbar: toolbarModel)
+        self.scrolling = scrolling
+        scrolling.start(rect, excluding: excluded) { [weak self] result in
+            guard let self, !finished else { return }
+            switch result {
+            case .success(let id):
                 services.router.route(.openEditor(id, focus: nil))
-            } catch {
+                deps.preview?.show(id, using: services, near: selection.cocoaCenter)
+            case .failure(let error):
                 services.errors.present(error, near: nil)
             }
             finish()
@@ -562,7 +563,6 @@ extension CaptureController {
     // MARK: Ending
 
     func cancel() {
-        if toolbarModel.scrollRunning { Task { await deps.scroll?.cancel() } }
         finish()
     }
 
@@ -572,6 +572,7 @@ extension CaptureController {
         blockDetection.cancel()
         pendingSelectionAction?.cancel()
         pendingSelectionAction = nil
+        scrolling?.cancel()
         creating?.cancel()
         if let localEscapeMonitor { NSEvent.removeMonitor(localEscapeMonitor) }
         if let globalEscapeMonitor { NSEvent.removeMonitor(globalEscapeMonitor) }

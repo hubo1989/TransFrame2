@@ -32,6 +32,9 @@ struct AnnotationTransactionTests {
             (.callout(callout), DocumentRect(x: 5, y: 20, width: 25, height: 25), .decoration),
             (.mosaic(mosaic), rect, .redaction),
             (.redaction(redaction), rect, .redaction),
+            (.spotlight(FocusAnnotation(rect: rect)), rect, .decoration),
+            (.magnifier(FocusAnnotation(rect: rect)), rect, .decoration),
+            (.retouch(RetouchAnnotation(rect: rect, replacement: "fixture")), rect, .decoration),
         ]
         #expect(Set(fixtures.map { $0.0.kind }) == Set(AnnotationKind.allCases))
         for (annotation, bounds, role) in fixtures {
@@ -53,6 +56,7 @@ struct AnnotationTransactionTests {
         #expect(text.bounds == DocumentRect(x: 10, y: 20, width: 31, height: 25))
         let mosaic = Annotation.mosaic(MosaicAnnotation(rect: rect, blockSize: 4))
         #expect(!mosaic.affectsAnalysisInput)
+        #expect(Annotation.retouch(RetouchAnnotation(rect: rect)).affectsAnalysisInput)
     }
 
     @Test func removingNonAdjacentAnnotationsRestoresOriginalStackOrder() throws {

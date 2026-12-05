@@ -30,9 +30,10 @@ public struct GeneralSettings: Sendable, Codable, Equatable {
     public var playsSound = true
     /// Capture highlights the window under the pointer for click selection and double-click copy (CAP-05, CAP-13).
     public var detectsWindows = true
+    public var hidesDesktopIcons = false
 
     public init() {}
-    private enum CodingKeys: String, CodingKey { case schemaVersion, saveLocationPath, interfaceLanguage, playsSound, detectsWindows }
+    private enum CodingKeys: String, CodingKey { case schemaVersion, saveLocationPath, interfaceLanguage, playsSound, detectsWindows, hidesDesktopIcons }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = GeneralSettings()
@@ -41,6 +42,7 @@ public struct GeneralSettings: Sendable, Codable, Equatable {
         interfaceLanguage = c.value(.interfaceLanguage, default: d.interfaceLanguage)
         playsSound = c.value(.playsSound, default: d.playsSound)
         detectsWindows = c.value(.detectsWindows, default: d.detectsWindows)
+        hidesDesktopIcons = c.value(.hidesDesktopIcons, default: d.hidesDesktopIcons)
     }
 }
 

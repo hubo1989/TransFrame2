@@ -43,6 +43,28 @@ struct AnnotationEditorTests {
         #expect(h.editor.selectedID == pending.id)
     }
 
+    @Test func imageTextEditingPrefillsRecognizedTextAndUndoRedoRestoreTheRetouch() async throws {
+        let h = await CanvasHarness(width: 400, height: 300, scale: 1)
+        defer { h.tearDown() }
+        let initial = try await h.session()
+        let box = DocumentRect(x: 20, y: 30, width: 120, height: 24)
+        h.editor.showImageText([TextSegment(text: "Before", box: box)])
+        h.editor.mouseDown(at: DocumentPoint(x: box.midX, y: box.midY), clickCount: 1, constrain: false)
+        #expect(h.editor.textEditing?.text == "Before")
+        h.editor.textEditing?.text = "After"
+        h.editor.commitText()
+        let updated = try await h.waitForRevision(initial.editRevision + 1)
+        let applied = try #require(updated.annotations.first)
+        guard case .retouch(let retouch) = applied else { Issue.record("Expected image text retouch"); return }
+        #expect(retouch.replacement == "After")
+        #expect(retouch.rect.contains(box))
+        #expect(updated.analysisInputRevision > initial.analysisInputRevision)
+        #expect(await h.store.undo(h.id))
+        #expect(try await h.session().annotations.isEmpty)
+        #expect(await h.store.redo(h.id))
+        #expect(try await h.session().annotations == [applied])
+    }
+
     @Test func movedAnnotationStaysHiddenInRendersUntilTheMoveIsInTheImage() async throws {
         let h = await CanvasHarness()
         defer { h.tearDown() }

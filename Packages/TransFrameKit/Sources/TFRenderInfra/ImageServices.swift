@@ -55,6 +55,18 @@ public struct ImageCodec: ImageEncoding, Thumbnailing {
         return PixelImage(cgImage: Self.oriented(image, properties: properties), scale: max(dpi / 72, 1))
     }
 
+    public func decodeImage(at url: URL, maxEdge: Int) throws(AppError) -> PixelImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxEdge,
+                kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary)
+        else { throw .recognition(.imageUnreadable) }
+        return PixelImage(cgImage: image, scale: 1)
+    }
+
     /// Longest edge ≤ maxEdge, JPEG ≤ maxBytes; lowers quality, then size (HIS-11).
     public func thumbnail(of image: PixelImage, maxEdge: Int, maxBytes: Int) -> Data? {
         var edge = maxEdge

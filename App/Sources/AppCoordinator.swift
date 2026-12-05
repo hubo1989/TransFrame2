@@ -169,6 +169,8 @@ final class AppCoordinator: AppRouting {
     func route(_ route: AppRoute, triggeredAt instant: ContinuousClock.Instant, trigger: CaptureTrigger) {
         switch route {
         case .capture(let intent): features.capture.start(intent, trigger: trigger, at: instant)
+        case .captureAfter(let delay): features.capture.start(after: delay, trigger: trigger, at: instant)
+        case .captureWithRatio(let ratio): features.capture.start(ratio: ratio, trigger: trigger, at: instant)
         case .pickColor: features.color.pick()
         case .openHistory(let query): features.history.showHistory(query)
         case .openColorHistory: features.history.showColorHistory()
@@ -176,6 +178,7 @@ final class AppCoordinator: AppRouting {
         case .translateAndInsert: features.text.translateAndInsert()
         case .polishSelection: features.text.polishSelection()
         case .openImage(let url): features.editor.openImage(url)
+        case .openCollage(let layout): features.editor.openCollage(layout)
         case .openEditor(let id, let focus): features.editor.open(id, focus: focus)
         case .pin(let id): features.pins.pin(id)
         case .restorePinInteractions: features.pins.restoreInteractions()

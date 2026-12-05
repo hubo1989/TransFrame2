@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (auf dem Gerät)";
 "analysis.visionDocument" = "Apple-Dokumenterkennung (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Aufnahme in %lld s";
+"captureTimer.seconds" = "%lld s";
 "coexistence.changeShortcuts" = "Kurzbefehle ändern…";
 "coexistence.ignore" = "Ignorieren";
 "coexistence.message" = "TransFrame 1.x wird ausgeführt und verwendet dieselben Kurzbefehle, sodass einige Kurzbefehle möglicherweise die falsche App auslösen. Beenden Sie TransFrame 1.x oder ändern Sie die Kurzbefehle von TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "Verlauf anzeigen";
 "color.white" = "Weiß";
 "color.yellow" = "Gelb";
+"editor.background" = "Hintergrund";
+"editor.backgroundBlue" = "Blauer Verlauf";
+"editor.backgroundDotted" = "Mitternachtspunkte";
+"editor.backgroundPeach" = "Pfirsichfarbener Verlauf";
+"editor.backgroundTransparent" = "Transparent";
+"editor.backgroundWhite" = "Weiß";
+"editor.canvas" = "Leinwand";
+"editor.collageLimits" = "Wähle 2 bis %lld Bilder.";
+"editor.editImageText" = "Text im Bild bearbeiten";
+"editor.socialCanvas" = "Social-Media-Leinwand";
 "editor.title" = "TransFrame 2-Editor";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence (auf dem Gerät)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Bereich aufnehmen";
 "menu.capture.scroll" = "Scroll-Aufnahme";
 "menu.capture.translate" = "Aufnehmen und übersetzen";
+"menu.captureRatio" = "Aufnahme nach Seitenverhältnis";
+"menu.captureTimer" = "Aufnahme mit Verzögerung";
+"menu.collage" = "Bilder kombinieren";
+"menu.collageGrid" = "Raster";
+"menu.collageHorizontal" = "Horizontal";
+"menu.collageVertical" = "Vertikal";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Ausschneiden";
 "menu.edit" = "Bearbeiten";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Alle Pins nach vorne bringen";
 "menu.polishSelection" = "Auswahl überarbeiten und ersetzen";
 "menu.quit" = "TransFrame 2 beenden";
+"menu.screenRuler" = "Bildschirmlineal";
 "menu.selectAll" = "Alles auswählen";
 "menu.settings" = "Einstellungen…";
 "menu.translateAndInsert" = "Übersetzen und Einfügen";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Fenster automatisch erkennen";
 "settings.general.detectWindowsNote" = "Beim Auswählen wird das Fenster unter dem Zeiger hervorgehoben: Ein Klick wählt es aus, ein Doppelklick kopiert den Screenshot in die Zwischenablage. Tab wechselt zwischen überlappenden Fenstern, die Leertaste schaltet auf freie Auswahl um.";
 "settings.general.format" = "Bildformat";
+"settings.general.hideDesktopIcons" = "Desktopsymbole in Aufnahmen ausblenden";
 "settings.general.history" = "Verlauf";
 "settings.general.historyLimit" = "Maximal behalten";
 "settings.general.interface" = "Oberfläche";
@@ -496,6 +516,7 @@
 "tool.callout" = "Sprechblase";
 "tool.callout.hint" = "Blase aufziehen, dann tippen. Den blauen Punkt ziehen, um den Zeiger auszurichten.";
 "tool.delete.hint" = "Ausgewählte Anmerkung löschen";
+"tool.effects" = "Bildeffekte";
 "tool.ellipse" = "Ellipse";
 "tool.ellipse.hint" = "Zum Zeichnen ziehen. ⌘ gedrückt halten für einen Kreis.";
 "tool.fill" = "Füllung";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Über einen Bereich ziehen, um ihn hervorzuheben.";
 "tool.line" = "Linie";
 "tool.line.hint" = "Zum Zeichnen ziehen. ⌘ gedrückt halten rastet in 45°-Schritten ein.";
+"tool.magnifier" = "Lupe";
+"tool.magnifier.hint" = "Ziehe, um eine 2×-Lupe zu platzieren.";
 "tool.mosaic" = "Mosaik";
 "tool.mosaic.hint" = "Über einen Bereich ziehen, um ihn zu verpixeln.";
 "tool.numberLabel" = "Nummer";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Zum Zeichnen ziehen. ⌘ gedrückt halten für ein Quadrat.";
 "tool.redaction" = "Schwärzen";
 "tool.redaction.hint" = "Ziehen, um einen Bereich vollständig abzudecken.";
+"tool.retouch" = "Objekt-Radierer";
+"tool.retouch.hint" = "Ziehe einen Rahmen um ein Objekt, um den Bereich mit Farben aus der Umgebung zu füllen.";
+"tool.spotlight" = "Spotlight";
+"tool.spotlight.hint" = "Ziehe einen Rahmen um den hervorzuhebenden Bereich.";
 "tool.style" = "Stil";
 "tool.style.hint" = "Farben, Linienstärke, Textgröße, Füllung und Mosaikstärke";
 "tool.systemColor" = "Weitere Farben";

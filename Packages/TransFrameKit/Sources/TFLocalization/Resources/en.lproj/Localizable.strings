@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (on-device)";
 "analysis.visionDocument" = "Apple Document Recognition (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Capture in %lld s";
+"captureTimer.seconds" = "%lld s";
 "coexistence.changeShortcuts" = "Change Shortcuts…";
 "coexistence.ignore" = "Ignore";
 "coexistence.message" = "TransFrame 1.x is running and uses the same shortcuts, so some shortcuts may trigger the wrong app. Quit TransFrame 1.x or change the shortcuts of TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "View History";
 "color.white" = "White";
 "color.yellow" = "Yellow";
+"editor.background" = "Background";
+"editor.backgroundBlue" = "Blue Gradient";
+"editor.backgroundDotted" = "Midnight Dots";
+"editor.backgroundPeach" = "Peach Gradient";
+"editor.backgroundTransparent" = "Transparent";
+"editor.backgroundWhite" = "White";
+"editor.canvas" = "Canvas";
+"editor.collageLimits" = "Select 2 to %lld images.";
+"editor.editImageText" = "Edit Text in Image";
+"editor.socialCanvas" = "Social Media Canvas";
 "editor.title" = "TransFrame 2 Editor";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence (On-Device)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Capture Region";
 "menu.capture.scroll" = "Scrolling Capture";
 "menu.capture.translate" = "Capture and Translate";
+"menu.captureRatio" = "Capture by Aspect Ratio";
+"menu.captureTimer" = "Delayed Capture";
+"menu.collage" = "Combine Images";
+"menu.collageGrid" = "Grid";
+"menu.collageHorizontal" = "Horizontal";
+"menu.collageVertical" = "Vertical";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Cut";
 "menu.edit" = "Edit";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Bring All Pins to Front";
 "menu.polishSelection" = "Polish and Replace Selection";
 "menu.quit" = "Quit TransFrame 2";
+"menu.screenRuler" = "Screen Ruler";
 "menu.selectAll" = "Select All";
 "menu.settings" = "Settings…";
 "menu.translateAndInsert" = "Translate and Insert";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Detect windows automatically";
 "settings.general.detectWindowsNote" = "While selecting, the window under the pointer is highlighted: click to select it, or double-click to copy the screenshot. Tab cycles overlapping windows; Space switches to a free selection.";
 "settings.general.format" = "Image format";
+"settings.general.hideDesktopIcons" = "Hide desktop icons in captures";
 "settings.general.history" = "History";
 "settings.general.historyLimit" = "Keep at most";
 "settings.general.interface" = "Interface";
@@ -496,6 +516,7 @@
 "tool.callout" = "Callout";
 "tool.callout.hint" = "Drag to draw a bubble, then type. Drag the blue dot to aim the pointer.";
 "tool.delete.hint" = "Delete the selected annotation";
+"tool.effects" = "Image Effects";
 "tool.ellipse" = "Ellipse";
 "tool.ellipse.hint" = "Drag to draw. Hold ⌘ for a circle.";
 "tool.fill" = "Fill";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Drag over an area to highlight it.";
 "tool.line" = "Line";
 "tool.line.hint" = "Drag to draw. Hold ⌘ to snap to 45°.";
+"tool.magnifier" = "Magnifier";
+"tool.magnifier.hint" = "Drag to place a 2× lens.";
 "tool.mosaic" = "Mosaic";
 "tool.mosaic.hint" = "Drag over an area to pixelate it.";
 "tool.numberLabel" = "Number";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Drag to draw. Hold ⌘ for a square.";
 "tool.redaction" = "Redact";
 "tool.redaction.hint" = "Drag to cover an area with a solid block.";
+"tool.retouch" = "Object Eraser";
+"tool.retouch.hint" = "Drag over an object to fill the area with nearby colors.";
+"tool.spotlight" = "Spotlight";
+"tool.spotlight.hint" = "Drag around the area to highlight.";
 "tool.style" = "Style";
 "tool.style.hint" = "Colors, line width, text size, fill and mosaic strength";
 "tool.systemColor" = "More Colors";

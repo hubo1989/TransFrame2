@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (sul dispositivo)";
 "analysis.visionDocument" = "Riconoscimento documenti Apple (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Cattura tra %lld s";
+"captureTimer.seconds" = "%lld s";
 "coexistence.changeShortcuts" = "Modifica abbreviazioni…";
 "coexistence.ignore" = "Ignora";
 "coexistence.message" = "TransFrame 1.x è in esecuzione e usa le stesse abbreviazioni, quindi alcune potrebbero attivare l’app sbagliata. Esci da TransFrame 1.x o modifica le abbreviazioni di TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "Mostra cronologia";
 "color.white" = "Bianco";
 "color.yellow" = "Giallo";
+"editor.background" = "Sfondo";
+"editor.backgroundBlue" = "Sfumatura blu";
+"editor.backgroundDotted" = "Punti di mezzanotte";
+"editor.backgroundPeach" = "Sfumatura pesca";
+"editor.backgroundTransparent" = "Trasparente";
+"editor.backgroundWhite" = "Bianco";
+"editor.canvas" = "Tela";
+"editor.collageLimits" = "Seleziona da 2 a %lld immagini.";
+"editor.editImageText" = "Modifica testo nell’immagine";
+"editor.socialCanvas" = "Tela per social media";
 "editor.title" = "Editor di TransFrame 2";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence (sul dispositivo)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Cattura area";
 "menu.capture.scroll" = "Cattura a scorrimento";
 "menu.capture.translate" = "Cattura e traduci";
+"menu.captureRatio" = "Cattura per proporzioni";
+"menu.captureTimer" = "Cattura ritardata";
+"menu.collage" = "Combina immagini";
+"menu.collageGrid" = "Griglia";
+"menu.collageHorizontal" = "Orizzontale";
+"menu.collageVertical" = "Verticale";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Taglia";
 "menu.edit" = "Modifica";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Porta tutti i fissati in primo piano";
 "menu.polishSelection" = "Migliora e sostituisci la selezione";
 "menu.quit" = "Esci da TransFrame 2";
+"menu.screenRuler" = "Righello sullo schermo";
 "menu.selectAll" = "Seleziona tutto";
 "menu.settings" = "Impostazioni…";
 "menu.translateAndInsert" = "Traduci e Inserisci";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Rileva automaticamente le finestre";
 "settings.general.detectWindowsNote" = "Durante la selezione la finestra sotto il puntatore viene evidenziata: fai clic per selezionarla o doppio clic per copiare l’istantanea negli appunti. Tab passa tra finestre sovrapposte; Spazio passa alla selezione libera.";
 "settings.general.format" = "Formato immagine";
+"settings.general.hideDesktopIcons" = "Nascondi le icone della scrivania nelle schermate";
 "settings.general.history" = "Cronologia";
 "settings.general.historyLimit" = "Mantieni al massimo";
 "settings.general.interface" = "Interfaccia";
@@ -496,6 +516,7 @@
 "tool.callout" = "Fumetto";
 "tool.callout.hint" = "Trascina per disegnare un fumetto, poi scrivi. Trascina il punto blu per orientare la punta.";
 "tool.delete.hint" = "Elimina l'annotazione selezionata";
+"tool.effects" = "Effetti immagine";
 "tool.ellipse" = "Ellisse";
 "tool.ellipse.hint" = "Trascina per disegnare. Tieni premuto ⌘ per un cerchio.";
 "tool.fill" = "Riempimento";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Trascina su un'area per evidenziarla.";
 "tool.line" = "Linea";
 "tool.line.hint" = "Trascina per disegnare. Tieni premuto ⌘ per agganciare a 45°.";
+"tool.magnifier" = "Lente";
+"tool.magnifier.hint" = "Trascina per posizionare una lente 2×.";
 "tool.mosaic" = "Mosaico";
 "tool.mosaic.hint" = "Trascina su un'area per pixelarla.";
 "tool.numberLabel" = "Numero";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Trascina per disegnare. Tieni premuto ⌘ per un quadrato.";
 "tool.redaction" = "Oscura";
 "tool.redaction.hint" = "Trascina per coprire un'area con un blocco pieno.";
+"tool.retouch" = "Gomma oggetti";
+"tool.retouch.hint" = "Trascina su un oggetto per riempire l’area con i colori circostanti.";
+"tool.spotlight" = "Riflettore";
+"tool.spotlight.hint" = "Trascina intorno all’area da evidenziare.";
 "tool.style" = "Stile";
 "tool.style.hint" = "Colori, spessore linea, dimensione testo, riempimento e intensità mosaico";
 "tool.systemColor" = "Altri colori";

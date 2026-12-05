@@ -57,6 +57,8 @@
 "analysis.vision" = "Apple Vision (sur l’appareil)";
 "analysis.visionDocument" = "Reconnaissance de documents Apple (macOS 26)";
 "app.name" = "TransFrame 2";
+"captureTimer.countdown" = "Capture dans %lld s";
+"captureTimer.seconds" = "%lld s";
 "coexistence.changeShortcuts" = "Modifier les raccourcis…";
 "coexistence.ignore" = "Ignorer";
 "coexistence.message" = "TransFrame 1.x est en cours d’exécution et utilise les mêmes raccourcis ; certains raccourcis risquent de déclencher la mauvaise app. Quittez TransFrame 1.x ou modifiez les raccourcis de TransFrame 2.";
@@ -80,6 +82,16 @@
 "color.viewHistory" = "Afficher l’historique";
 "color.white" = "Blanc";
 "color.yellow" = "Jaune";
+"editor.background" = "Arrière-plan";
+"editor.backgroundBlue" = "Dégradé bleu";
+"editor.backgroundDotted" = "Pois bleu nuit";
+"editor.backgroundPeach" = "Dégradé pêche";
+"editor.backgroundTransparent" = "Transparent";
+"editor.backgroundWhite" = "Blanc";
+"editor.canvas" = "Toile";
+"editor.collageLimits" = "Sélectionnez de 2 à %lld images.";
+"editor.editImageText" = "Modifier le texte dans l’image";
+"editor.socialCanvas" = "Toile pour réseaux sociaux";
 "editor.title" = "Éditeur TransFrame 2";
 "engine.duration" = "%d ms";
 "engine.name.apple.foundation" = "Apple Intelligence (sur l’appareil)";
@@ -312,6 +324,12 @@
 "menu.capture.region" = "Capturer une zone";
 "menu.capture.scroll" = "Capture par défilement";
 "menu.capture.translate" = "Capturer et traduire";
+"menu.captureRatio" = "Capture selon les proportions";
+"menu.captureTimer" = "Capture différée";
+"menu.collage" = "Combiner les images";
+"menu.collageGrid" = "Grille";
+"menu.collageHorizontal" = "Horizontal";
+"menu.collageVertical" = "Vertical";
 "menu.colorHistory" = "Color History";
 "menu.cut" = "Couper";
 "menu.edit" = "Édition";
@@ -325,6 +343,7 @@
 "menu.pins.showAll" = "Amener toutes les épingles au premier plan";
 "menu.polishSelection" = "Améliorer et remplacer la sélection";
 "menu.quit" = "Quitter TransFrame 2";
+"menu.screenRuler" = "Règle d’écran";
 "menu.selectAll" = "Tout sélectionner";
 "menu.settings" = "Réglages…";
 "menu.translateAndInsert" = "Traduire et insérer";
@@ -429,6 +448,7 @@
 "settings.general.detectWindows" = "Détecter automatiquement les fenêtres";
 "settings.general.detectWindowsNote" = "Pendant la sélection, la fenêtre sous le pointeur est mise en évidence : cliquez pour la sélectionner, double-cliquez pour copier la capture dans le presse-papiers. Tab passe d'une fenêtre superposée à l'autre ; Espace bascule en sélection libre.";
 "settings.general.format" = "Format d’image";
+"settings.general.hideDesktopIcons" = "Masquer les icônes du bureau dans les captures";
 "settings.general.history" = "Historique";
 "settings.general.historyLimit" = "Conserver au maximum";
 "settings.general.interface" = "Interface";
@@ -496,6 +516,7 @@
 "tool.callout" = "Bulle";
 "tool.callout.hint" = "Tracez une bulle puis saisissez. Faites glisser le point bleu pour orienter la pointe.";
 "tool.delete.hint" = "Supprimer l'annotation sélectionnée";
+"tool.effects" = "Effets d’image";
 "tool.ellipse" = "Ellipse";
 "tool.ellipse.hint" = "Faites glisser pour dessiner. Maintenez ⌘ pour un cercle.";
 "tool.fill" = "Remplissage";
@@ -508,6 +529,8 @@
 "tool.highlight.hint" = "Faites glisser sur une zone pour la surligner.";
 "tool.line" = "Ligne";
 "tool.line.hint" = "Faites glisser pour dessiner. Maintenez ⌘ pour aligner à 45°.";
+"tool.magnifier" = "Loupe";
+"tool.magnifier.hint" = "Faites glisser pour placer une loupe 2×.";
 "tool.mosaic" = "Mosaïque";
 "tool.mosaic.hint" = "Faites glisser sur une zone pour la pixéliser.";
 "tool.numberLabel" = "Numéro";
@@ -518,6 +541,10 @@
 "tool.rectangle.hint" = "Faites glisser pour dessiner. Maintenez ⌘ pour un carré.";
 "tool.redaction" = "Biffer";
 "tool.redaction.hint" = "Faites glisser pour masquer une zone par un bloc opaque.";
+"tool.retouch" = "Gomme d’objets";
+"tool.retouch.hint" = "Encadrez un objet pour remplir la zone avec les couleurs voisines.";
+"tool.spotlight" = "Projecteur";
+"tool.spotlight.hint" = "Tracez un cadre autour de la zone à mettre en évidence.";
 "tool.style" = "Style";
 "tool.style.hint" = "Couleurs, épaisseur du trait, taille du texte, remplissage et intensité de la mosaïque";
 "tool.systemColor" = "Plus de couleurs";

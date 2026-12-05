@@ -6,6 +6,19 @@ import TFDomain
 /// Selection handles on the frozen overlay (CAP-08).
 public enum SelectionHandle: CaseIterable, Sendable, Hashable {
     case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left
+
+    var opposite: Self {
+        switch self {
+        case .topLeft: .bottomRight
+        case .top: .bottom
+        case .topRight: .bottomLeft
+        case .right: .left
+        case .bottomRight: .topLeft
+        case .bottom: .top
+        case .bottomLeft: .topRight
+        case .left: .right
+        }
+    }
 }
 
 /// A hover/snap candidate: a window or a local content block (CAP-05, AI-03).
@@ -40,6 +53,9 @@ public final class SelectionModel {
 
     public let bounds: QuartzRect
     public let topology: DisplayTopology
+    private let ratio: CaptureAspectRatio?
+    private let isRuler: Bool
+    private let frameScales: [DisplayID: Double]
     @ObservationIgnored private var windowCandidates: [SnapCandidate]
     @ObservationIgnored private(set) var blockCandidates: [SnapCandidate] = []
     @ObservationIgnored private var dragStart: QuartzPoint?
@@ -50,11 +66,14 @@ public final class SelectionModel {
     public static let dragThreshold = 3.0
 
     /// `snapsToWindows` follows the "detect windows" setting; Space still toggles it for one capture.
-    public init(frames: FrozenFrameSet, snapsToWindows: Bool = true) {
+    public init(frames: FrozenFrameSet, snapsToWindows: Bool = true, ratio: CaptureAspectRatio? = nil) {
         topology = frames.topology
         bounds = frames.topology.bounds
         pointer = frames.request.pointer
-        self.snapsToWindows = snapsToWindows
+        self.ratio = ratio
+        self.isRuler = frames.request.intent == .screenRuler
+        self.snapsToWindows = snapsToWindows && ratio == nil && frames.request.intent != .screenRuler
+        frameScales = Dictionary(frames.frames.map { ($0.display.id, $0.pixelScale) }, uniquingKeysWith: { first, _ in first })
         windowCandidates = frames.windows.filter { $0.isStable }.map {
             SnapCandidate(kind: .window($0.id), rect: $0.frame, title: $0.title.flatMap { $0.isEmpty ? nil : $0 } ?? $0.ownerName)
         }
@@ -103,6 +122,7 @@ public final class SelectionModel {
 
     /// Space toggles window snapping and free selection (CAP-07).
     public func toggleSnapping() {
+        guard ratio == nil, !isRuler else { return }
         snapsToWindows.toggle()
         updateHover()
     }
@@ -129,6 +149,10 @@ public final class SelectionModel {
 
     public func mouseDown(at point: QuartzPoint) {
         pointer = point
+        if isRuler {
+            dragStart = point
+            return
+        }
         switch phase {
         case .choosing, .dragging:
             dragStart = point
@@ -146,6 +170,15 @@ public final class SelectionModel {
     public func mouseDragged(to point: QuartzPoint) {
         pointer = point
         if let resizing {
+            if let ratio, let anchor = Self.handlePoints(resizing.rect)[resizing.handle.opposite],
+               let display = display(atCenterOf: resizing.rect) {
+                let centeredX = resizing.handle == .top || resizing.handle == .bottom
+                let centeredY = resizing.handle == .left || resizing.handle == .right
+                if let resized = ratioRect(ratio, anchor: anchor, target: point, on: display, centeredX: centeredX, centeredY: centeredY) {
+                    setRect(resized, source: .freeform)
+                }
+                return
+            }
             let resized = Self.resized(resizing.rect, handle: resizing.handle, to: point)
             if let clipped = resized.intersection(bounds), clipped.width >= SelectionGeometry.minimumPointSize,
                 clipped.height >= SelectionGeometry.minimumPointSize
@@ -162,8 +195,16 @@ public final class SelectionModel {
             }
             phase = .dragging
             hovered = nil
-            let r = CGRect(x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y))
-            rect = QuartzRect(r).intersection(bounds)
+            if let ratio, let display = topology.display(containing: start) {
+                rect = ratioRect(ratio, anchor: start, target: point, on: display)
+            } else if isRuler, let display = topology.display(containing: start) {
+                rect = rulerRect(from: start, to: point, on: display)
+            } else {
+                let r = CGRect(
+                    x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y)
+                )
+                rect = QuartzRect(r).intersection(bounds)
+            }
             source = .freeform
         }
     }
@@ -178,7 +219,7 @@ public final class SelectionModel {
         }
         if resizing != nil || moveOrigin != nil { return false }
         if phase == .dragging {
-            if let rect, rect.width >= SelectionGeometry.minimumPointSize, rect.height >= SelectionGeometry.minimumPointSize {
+            if let rect, isRuler || (rect.width >= SelectionGeometry.minimumPointSize && rect.height >= SelectionGeometry.minimumPointSize) {
                 phase = .selected
                 return true
             }
@@ -208,6 +249,7 @@ public final class SelectionModel {
         if phase == .selected, let rect {
             return rect.contains(point) ? (rect, source) : nil
         }
+        guard ratio == nil, !isRuler else { return nil }
         if snapsToWindows {
             let list = candidates(at: point)
             if let candidate = cycledIndex(in: list, at: point).map({ list[$0] }) ?? list.first {
@@ -232,6 +274,20 @@ public final class SelectionModel {
     public func nudge(dx: Double, dy: Double, resize: Bool) {
         guard let rect, phase == .selected, !isLocked else { return }
         if resize {
+            if let ratio, let display = display(atCenterOf: rect) {
+                let scale = frameScales[display.id] ?? display.scale
+                let proportions = ratio.proportions
+                let change = dx != 0 ? dx / Double(proportions.width) : dy / Double(proportions.height)
+                let steps = (change * scale).rounded(change < 0 ? .down : .up) / scale
+                let target = QuartzPoint(
+                    x: max(rect.minX, rect.maxX + steps * Double(proportions.width)),
+                    y: max(rect.minY, rect.maxY + steps * Double(proportions.height))
+                )
+                if let resized = ratioRect(ratio, anchor: rect.origin, target: target, on: display) {
+                    setRect(resized, source: .freeform)
+                }
+                return
+            }
             let r = CGRect(
                 x: rect.minX, y: rect.minY, width: max(rect.width + dx, SelectionGeometry.minimumPointSize),
                 height: max(rect.height + dy, SelectionGeometry.minimumPointSize))
@@ -242,9 +298,68 @@ public final class SelectionModel {
     }
 
     private func clampedMove(_ rect: QuartzRect, dx: Double, dy: Double) -> QuartzRect {
+        if ratio != nil, let display = display(atCenterOf: rect) {
+            let scale = frameScales[display.id] ?? display.scale
+            let size = CGSize(width: rect.width, height: rect.height)
+            let origin = QuartzPoint(x: rect.minX + dx, y: rect.minY + dy)
+            return pixelAlignedRect(origin: origin, size: size, on: display.frame, scale: scale)
+        }
         let x = min(max(rect.minX + dx, bounds.minX), bounds.maxX - rect.width)
         let y = min(max(rect.minY + dy, bounds.minY), bounds.maxY - rect.height)
         return QuartzRect(x: x, y: y, width: rect.width, height: rect.height)
+    }
+
+    private func display(atCenterOf rect: QuartzRect) -> DisplayDescriptor? {
+        topology.display(containing: QuartzPoint(x: rect.midX, y: rect.midY))
+    }
+
+    private func ratioRect(
+        _ ratio: CaptureAspectRatio, anchor: QuartzPoint, target: QuartzPoint, on display: DisplayDescriptor,
+        centeredX: Bool = false, centeredY: Bool = false
+    ) -> QuartzRect? {
+        let frame = display.frame
+        let scale = frameScales[display.id] ?? display.scale
+        let aligned = pixelAlignedRect(origin: anchor, size: .zero, on: frame, scale: scale).origin
+        let width = Double(ratio.proportions.width), height = Double(ratio.proportions.height)
+        let distanceX = target.x - aligned.x, distanceY = target.y - aligned.y
+        let left = aligned.x - frame.minX, right = frame.maxX - aligned.x
+        let top = aligned.y - frame.minY, bottom = frame.maxY - aligned.y
+        let growsLeft = distanceX < 0 || (distanceX == 0 && left > right)
+        let growsUp = distanceY < 0 || (distanceY == 0 && top > bottom)
+        let allowedWidth = centeredX ? 2 * min(left, right) : (growsLeft ? left : right)
+        let allowedHeight = centeredY ? 2 * min(top, bottom) : (growsUp ? top : bottom)
+        let projectedWidth = centeredX ? 0 : width
+        let projectedHeight = centeredY ? 0 : height
+        let steps = (abs(distanceX) * projectedWidth + abs(distanceY) * projectedHeight) * scale
+            / (projectedWidth * projectedWidth + projectedHeight * projectedHeight)
+        let maxSteps = floor(min(allowedWidth * scale / width, allowedHeight * scale / height) + 1e-7)
+        let units = min(steps.rounded(), maxSteps)
+        let size = CGSize(width: units * width / scale, height: units * height / scale)
+        guard min(size.width, size.height) >= SelectionGeometry.minimumPointSize else { return nil }
+        let origin = QuartzPoint(
+            x: aligned.x - (centeredX ? size.width / 2 : growsLeft ? size.width : 0),
+            y: aligned.y - (centeredY ? size.height / 2 : growsUp ? size.height : 0)
+        )
+        return pixelAlignedRect(origin: origin, size: size, on: frame, scale: scale)
+    }
+
+    private func rulerRect(from start: QuartzPoint, to end: QuartzPoint, on display: DisplayDescriptor) -> QuartzRect {
+        let scale = frameScales[display.id] ?? display.scale
+        let start = pixelAlignedRect(origin: start, size: .zero, on: display.frame, scale: scale).origin
+        let end = pixelAlignedRect(origin: end, size: .zero, on: display.frame, scale: scale).origin
+        let size = CGSize(width: max(abs(start.x - end.x), 1 / scale), height: max(abs(start.y - end.y), 1 / scale))
+        let origin = QuartzPoint(x: min(start.x, end.x), y: min(start.y, end.y))
+        return pixelAlignedRect(origin: origin, size: size, on: display.frame, scale: scale)
+    }
+
+    private func pixelAlignedRect(origin: QuartzPoint, size: CGSize, on bounds: QuartzRect, scale: Double) -> QuartzRect {
+        let x = ((origin.x - bounds.minX) * scale).rounded() / scale
+        let y = ((origin.y - bounds.minY) * scale).rounded() / scale
+        return QuartzRect(
+            x: bounds.minX + min(max(x, 0), bounds.width - size.width),
+            y: bounds.minY + min(max(y, 0), bounds.height - size.height),
+            width: size.width, height: size.height
+        )
     }
 
     private func setRect(_ newRect: QuartzRect, source: SelectionSource) {
@@ -272,10 +387,17 @@ public final class SelectionModel {
         rect.map { SelectionGeometry(rect: $0, source: source, topologyVersion: topology.version) }
     }
 
+    var cocoaCenter: CGPoint? {
+        guard let rect else { return nil }
+        let primaryHeight = topology.display(topology.primary)?.frame.height ?? 0
+        return QuartzConversion.cocoaPoint(fromQuartz: QuartzPoint(x: rect.midX, y: rect.midY), primaryHeight: primaryHeight)
+    }
+
     /// Size label text in pixels of the densest display under the selection (CAP-10).
     public var pixelSizeLabel: String? {
         guard let rect else { return nil }
-        let scale = topology.displays.filter { $0.frame.intersects(rect) }.map(\.scale).max() ?? 1
-        return "\(Int((rect.width * scale).rounded())) × \(Int((rect.height * scale).rounded()))"
+        let scale = topology.displays.filter { $0.frame.intersects(rect) }.map { frameScales[$0.id] ?? $0.scale }.max() ?? 1
+        let size = "\(Int((rect.width * scale).rounded())) × \(Int((rect.height * scale).rounded()))"
+        return isRuler ? "\(size) px" : size
     }
 }

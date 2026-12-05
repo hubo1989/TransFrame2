@@ -8,7 +8,7 @@ public enum AnnotationRole: String, Sendable, Codable {
 }
 
 public enum AnnotationKind: String, Sendable, Codable, CaseIterable, Hashable {
-    case rectangle, ellipse, line, arrow, freehand, highlight, text, numberLabel, callout, mosaic, redaction
+    case rectangle, ellipse, line, arrow, freehand, highlight, text, numberLabel, callout, mosaic, redaction, spotlight, magnifier, retouch
 }
 
 public struct ShapeAnnotation: Sendable, Codable, Equatable, Hashable {
@@ -158,6 +158,32 @@ public struct RedactionAnnotation: Sendable, Codable, Equatable, Hashable {
     }
 }
 
+public struct FocusAnnotation: Sendable, Codable, Equatable, Hashable {
+    public var id: AnnotationID
+    public var rect: DocumentRect
+
+    public init(id: AnnotationID = AnnotationID(), rect: DocumentRect) {
+        self.id = id
+        self.rect = rect
+    }
+}
+
+public struct RetouchAnnotation: Sendable, Codable, Equatable, Hashable {
+    public var id: AnnotationID
+    public var rect: DocumentRect
+    public var replacement: String?
+    public var fontSize: Double?
+    public var color: RGBA
+
+    public init(id: AnnotationID = AnnotationID(), rect: DocumentRect, replacement: String? = nil, fontSize: Double? = nil, color: RGBA = .black) {
+        self.id = id
+        self.rect = rect
+        self.replacement = replacement
+        self.fontSize = fontSize
+        self.color = color
+    }
+}
+
 public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
     case rectangle(ShapeAnnotation)
     case ellipse(ShapeAnnotation)
@@ -170,6 +196,9 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
     case callout(CalloutAnnotation)
     case mosaic(MosaicAnnotation)
     case redaction(RedactionAnnotation)
+    case spotlight(FocusAnnotation)
+    case magnifier(FocusAnnotation)
+    case retouch(RetouchAnnotation)
 
     public var id: AnnotationID {
         switch self {
@@ -181,6 +210,8 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
         case .callout(let a): a.id
         case .mosaic(let a): a.id
         case .redaction(let a): a.id
+        case .spotlight(let a), .magnifier(let a): a.id
+        case .retouch(let a): a.id
         }
     }
 
@@ -197,6 +228,9 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
         case .callout: .callout
         case .mosaic: .mosaic
         case .redaction: .redaction
+        case .spotlight: .spotlight
+        case .magnifier: .magnifier
+        case .retouch: .retouch
         }
     }
 
@@ -209,7 +243,7 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
     }
 
     /// True for annotations whose change invalidates analysis input (redactions and privacy mosaics).
-    public var affectsAnalysisInput: Bool { role == .redaction }
+    public var affectsAnalysisInput: Bool { role == .redaction || kind == .retouch }
 
     /// Axis-aligned bounds in document pixels, including stroke.
     public var bounds: DocumentRect {
@@ -239,6 +273,8 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
             return a.bubble.union(DocumentRect(x: a.pointer.x, y: a.pointer.y, width: 0, height: 0))
         case .mosaic(let a): return a.rect
         case .redaction(let a): return a.rect
+        case .spotlight(let a), .magnifier(let a): return a.rect
+        case .retouch(let a): return a.rect
         }
     }
 
@@ -274,6 +310,9 @@ public enum Annotation: Sendable, Equatable, Hashable, Identifiable, Codable {
             a.bubble = a.bubble.offsetBy(dx: dx, dy: dy); a.pointer = a.pointer.offsetBy(dx: dx, dy: dy); return .callout(a)
         case .mosaic(var a): a.rect = a.rect.offsetBy(dx: dx, dy: dy); return .mosaic(a)
         case .redaction(var a): a.rect = a.rect.offsetBy(dx: dx, dy: dy); return .redaction(a)
+        case .spotlight(var a): a.rect = a.rect.offsetBy(dx: dx, dy: dy); return .spotlight(a)
+        case .magnifier(var a): a.rect = a.rect.offsetBy(dx: dx, dy: dy); return .magnifier(a)
+        case .retouch(var a): a.rect = a.rect.offsetBy(dx: dx, dy: dy); return .retouch(a)
         }
     }
 }

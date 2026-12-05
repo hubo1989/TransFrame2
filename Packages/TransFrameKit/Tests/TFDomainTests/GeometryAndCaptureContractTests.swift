@@ -70,6 +70,14 @@ struct GeometryAndCaptureContractTests {
         #expect(RGBA.contrastRatio(.white, .black) == 21)
     }
 
+    @Test func developerColorFormatsUseSRGBAndRetainOpacity() throws {
+        let translucent = try #require(RGBA(hex: "#FF000080"))
+        #expect(ColorCopyFormat.swiftUI.string(for: translucent) == "Color(.sRGB, red: 1.00000, green: 0.00000, blue: 0.00000, opacity: 0.50196)")
+        #expect(ColorCopyFormat.oklch.string(for: translucent) == "oklch(62.796% 0.25768 29.234 / 0.50196)")
+        #expect(ColorCopyFormat.oklch.string(for: .white) == "oklch(100.000% 0.00000 0.000)")
+        #expect(ColorCopyFormat.oklch.string(for: .black) == "oklch(0.000% 0.00000 0.000)")
+    }
+
     @Test(arguments: [(ExportFormat.png, "png", "public.png", 1.0), (.jpeg, "jpg", "public.jpeg", 0.6), (.heic, "heic", "public.heic", 0.75)])
     func exportFormatsKeepEncodingQualityAndFileMetadataAligned(format: ExportFormat, name: String, type: String, quality: Double) {
         var settings = ExportSettings()

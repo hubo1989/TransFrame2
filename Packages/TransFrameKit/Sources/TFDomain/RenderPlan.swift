@@ -96,6 +96,7 @@ public struct PlacedRedaction: Sendable, Equatable, Hashable {
 
 public enum RenderLayer: Sendable, Equatable, Hashable {
     case base(source: DocumentRect, destination: CanvasRect)
+    case retouches([PlacedAnnotation])
     case translation(TranslationLayer)
     case decorations([PlacedAnnotation])
     /// Always the last content layer.
@@ -111,10 +112,11 @@ public struct RenderPlan: Sendable, Equatable, Hashable {
     public let layers: [RenderLayer]
     /// Rect of the content (base image) inside the canvas; differs from the full canvas when beautified.
     public let contentFrame: CanvasRect
+    public let protectedSource: [DocumentRect]
 
     public init(
         session: SessionID, editRevision: Int, canvas: PixelSize, scale: Double, background: CanvasBackground,
-        layers: [RenderLayer], contentFrame: CanvasRect
+        layers: [RenderLayer], contentFrame: CanvasRect, protectedSource: [DocumentRect] = []
     ) {
         self.session = session
         self.editRevision = editRevision
@@ -123,6 +125,7 @@ public struct RenderPlan: Sendable, Equatable, Hashable {
         self.background = background
         self.layers = layers
         self.contentFrame = contentFrame
+        self.protectedSource = protectedSource
     }
 
     public static let maximumCanvasPixels = 400_000_000
@@ -137,9 +140,10 @@ public struct RenderPlan: Sendable, Equatable, Hashable {
         func rank(_ layer: RenderLayer) -> Int {
             switch layer {
             case .base: 0
-            case .translation: 1
-            case .decorations: 2
-            case .redactions: 3
+            case .retouches: 1
+            case .translation: 2
+            case .decorations: 3
+            case .redactions: 4
             }
         }
         let ranks = layers.map(rank)

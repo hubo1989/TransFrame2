@@ -54,10 +54,21 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
         context.saveGState()
         context.addPath(contentClip)
         context.clip()
+        var placedRetouches: [PlacedAnnotation] = []
         for layer in plan.layers {
             switch layer {
             case .base(let source, let destination):
                 drawBase(base, source: source.raw, destination: destination.raw, in: context)
+            case .retouches(let items):
+                placedRetouches += items
+                for item in items {
+                    guard case .retouch(let retouch) = item.annotation else { continue }
+                    context.saveGState()
+                    context.translateBy(x: item.offsetX, y: item.offsetY)
+                    let visible = content.offsetBy(dx: -item.offsetX, dy: -item.offsetY)
+                    RetouchDrawing.draw(retouch, base: base, visible: visible, protected: plan.protectedSource, in: context)
+                    context.restoreGState()
+                }
             case .translation(let translation):
                 for placement in translation.placements where placement.fit != .omitted {
                     drawPlacement(placement, scale: plan.scale, in: context)
@@ -66,7 +77,14 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
                 for item in items {
                     context.saveGState()
                     context.translateBy(x: item.offsetX, y: item.offsetY)
-                    AnnotationDrawing.draw(item.annotation, base: base, mosaic: mosaic, in: context)
+                    if case .magnifier(let lens) = item.annotation {
+                        let visible = content.offsetBy(dx: -item.offsetX, dy: -item.offsetY)
+                        drawLens(
+                            lens, base: base, visible: visible, retouches: placedRetouches, protected: plan.protectedSource, scale: plan.scale, in: context
+                        )
+                    } else {
+                        AnnotationDrawing.draw(item.annotation, base: base, mosaic: mosaic, in: context)
+                    }
                     context.restoreGState()
                 }
             case .redactions(let items):
@@ -84,11 +102,62 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
         Bitmap.drawImage(image, in: destination, context: context)
     }
 
+    private func drawLens(
+        _ lens: FocusAnnotation, base: PixelImage, visible: CGRect, retouches: [PlacedAnnotation],
+        protected: [DocumentRect], scale: Double, in context: CGContext
+    ) {
+        let bounds = lens.rect.raw
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let sample = bounds.insetBy(dx: bounds.width / 4, dy: bounds.height / 4)
+        let source = sample.integral.intersection(visible).intersection(base.pixelSize.bounds)
+        guard !source.isEmpty, let crop = base.cgImage.cropping(to: source) else { return }
+        let zoom = CGAffineTransform(a: 2, b: 0, c: 0, d: 2, tx: bounds.minX - 2 * sample.minX, ty: bounds.minY - 2 * sample.minY)
+        context.saveGState()
+        context.clip(to: bounds)
+        context.addEllipse(in: bounds)
+        context.clip()
+        Bitmap.drawImage(crop, in: source.applying(zoom), context: context)
+        context.saveGState()
+        context.concatenate(zoom)
+        for item in retouches {
+            guard case .retouch(let retouch) = item.annotation, retouch.rect.raw.intersects(source) else { continue }
+            RetouchDrawing.draw(retouch, base: base, visible: visible, protected: protected, in: context)
+        }
+        context.restoreGState()
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        for mask in protected {
+            let covered = mask.raw.integral.insetBy(dx: -1, dy: -1).intersection(source)
+            if !covered.isEmpty { context.fill(covered.applying(zoom)) }
+        }
+        context.restoreGState()
+        context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        context.setLineWidth(2 * scale)
+        context.strokeEllipse(in: bounds.insetBy(dx: scale, dy: scale))
+    }
+
     /// Transparent margin (or a matte for JPEG) with the content's shadow; the content itself is clipped to the rounded rect.
     private func drawBeautifyBackground(_ style: BeautifyStyle, canvas: CGRect, content: CGRect, scale: Double, in context: CGContext) {
-        if case .matte(let color) = style {
+        switch style {
+        case .transparent: break
+        case .matte(let color):
             context.setFillColor(color.cgColor)
             context.fill(canvas)
+        case .gradient(let start, let end):
+            drawGradient(from: start, to: end, canvas: canvas, in: context)
+        case .dottedWallpaper:
+            drawGradient(from: RGBA(red: 0.09, green: 0.12, blue: 0.23), to: RGBA(red: 0.21, green: 0.32, blue: 0.46), canvas: canvas, in: context)
+            let spacing = max(16 * scale, max(canvas.width, canvas.height) / 240)
+            let diameter = 1.5 * scale
+            let visible = context.boundingBoxOfClipPath.intersection(canvas)
+            let firstX = floor(visible.minX / spacing) * spacing + spacing / 2
+            let firstY = floor(visible.minY / spacing) * spacing + spacing / 2
+            context.setFillColor(CGColor(gray: 1, alpha: 0.3))
+            for column in stride(from: firstX, to: visible.maxX + diameter, by: spacing) {
+                for row in stride(from: firstY, to: visible.maxY + diameter, by: spacing) {
+                    context.addEllipse(in: CGRect(x: column, y: row, width: diameter, height: diameter))
+                }
+            }
+            context.fillPath()
         }
         let radius = BeautifyStyle.cornerRadius * scale
         context.saveGState()
@@ -98,6 +167,16 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fillPath()
         context.restoreGState()
+    }
+
+    private func drawGradient(from start: RGBA, to end: RGBA, canvas: CGRect, in context: CGContext) {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let gradient = CGGradient(colorsSpace: space, colors: [start.cgColor, end.cgColor] as CFArray, locations: [0, 1])
+        else { return }
+        context.drawLinearGradient(
+            gradient, start: canvas.origin, end: CGPoint(x: canvas.maxX, y: canvas.maxY),
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        )
     }
 
     private func drawPlacement(_ placement: TranslationPlacement, scale: Double, in context: CGContext) {
