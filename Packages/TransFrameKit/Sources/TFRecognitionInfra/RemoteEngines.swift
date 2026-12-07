@@ -127,36 +127,185 @@ enum VLMResponseParser {
 
 public struct PaddleInstallationService: PaddleInstallationChecking {
     public static let installCommand = "python3 -m pip install paddlepaddle paddleocr"
-    public init() {}
+    private let homeDirectory: String
+    private let pyenvRoot: String?
+    private let systemPaths: [String]
+
+    public init() {
+        self.init(
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
+            pyenvRoot: ProcessInfo.processInfo.environment["PYENV_ROOT"]
+        )
+    }
+
+    init(homeDirectory: String, pyenvRoot: String? = nil, systemPaths: [String] = PaddleLocator.defaultSystemPaths) {
+        self.homeDirectory = homeDirectory
+        self.pyenvRoot = pyenvRoot
+        self.systemPaths = systemPaths
+    }
 
     public func check(executablePath: String?) async -> PaddleInstallation {
-        guard let path = PaddleLocator.executable(preferred: executablePath) else {
-            return PaddleInstallation(isInstalled: false, version: nil, executablePath: nil, installCommand: Self.installCommand)
+        var settings = PaddleSettings()
+        settings.executablePath = executablePath
+        return await check(settings: settings)
+    }
+
+    public func check(settings: PaddleSettings) async -> PaddleInstallation {
+        let missing = PaddleModelLocator.missingModels(for: settings, homeDirectory: homeDirectory)
+        guard let path = PaddleLocator.executable(
+            preferred: settings.executablePath, homeDirectory: homeDirectory, pyenvRoot: pyenvRoot, systemPaths: systemPaths
+        ) else {
+            return PaddleInstallation(
+                isInstalled: false, version: nil, executablePath: nil, installCommand: Self.installCommand,
+                mode: settings.mode, missingModels: missing,
+                modelInstallCommand: PaddleModelLocator.installCommand(for: settings.mode, executablePath: nil)
+            )
         }
         let version = try? await ProcessRunner.run(path, ["--version"], timeout: .seconds(20)).stdout
             .trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").last.map(String.init)
-        return PaddleInstallation(isInstalled: true, version: version, executablePath: path, installCommand: Self.installCommand)
+        return PaddleInstallation(
+            isInstalled: true, version: version, executablePath: path, installCommand: Self.installCommand,
+            mode: settings.mode, missingModels: missing,
+            modelInstallCommand: PaddleModelLocator.installCommand(for: settings.mode, executablePath: path)
+        )
     }
 }
 
 enum PaddleLocator {
-    static func executable(preferred: String?) -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let candidates = [preferred].compactMap { $0 } + [
-            "/opt/homebrew/bin/paddleocr", "/usr/local/bin/paddleocr", "\(home)/.local/bin/paddleocr",
-            "\(home)/miniconda3/bin/paddleocr", "\(home)/anaconda3/bin/paddleocr", "\(home)/Library/Python/3.12/bin/paddleocr",
-            "\(home)/Library/Python/3.11/bin/paddleocr", "\(home)/Library/Python/3.13/bin/paddleocr",
+    static let defaultSystemPaths = ["/opt/homebrew/bin/paddleocr", "/usr/local/bin/paddleocr"]
+
+    static func executable(
+        preferred: String?,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        pyenvRoot: String? = ProcessInfo.processInfo.environment["PYENV_ROOT"],
+        systemPaths: [String] = defaultSystemPaths,
+        fileManager: FileManager = .default
+    ) -> String? {
+        candidates(
+            preferred: preferred, homeDirectory: homeDirectory, pyenvRoot: pyenvRoot,
+            systemPaths: systemPaths, fileManager: fileManager
+        ).first { fileManager.isExecutableFile(atPath: $0) }
+    }
+
+    static func candidates(
+        preferred: String?,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        pyenvRoot: String? = ProcessInfo.processInfo.environment["PYENV_ROOT"],
+        systemPaths: [String] = defaultSystemPaths,
+        fileManager: FileManager = .default
+    ) -> [String] {
+        var list: [String] = []
+        if let preferred, !preferred.isEmpty { list.append(preferred) }
+        list += systemPaths + [
+            "\(homeDirectory)/.local/bin/paddleocr",
+            "\(homeDirectory)/miniconda3/bin/paddleocr", "\(homeDirectory)/anaconda3/bin/paddleocr",
         ]
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+        list += pyenvCandidates(homeDirectory: homeDirectory, pyenvRoot: pyenvRoot, fileManager: fileManager)
+        list += libraryPythonCandidates(homeDirectory: homeDirectory, fileManager: fileManager)
+        var seen: Set<String> = []
+        return list.filter { seen.insert($0).inserted }
+    }
+
+    private static func pyenvCandidates(homeDirectory: String, pyenvRoot: String?, fileManager: FileManager) -> [String] {
+        let root = (pyenvRoot?.isEmpty == false ? pyenvRoot : nil) ?? "\(homeDirectory)/.pyenv"
+        var list: [String] = []
+        if let raw = try? String(contentsOfFile: "\(root)/version", encoding: .utf8) {
+            for line in raw.split(whereSeparator: \.isNewline) {
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+                list.append("\(root)/versions/\(trimmed)/bin/paddleocr")
+            }
+        }
+        if let entries = try? fileManager.contentsOfDirectory(atPath: "\(root)/versions") {
+            for entry in entries.sorted(by: >) where !entry.hasPrefix(".") {
+                list.append("\(root)/versions/\(entry)/bin/paddleocr")
+            }
+        }
+        list.append("\(root)/shims/paddleocr")
+        return list
+    }
+
+    private static func libraryPythonCandidates(homeDirectory: String, fileManager: FileManager) -> [String] {
+        let base = "\(homeDirectory)/Library/Python"
+        var list: [String] = []
+        if let entries = try? fileManager.contentsOfDirectory(atPath: base) {
+            for entry in entries.sorted(by: >) where !entry.hasPrefix(".") {
+                list.append("\(base)/\(entry)/bin/paddleocr")
+            }
+        }
+        for version in ["3.13", "3.12", "3.11", "3.10", "3.9"] {
+            list.append("\(base)/\(version)/bin/paddleocr")
+        }
+        return list
+    }
+}
+
+enum PaddleModelLocator {
+    static func requiredModelNames(for mode: PaddleMode) -> [String] {
+        switch mode {
+        case .fast: ["PP-OCRv5_mobile_det", "PP-OCRv5_mobile_rec"]
+        case .accurate: ["PP-OCRv5_server_det", "PP-OCRv5_server_rec"]
+        }
+    }
+
+    static func missingModels(
+        for settings: PaddleSettings,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        fileManager: FileManager = .default
+    ) -> [String] {
+        if settings.mode == .accurate, let models = settings.modelDirectory, !models.isEmpty {
+            return ["det", "rec"].filter { !hasModelFiles(at: "\(models)/\($0)", fileManager: fileManager) }
+        }
+        let officialRoot = "\(homeDirectory)/.paddlex/official_models"
+        return requiredModelNames(for: settings.mode).filter {
+            !hasModelFiles(at: "\(officialRoot)/\($0)", fileManager: fileManager)
+        }
+    }
+
+    static func installCommand(for mode: PaddleMode, executablePath: String?) -> String {
+        let bin = (executablePath?.isEmpty == false ? executablePath : nil) ?? "paddleocr"
+        let models = requiredModelNames(for: mode)
+        return "\(bin) ocr -i <image> --text_detection_model_name \(models[0]) --text_recognition_model_name \(models[1])"
+    }
+
+    private static func hasModelFiles(at path: String, fileManager: FileManager) -> Bool {
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { return false }
+        let items = (try? fileManager.contentsOfDirectory(atPath: path)) ?? []
+        return items.contains { !$0.hasPrefix(".") }
     }
 }
 
 struct PaddleLocalEngine: RecognitionEngine {
     let descriptor: EngineDescriptor
     let settings: PaddleSettings
+    let homeDirectory: String
+    let pyenvRoot: String?
+    let systemPaths: [String]
+
+    init(
+        descriptor: EngineDescriptor,
+        settings: PaddleSettings,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        pyenvRoot: String? = ProcessInfo.processInfo.environment["PYENV_ROOT"],
+        systemPaths: [String] = PaddleLocator.defaultSystemPaths
+    ) {
+        self.descriptor = descriptor
+        self.settings = settings
+        self.homeDirectory = homeDirectory
+        self.pyenvRoot = pyenvRoot
+        self.systemPaths = systemPaths
+    }
 
     func recognize(_ image: PixelImage, hints: [LanguageCode], detail: AnalysisDetail) async throws(AppError) -> RawRecognition {
-        guard let executable = PaddleLocator.executable(preferred: settings.executablePath) else { throw .engine(.assetsMissing(descriptor.id)) }
+        guard let executable = PaddleLocator.executable(
+            preferred: settings.executablePath, homeDirectory: homeDirectory, pyenvRoot: pyenvRoot, systemPaths: systemPaths
+        ) else {
+            throw .engine(.paddleNotInstalled)
+        }
+        guard PaddleModelLocator.missingModels(for: settings, homeDirectory: homeDirectory).isEmpty else {
+            throw .engine(.paddleModelsMissing(settings.mode))
+        }
         let directory = FileManager.default.temporaryDirectory.appending(path: "tf2-paddle-\(UUID().uuidString)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -260,7 +409,10 @@ enum ProcessRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + (environment["PATH"] ?? "")
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let pyenvRoot = environment["PYENV_ROOT"].flatMap { $0.isEmpty ? nil : $0 } ?? "\(home)/.pyenv"
+        let prefixPath = "/opt/homebrew/bin:/usr/local/bin:\(pyenvRoot)/bin:\(pyenvRoot)/shims:/usr/bin:/bin"
+        environment["PATH"] = prefixPath + ":" + (environment["PATH"] ?? "")
         environment["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
         process.environment = environment
         let directory = FileManager.default.temporaryDirectory.appending(path: "tf2-process-\(UUID().uuidString)")

@@ -143,6 +143,9 @@
 "engines.paddleFast" = "Rapide";
 "engines.paddleMode" = "Mode PaddleOCR";
 "engines.paddleModels" = "Dossier des modèles locaux (mode précis)";
+"engines.paddleModelsMissingAccurate" = "Modèles du mode précis manquants : %@";
+"engines.paddleModelsMissingFast" = "Modèles du mode rapide manquants : %@";
+"engines.paddleNotInstalled" = "paddleocr introuvable";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Préréglage";
 "engines.presetCustom" = "Personnalisé";
@@ -193,6 +196,12 @@
 "error.engine.invalidResponse.title" = "Le moteur a renvoyé une réponse inattendue";
 "error.engine.notConfigured.suggestion" = "Ajoutez la clé ou le point de terminaison requis dans Réglages › Moteurs.";
 "error.engine.notConfigured.title" = "Le moteur n’est pas configuré";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR est installé, mais le mode précis nécessite PP-OCRv5_server_det et PP-OCRv5_server_rec (ou un dossier de modèles valide). Exécutez : paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "Les modèles du mode précis de PaddleOCR sont manquants";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR est installé, mais le mode rapide nécessite PP-OCRv5_mobile_det et PP-OCRv5_mobile_rec. Exécutez : paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "Les modèles du mode rapide de PaddleOCR sont manquants";
+"error.engine.paddleNotInstalled.suggestion" = "Installez PaddleOCR avec : python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR n’est pas installé";
 "error.engine.quotaExceeded.suggestion" = "Vérifiez votre forfait auprès du fournisseur ou choisissez un autre moteur.";
 "error.engine.quotaExceeded.title" = "Le quota du moteur est épuisé";
 "error.engine.rateLimited.suggestion" = "Patientez un instant et réessayez.";

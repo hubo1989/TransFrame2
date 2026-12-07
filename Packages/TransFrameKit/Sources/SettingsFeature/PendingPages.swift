@@ -39,9 +39,13 @@ public final class EnginesModel {
     func load() async {
         locked = !deps.unlocker.isUnlocked
         await refreshHealth(force: false)
-        paddle = await deps.catalog?.paddleStatus(settings: settings.snapshot)
+        await refreshPaddleStatus()
         generators = await deps.catalog?.generators(settings: settings.snapshot) ?? []
         glossaryEntries = (try? await deps.glossary?.entries()) ?? []
+    }
+
+    func refreshPaddleStatus() async {
+        paddle = await deps.catalog?.paddleStatus(settings: settings.snapshot)
     }
 
     func refreshHealth(force: Bool) async {

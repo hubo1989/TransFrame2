@@ -143,6 +143,9 @@
 "engines.paddleFast" = "Rápido";
 "engines.paddleMode" = "Modo do PaddleOCR";
 "engines.paddleModels" = "Pasta de modelos locais (modo preciso)";
+"engines.paddleModelsMissingAccurate" = "Modelos do modo preciso ausentes: %@";
+"engines.paddleModelsMissingFast" = "Modelos do modo rápido ausentes: %@";
+"engines.paddleNotInstalled" = "paddleocr não encontrado";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Predefinição";
 "engines.presetCustom" = "Personalizado";
@@ -193,6 +196,12 @@
 "error.engine.invalidResponse.title" = "O mecanismo retornou uma resposta inesperada";
 "error.engine.notConfigured.suggestion" = "Adicione a chave ou o endpoint necessário em Ajustes › Mecanismos.";
 "error.engine.notConfigured.title" = "O mecanismo não está configurado";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "O PaddleOCR está instalado, mas o modo preciso requer PP-OCRv5_server_det e PP-OCRv5_server_rec (ou uma pasta de modelos válida). Execute: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "Os modelos do modo preciso do PaddleOCR estão ausentes";
+"error.engine.paddleModelsMissing.fast.suggestion" = "O PaddleOCR está instalado, mas o modo rápido requer PP-OCRv5_mobile_det e PP-OCRv5_mobile_rec. Execute: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "Os modelos do modo rápido do PaddleOCR estão ausentes";
+"error.engine.paddleNotInstalled.suggestion" = "Instale o PaddleOCR com: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR não está instalado";
 "error.engine.quotaExceeded.suggestion" = "Verifique seu plano com o provedor ou escolha outro mecanismo.";
 "error.engine.quotaExceeded.title" = "A cota do mecanismo foi esgotada";
 "error.engine.rateLimited.suggestion" = "Aguarde um momento e tente novamente.";

@@ -143,6 +143,9 @@
 "engines.paddleFast" = "Rápido";
 "engines.paddleMode" = "Modo de PaddleOCR";
 "engines.paddleModels" = "Carpeta de modelos locales (modo preciso)";
+"engines.paddleModelsMissingAccurate" = "Faltan modelos del modo preciso: %@";
+"engines.paddleModelsMissingFast" = "Faltan modelos del modo rápido: %@";
+"engines.paddleNotInstalled" = "No se encontró paddleocr";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Preajuste";
 "engines.presetCustom" = "Personalizado";
@@ -193,6 +196,12 @@
 "error.engine.invalidResponse.title" = "El motor devolvió una respuesta inesperada";
 "error.engine.notConfigured.suggestion" = "Añade la clave o el punto de conexión requerido en Ajustes › Motores.";
 "error.engine.notConfigured.title" = "El motor no está configurado";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR está instalado, pero el modo preciso requiere PP-OCRv5_server_det y PP-OCRv5_server_rec (o una carpeta de modelos válida). Ejecuta: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "Faltan los modelos del modo preciso de PaddleOCR";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR está instalado, pero el modo rápido requiere PP-OCRv5_mobile_det y PP-OCRv5_mobile_rec. Ejecuta: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "Faltan los modelos del modo rápido de PaddleOCR";
+"error.engine.paddleNotInstalled.suggestion" = "Instala PaddleOCR con: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR no está instalado";
 "error.engine.quotaExceeded.suggestion" = "Revisa tu plan con el proveedor o elige otro motor.";
 "error.engine.quotaExceeded.title" = "Se agotó la cuota del motor";
 "error.engine.rateLimited.suggestion" = "Espera un momento e inténtalo de nuevo.";

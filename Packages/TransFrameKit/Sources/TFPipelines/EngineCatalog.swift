@@ -138,7 +138,7 @@ public struct EngineCatalogService: EngineCatalogProviding {
     }
 
     public func paddleStatus(settings: SettingsSnapshot) async -> PaddleInstallation {
-        await paddle.check(executablePath: settings.recognition.paddle.executablePath)
+        await paddle.check(settings: settings.recognition.paddle)
     }
 
     public func generators(settings: SettingsSnapshot) async -> [EngineDescriptor] {

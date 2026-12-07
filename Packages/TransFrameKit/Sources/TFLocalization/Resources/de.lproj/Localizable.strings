@@ -143,6 +143,9 @@
 "engines.paddleFast" = "Schnell";
 "engines.paddleMode" = "PaddleOCR-Modus";
 "engines.paddleModels" = "Lokaler Modellordner (Präzisionsmodus)";
+"engines.paddleModelsMissingAccurate" = "Fehlende Präzisionsmodus-Modelle: %@";
+"engines.paddleModelsMissingFast" = "Fehlende Schnellmodus-Modelle: %@";
+"engines.paddleNotInstalled" = "paddleocr nicht gefunden";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Voreinstellung";
 "engines.presetCustom" = "Benutzerdefiniert";
@@ -193,6 +196,12 @@
 "error.engine.invalidResponse.title" = "Die Engine hat eine unerwartete Antwort zurückgegeben";
 "error.engine.notConfigured.suggestion" = "Fügen Sie den erforderlichen Schlüssel oder Endpunkt unter Einstellungen › Engines hinzu.";
 "error.engine.notConfigured.title" = "Die Engine ist nicht konfiguriert";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR ist installiert, aber der Präzisionsmodus erfordert PP-OCRv5_server_det und PP-OCRv5_server_rec (oder einen gültigen Modellordner). Ausführen: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "PaddleOCR-Modelle für den Präzisionsmodus fehlen";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR ist installiert, aber der Schnellmodus erfordert PP-OCRv5_mobile_det und PP-OCRv5_mobile_rec. Ausführen: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "PaddleOCR-Modelle für den Schnellmodus fehlen";
+"error.engine.paddleNotInstalled.suggestion" = "Installieren Sie PaddleOCR mit: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR ist nicht installiert";
 "error.engine.quotaExceeded.suggestion" = "Überprüfen Sie Ihren Tarif beim Anbieter oder wählen Sie eine andere Engine.";
 "error.engine.quotaExceeded.title" = "Das Engine-Kontingent ist aufgebraucht";
 "error.engine.rateLimited.suggestion" = "Warten Sie einen Moment und versuchen Sie es erneut.";
