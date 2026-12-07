@@ -37,4 +37,19 @@ struct ErrorMessageTests {
         let instance = CompatibleInstance(name: "My LLM")
         #expect(EngineNames.name(instance.engineID, localizer: l10n, instances: [instance]) == "My LLM")
     }
+
+    @Test func paddleErrorsDistinguishMissingBinaryAndModes() {
+        let l10n = Localizer(preference: "en")
+        let notInstalled = LocalizedErrorText(.engine(.paddleNotInstalled), localizer: l10n)
+        let fastMissing = LocalizedErrorText(.engine(.paddleModelsMissing(.fast)), localizer: l10n)
+        let accurateMissing = LocalizedErrorText(.engine(.paddleModelsMissing(.accurate)), localizer: l10n)
+
+        #expect(notInstalled.title != fastMissing.title)
+        #expect(fastMissing.title != accurateMissing.title)
+        #expect(notInstalled.suggestion.contains("pip install paddlepaddle paddleocr"))
+        #expect(fastMissing.suggestion.contains("PP-OCRv5_mobile_det"))
+        #expect(fastMissing.suggestion.contains("PP-OCRv5_mobile_rec"))
+        #expect(accurateMissing.suggestion.contains("PP-OCRv5_server_det"))
+        #expect(accurateMissing.suggestion.contains("PP-OCRv5_server_rec"))
+    }
 }

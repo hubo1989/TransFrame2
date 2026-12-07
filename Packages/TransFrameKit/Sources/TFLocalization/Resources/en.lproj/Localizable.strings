@@ -140,9 +140,14 @@
 "engines.ocrEngine" = "Recognize Text engine";
 "engines.paddleAccurate" = "Accurate";
 "engines.paddleCloud" = "PaddleOCR cloud endpoint";
+"engines.paddleCustomModelsHint" = "Place det and rec model folders inside the custom directory, or clear this field to use official models.";
+"engines.paddleCustomModelsMissing" = "Missing custom model folders: %@";
 "engines.paddleFast" = "Fast";
 "engines.paddleMode" = "PaddleOCR mode";
 "engines.paddleModels" = "Local model folder (accurate mode)";
+"engines.paddleModelsMissingAccurate" = "Missing accurate-mode models: %@";
+"engines.paddleModelsMissingFast" = "Missing fast-mode models: %@";
+"engines.paddleNotInstalled" = "paddleocr not found";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Preset";
 "engines.presetCustom" = "Custom";
@@ -193,6 +198,12 @@
 "error.engine.invalidResponse.title" = "The engine returned an unexpected response";
 "error.engine.notConfigured.suggestion" = "Add the required key or endpoint in Settings › Engines.";
 "error.engine.notConfigured.title" = "The engine is not configured";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR is installed, but accurate mode requires PP-OCRv5_server_det and PP-OCRv5_server_rec (or a valid custom model folder). Run: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "PaddleOCR accurate-mode models are missing";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR is installed, but fast mode requires PP-OCRv5_mobile_det and PP-OCRv5_mobile_rec. Run: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "PaddleOCR fast-mode models are missing";
+"error.engine.paddleNotInstalled.suggestion" = "Install PaddleOCR with: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR is not installed";
 "error.engine.quotaExceeded.suggestion" = "Check your plan with the provider or choose another engine.";
 "error.engine.quotaExceeded.title" = "The engine quota is used up";
 "error.engine.rateLimited.suggestion" = "Wait a moment and try again.";

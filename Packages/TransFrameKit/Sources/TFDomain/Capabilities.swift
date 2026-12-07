@@ -66,16 +66,41 @@ public struct PaddleInstallation: Sendable, Equatable {
     public let version: String?
     public let executablePath: String?
     public let installCommand: String
-    public init(isInstalled: Bool, version: String?, executablePath: String?, installCommand: String) {
+    public let mode: PaddleMode
+    public let missingModels: [String]
+    public let modelInstallCommand: String?
+
+    public var hasRequiredModels: Bool { missingModels.isEmpty }
+    public var isReady: Bool { isInstalled && missingModels.isEmpty }
+
+    public init(
+        isInstalled: Bool,
+        version: String?,
+        executablePath: String?,
+        installCommand: String,
+        mode: PaddleMode = .fast,
+        missingModels: [String] = [],
+        modelInstallCommand: String? = nil
+    ) {
         self.isInstalled = isInstalled
         self.version = version
         self.executablePath = executablePath
         self.installCommand = installCommand
+        self.mode = mode
+        self.missingModels = missingModels
+        self.modelInstallCommand = modelInstallCommand
     }
 }
 
 public protocol PaddleInstallationChecking: Sendable {
     func check(executablePath: String?) async -> PaddleInstallation
+    func check(settings: PaddleSettings) async -> PaddleInstallation
+}
+
+public extension PaddleInstallationChecking {
+    func check(settings: PaddleSettings) async -> PaddleInstallation {
+        await check(executablePath: settings.executablePath)
+    }
 }
 
 // MARK: Translation

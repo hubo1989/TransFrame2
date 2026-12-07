@@ -140,9 +140,14 @@
 "engines.ocrEngine" = "「テキスト認識」エンジン";
 "engines.paddleAccurate" = "高精度";
 "engines.paddleCloud" = "PaddleOCR クラウドエンドポイント";
+"engines.paddleCustomModelsHint" = "カスタムディレクトリに det と rec フォルダを配置するか、空欄にして公式モデルを使用してください。";
+"engines.paddleCustomModelsMissing" = "カスタムモデルフォルダが不足しています: %@";
 "engines.paddleFast" = "高速";
 "engines.paddleMode" = "PaddleOCR モード";
 "engines.paddleModels" = "ローカルモデルフォルダ（高精度モード）";
+"engines.paddleModelsMissingAccurate" = "高精度モードのモデルが不足しています: %@";
+"engines.paddleModelsMissingFast" = "高速モードのモデルが不足しています: %@";
+"engines.paddleNotInstalled" = "paddleocr が見つかりません";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "プリセット";
 "engines.presetCustom" = "カスタム";
@@ -193,6 +198,12 @@
 "error.engine.invalidResponse.title" = "エンジンから予期しない応答が返されました";
 "error.engine.notConfigured.suggestion" = "「設定」›「エンジン」で必要なキーまたはエンドポイントを追加してください。";
 "error.engine.notConfigured.title" = "エンジンが設定されていません";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR はインストール済みですが、高精度モードには PP-OCRv5_server_det と PP-OCRv5_server_rec（または有効なモデルフォルダ）が必要です。実行: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "PaddleOCR 高精度モードのモデルがありません";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR はインストール済みですが、高速モードには PP-OCRv5_mobile_det と PP-OCRv5_mobile_rec が必要です。実行: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "PaddleOCR 高速モードのモデルがありません";
+"error.engine.paddleNotInstalled.suggestion" = "次のコマンドで PaddleOCR をインストールしてください: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR がインストールされていません";
 "error.engine.quotaExceeded.suggestion" = "提供元のプランを確認するか、別のエンジンを選択してください。";
 "error.engine.quotaExceeded.title" = "エンジンの利用枠を使い切りました";
 "error.engine.rateLimited.suggestion" = "しばらく待ってからやり直してください。";

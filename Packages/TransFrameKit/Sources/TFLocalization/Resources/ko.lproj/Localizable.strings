@@ -140,9 +140,14 @@
 "engines.ocrEngine" = "텍스트 인식 엔진";
 "engines.paddleAccurate" = "정확";
 "engines.paddleCloud" = "PaddleOCR 클라우드 엔드포인트";
+"engines.paddleCustomModelsHint" = "사용자 지정 디렉터리에 det 및 rec 폴더를 넣거나, 공식 모델을 사용하려면 이 필드를 비우세요.";
+"engines.paddleCustomModelsMissing" = "사용자 지정 모델 폴더 누락: %@";
 "engines.paddleFast" = "빠름";
 "engines.paddleMode" = "PaddleOCR 모드";
 "engines.paddleModels" = "로컬 모델 폴더(정확 모드)";
+"engines.paddleModelsMissingAccurate" = "정확 모드 모델 누락: %@";
+"engines.paddleModelsMissingFast" = "빠른 모드 모델 누락: %@";
+"engines.paddleNotInstalled" = "paddleocr를 찾을 수 없습니다";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "프리셋";
 "engines.presetCustom" = "사용자 지정";
@@ -193,6 +198,12 @@
 "error.engine.invalidResponse.title" = "엔진이 예상치 못한 응답을 반환했습니다";
 "error.engine.notConfigured.suggestion" = "설정 › 엔진에서 필요한 키 또는 엔드포인트를 추가하세요.";
 "error.engine.notConfigured.title" = "엔진이 구성되지 않았습니다";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR는 설치되어 있지만 정확 모드에는 PP-OCRv5_server_det 및 PP-OCRv5_server_rec(또는 유효한 모델 폴더)가 필요합니다. 실행: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "PaddleOCR 정확 모드 모델이 없습니다";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR는 설치되어 있지만 빠른 모드에는 PP-OCRv5_mobile_det 및 PP-OCRv5_mobile_rec가 필요합니다. 실행: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "PaddleOCR 빠른 모드 모델이 없습니다";
+"error.engine.paddleNotInstalled.suggestion" = "다음 명령으로 PaddleOCR를 설치하세요: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR가 설치되어 있지 않습니다";
 "error.engine.quotaExceeded.suggestion" = "제공업체의 요금제를 확인하거나 다른 엔진을 선택하세요.";
 "error.engine.quotaExceeded.title" = "엔진 할당량을 모두 사용했습니다";
 "error.engine.rateLimited.suggestion" = "잠시 후 다시 시도하세요.";

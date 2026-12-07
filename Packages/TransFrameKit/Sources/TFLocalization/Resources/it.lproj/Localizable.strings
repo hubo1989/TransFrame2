@@ -140,9 +140,14 @@
 "engines.ocrEngine" = "Motore per «Riconosci testo»";
 "engines.paddleAccurate" = "Accurato";
 "engines.paddleCloud" = "Endpoint cloud PaddleOCR";
+"engines.paddleCustomModelsHint" = "Inserisci le cartelle det e rec nella directory personalizzata oppure svuota il campo per usare i modelli ufficiali.";
+"engines.paddleCustomModelsMissing" = "Cartelle modelli personalizzate mancanti: %@";
 "engines.paddleFast" = "Veloce";
 "engines.paddleMode" = "Modalità PaddleOCR";
 "engines.paddleModels" = "Cartella modelli locali (modalità accurata)";
+"engines.paddleModelsMissingAccurate" = "Modelli modalità precisa mancanti: %@";
+"engines.paddleModelsMissingFast" = "Modelli modalità veloce mancanti: %@";
+"engines.paddleNotInstalled" = "paddleocr non trovato";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Preset";
 "engines.presetCustom" = "Personalizzato";
@@ -193,6 +198,12 @@
 "error.engine.invalidResponse.title" = "Il motore ha restituito una risposta imprevista";
 "error.engine.notConfigured.suggestion" = "Aggiungi la chiave o l’endpoint richiesto in Impostazioni › Motori.";
 "error.engine.notConfigured.title" = "Il motore non è configurato";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR è installato, ma la modalità precisa richiede PP-OCRv5_server_det e PP-OCRv5_server_rec (o una cartella modelli valida). Esegui: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "Mancano i modelli per la modalità precisa di PaddleOCR";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR è installato, ma la modalità veloce richiede PP-OCRv5_mobile_det e PP-OCRv5_mobile_rec. Esegui: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "Mancano i modelli per la modalità veloce di PaddleOCR";
+"error.engine.paddleNotInstalled.suggestion" = "Installa PaddleOCR con: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR non è installato";
 "error.engine.quotaExceeded.suggestion" = "Controlla il piano con il provider o scegli un altro motore.";
 "error.engine.quotaExceeded.title" = "Quota del motore esaurita";
 "error.engine.rateLimited.suggestion" = "Attendi un momento e riprova.";

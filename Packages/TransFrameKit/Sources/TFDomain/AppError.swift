@@ -26,11 +26,14 @@ public enum EngineError: Sendable, Equatable {
     case invalidResponse(EngineID, detail: String)
     case unavailableOnThisOS(EngineID, minimum: OSVersion)
     case assetsMissing(EngineID)
+    case paddleNotInstalled
+    case paddleModelsMissing(PaddleMode)
     case quotaExceeded(EngineID)
 
     public var engine: EngineID? {
         switch self {
         case .credentialLocked: nil
+        case .paddleNotInstalled, .paddleModelsMissing: .paddleLocal
         case .notConfigured(let e), .authenticationFailed(let e), .rateLimited(let e, _), .timedOut(let e),
              .unreachable(let e), .invalidResponse(let e, _), .unavailableOnThisOS(let e, _), .assetsMissing(let e),
              .quotaExceeded(let e): e
@@ -154,6 +157,8 @@ extension AppError {
             case .invalidResponse: "engine.invalidResponse"
             case .unavailableOnThisOS: "engine.unavailableOnThisOS"
             case .assetsMissing: "engine.assetsMissing"
+            case .paddleNotInstalled: "engine.paddleNotInstalled"
+            case .paddleModelsMissing(let mode): "engine.paddleModelsMissing.\(mode.rawValue)"
             case .quotaExceeded: "engine.quotaExceeded"
             }
         case .recognition(let e):
@@ -222,6 +227,7 @@ extension AppError {
         case .permission(.screenRecordingDenied): .openSystemSettings(.screenRecording)
         case .permission(.accessibilityDenied): .openSystemSettings(.accessibility)
         case .engine(.notConfigured), .engine(.authenticationFailed), .engine(.assetsMissing),
+             .engine(.paddleNotInstalled), .engine(.paddleModelsMissing),
              .engine(.unavailableOnThisOS), .translation(.allEnginesFailed), .translation(.unsupportedPair):
             .route(.openSettings(.engines))
         case .engine(.credentialLocked): .route(.openSettings(.engines))
@@ -251,7 +257,9 @@ extension AppError {
         .engine(.notConfigured(.mtran)), .engine(.credentialLocked), .engine(.authenticationFailed(.mtran)),
         .engine(.rateLimited(.mtran, retryAfter: nil)), .engine(.timedOut(.mtran)), .engine(.unreachable(.mtran)),
         .engine(.invalidResponse(.mtran, detail: "")), .engine(.unavailableOnThisOS(.appleTranslation, minimum: OSVersion(26))),
-        .engine(.assetsMissing(.paddleLocal)), .engine(.quotaExceeded(.mtran)),
+        .engine(.assetsMissing(.paddleLocal)), .engine(.paddleNotInstalled),
+        .engine(.paddleModelsMissing(.fast)), .engine(.paddleModelsMissing(.accurate)),
+        .engine(.quotaExceeded(.mtran)),
         .recognition(.regionOutOfBounds), .recognition(.imageUnreadable),
         .translation(.allEnginesFailed([])), .translation(.noTranslatableText), .translation(.unsupportedPair),
         .render(.canvasTooLarge), .render(.contextUnavailable),

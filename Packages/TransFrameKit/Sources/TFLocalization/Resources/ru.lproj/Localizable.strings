@@ -140,9 +140,14 @@
 "engines.ocrEngine" = "Движок для «Распознать текст»";
 "engines.paddleAccurate" = "Точный";
 "engines.paddleCloud" = "Облачный эндпоинт PaddleOCR";
+"engines.paddleCustomModelsHint" = "Поместите папки det и rec в выбранный каталог или очистите поле, чтобы использовать официальные модели.";
+"engines.paddleCustomModelsMissing" = "Отсутствуют папки пользовательских моделей: %@";
 "engines.paddleFast" = "Быстрый";
 "engines.paddleMode" = "Режим PaddleOCR";
 "engines.paddleModels" = "Папка локальных моделей (точный режим)";
+"engines.paddleModelsMissingAccurate" = "Отсутствуют модели точного режима: %@";
+"engines.paddleModelsMissingFast" = "Отсутствуют модели быстрого режима: %@";
+"engines.paddleNotInstalled" = "paddleocr не найден";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Пресет";
 "engines.presetCustom" = "Пользовательский";
@@ -193,6 +198,12 @@
 "error.engine.invalidResponse.title" = "Движок вернул неожиданный ответ";
 "error.engine.notConfigured.suggestion" = "Добавьте необходимый ключ или адрес в разделе «Настройки › Движки».";
 "error.engine.notConfigured.title" = "Движок не настроен";
+"error.engine.paddleModelsMissing.accurate.suggestion" = "PaddleOCR установлен, но для точного режима требуются PP-OCRv5_server_det и PP-OCRv5_server_rec (или корректная папка моделей). Выполните: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_server_det --text_recognition_model_name PP-OCRv5_server_rec";
+"error.engine.paddleModelsMissing.accurate.title" = "Отсутствуют модели точного режима PaddleOCR";
+"error.engine.paddleModelsMissing.fast.suggestion" = "PaddleOCR установлен, но для быстрого режима требуются PP-OCRv5_mobile_det и PP-OCRv5_mobile_rec. Выполните: paddleocr ocr -i <image> --text_detection_model_name PP-OCRv5_mobile_det --text_recognition_model_name PP-OCRv5_mobile_rec";
+"error.engine.paddleModelsMissing.fast.title" = "Отсутствуют модели быстрого режима PaddleOCR";
+"error.engine.paddleNotInstalled.suggestion" = "Установите PaddleOCR командой: python3 -m pip install paddlepaddle paddleocr";
+"error.engine.paddleNotInstalled.title" = "PaddleOCR не установлен";
 "error.engine.quotaExceeded.suggestion" = "Проверьте тариф у поставщика услуг или выберите другой движок.";
 "error.engine.quotaExceeded.title" = "Квота движка исчерпана";
 "error.engine.rateLimited.suggestion" = "Подождите немного и повторите попытку.";
