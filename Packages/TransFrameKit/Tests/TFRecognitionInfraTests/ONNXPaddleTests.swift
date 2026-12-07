@@ -127,8 +127,8 @@ struct ONNXPaddleTests {
         let second = try await runtime.recognize(cgImage, paths: paths)
         let secondElapsed = ContinuousClock.now - secondStart
 
-        #expect(first.observations.count == 3)
-        #expect(second.observations.count == 3)
+        try #require(first.observations.count == 3)
+        try #require(second.observations.count == 3)
         let textsNoSpace = second.observations.map { $0.text.replacingOccurrences(of: " ", with: "") }
         #expect(textsNoSpace[0] == "TransFrame2原生ONNXOCR测试")
         #expect(textsNoSpace[1].hasPrefix("funcrecognize(_image:Pixel"))
