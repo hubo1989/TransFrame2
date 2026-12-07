@@ -307,7 +307,7 @@ public actor ONNXPaddleRuntime {
         )
 
         var scaleSrc = item.isVertical ? orientedBuf : cropBuf
-        let err = vImageScale_ARGB8888(&scaleSrc, &dstBuf, nil, vImage_Flags(kvImageHighQualityResampling))
+        let err = vImageScale_ARGB8888(&scaleSrc, &dstBuf, nil, vImage_Flags(kvImageNoFlags))
         guard err == kvImageNoError else { throw .recognition(.imageUnreadable) }
 
         let planeStride = dstHeight * batchStrideW

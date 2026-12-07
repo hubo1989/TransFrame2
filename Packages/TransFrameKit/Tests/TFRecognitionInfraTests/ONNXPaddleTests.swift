@@ -127,12 +127,27 @@ struct ONNXPaddleTests {
         let second = try await runtime.recognize(cgImage, paths: paths)
         let secondElapsed = ContinuousClock.now - secondStart
 
-        let joined = second.observations.map(\.text).joined(separator: "\n")
-        #expect(joined.contains("TransFrame2"))
-        #expect(joined.contains("ONNX"))
-        #expect(joined.contains("recognize"))
-        #expect(joined.contains("Build report 42"))
-        #expect(first.observations.count == second.observations.count)
+        #expect(first.observations.count == 3)
+        #expect(second.observations.count == 3)
+        let textsNoSpace = second.observations.map { $0.text.replacingOccurrences(of: " ", with: "") }
+        #expect(textsNoSpace[0] == "TransFrame2原生ONNXOCR测试")
+        #expect(textsNoSpace[1].hasPrefix("funcrecognize(_image:Pixel"))
+        #expect(textsNoSpace[1].hasSuffix("->RawRecognition"))
+        #expect(textsNoSpace[2] == "Buildreport42readyforreview")
+
+        // Verify original image coordinate mapping (within 5px of rendered baseline/bounds)
+        #expect((35.0...48.0).contains(second.observations[0].box.minX))
+        #expect((50.0...65.0).contains(second.observations[0].box.minY))
+        #expect((410.0...440.0).contains(second.observations[0].box.width))
+        #expect((20.0...35.0).contains(second.observations[0].box.height))
+
+        #expect((32.0...45.0).contains(second.observations[1].box.minX))
+        #expect((130.0...145.0).contains(second.observations[1].box.minY))
+        #expect((660.0...690.0).contains(second.observations[1].box.width))
+
+        #expect((35.0...45.0).contains(second.observations[2].box.minX))
+        #expect((210.0...225.0).contains(second.observations[2].box.minY))
+        #expect((360.0...390.0).contains(second.observations[2].box.width))
         #expect(firstElapsed >= .zero)
         #expect(secondElapsed >= .zero)
 
