@@ -34,8 +34,11 @@ EDGES = {
     "TFDesignSystem": {"TFLocalization"},
     "TFWorkspaceUI": {"TFDomain", "TFDesignSystem", "TFLocalization"},
     "TFDomainTestSupport": {"TFDomain"},
+    "CONNXOCR": {"onnxruntime"},
+    "onnxruntime": set(),
 }
 EDGES.update({m: {"TFDomain", "TFNetworkInfra"} for m in INFRA})
+EDGES["TFRecognitionInfra"] |= {"CONNXOCR"}
 EDGES["TFSystemInfra"] |= {"Sparkle", "PermissionFlow"}
 EDGES.update({f: set(UI_BASE) for f in FEATURES})
 
@@ -45,7 +48,7 @@ IMPORTS = {
     "TFPipelines": {"Foundation", "CoreGraphics", "CryptoKit", "os"},
     "TFNetworkInfra": {"Foundation", "os"},
     "TFCaptureInfra": {"Foundation", "ScreenCaptureKit", "CoreGraphics", "AppKit", "os"},
-    "TFRecognitionInfra": {"Foundation", "Vision", "ImageIO", "NaturalLanguage", "CoreGraphics", "CoreImage", "os"},
+    "TFRecognitionInfra": {"Foundation", "Vision", "ImageIO", "NaturalLanguage", "CoreGraphics", "CoreImage", "Accelerate", "CryptoKit", "CONNXOCR", "os"},
     "TFTranslationInfra": {"Foundation", "Translation", "NaturalLanguage", "CryptoKit", "os"},
     "TFAIInfra": {"Foundation", "FoundationModels", "NaturalLanguage", "os"},
     "TFRenderInfra": {"Foundation", "CoreGraphics", "CoreText", "CoreImage", "ImageIO", "AppKit", "UniformTypeIdentifiers", "os"},

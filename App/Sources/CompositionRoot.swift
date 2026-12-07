@@ -121,7 +121,12 @@ final class CompositionRoot {
         )
         let colorPick = ColorPickService(sampler: ScreenColorSampler(), pasteboard: pasteboard, history: history)
         let capture = CaptureService(snapshotter: snapshotter, blocks: LocalContentBlockDetector(), performance: performance)
-        let recognitionEngines = RecognitionEngineFactory(transport: transport, secrets: secrets, preparation: visionPreparation)
+        let paddleModelStore = ONNXPaddleModelStore()
+        let onnxPaddleRuntime = ONNXPaddleRuntime()
+        let recognitionEngines = RecognitionEngineFactory(
+            transport: transport, secrets: secrets, preparation: visionPreparation,
+            paddleModelStore: paddleModelStore, onnxPaddleRuntime: onnxPaddleRuntime
+        )
         let recognition = RecognitionService(
             sessions: sessions, render: render, engines: recognitionEngines, guardian: guardian, performance: performance
         )
@@ -146,7 +151,7 @@ final class CompositionRoot {
         let catalog = EngineCatalogService(
             translation: translationEngines, discovery: translationEngines,
             health: EngineHealthProber(factory: translationEngines, transport: transport), recognition: recognitionEngines,
-            paddle: PaddleInstallationService(), generators: generators, uploader: uploader, encoder: codec
+            paddle: PaddleInstallationService(modelStore: paddleModelStore), generators: generators, uploader: uploader, encoder: codec
         )
         return Pipelines(
             snapshotter: snapshotter, capture: capture, colorPick: colorPick, history: history, workspace: workspace,

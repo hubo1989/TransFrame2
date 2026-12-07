@@ -240,6 +240,11 @@ public protocol EngineCatalogProviding: Sendable {
     /// Runs the same small translation on each model (a few at a time) and streams results as they finish.
     func benchmarkModels(_ id: EngineID, models: [String], settings: SettingsSnapshot) -> AsyncStream<ModelSpeedResult>
     func paddleStatus(settings: SettingsSnapshot) async -> PaddleInstallation
+    func downloadPaddleModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
     func generators(settings: SettingsSnapshot) async -> [EngineDescriptor]
     func testUpload(settings: SettingsSnapshot) async throws(AppError) -> UploadReceipt
+}
+
+public extension EngineCatalogProviding {
+    func downloadPaddleModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
 }

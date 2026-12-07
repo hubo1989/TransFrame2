@@ -38,44 +38,31 @@ struct PaddleSettingsSection: View {
 
     @ViewBuilder
     private func statusView(for paddle: PaddleInstallation) -> some View {
-        if !paddle.isInstalled {
+        switch model.paddleDownloadState {
+        case .downloading(let progress, let file):
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
-                StatusDot(.error, label: l10n[.enginesPaddleNotInstalled])
-                commandRow(paddle.installCommand)
+                StatusDot(.busy, label: l10n.string(.enginesPaddleDownloading, file ?? "PP-OCRv5_mobile"))
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
             }
-        } else if !paddle.missingModels.isEmpty {
+        case .failed(let reason):
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
-                if let modelCmd = paddle.modelInstallCommand {
-                    let missingKey: L10nKey = paddle.mode == .fast
-                        ? .enginesPaddleModelsMissingFast
-                        : .enginesPaddleModelsMissingAccurate
+                StatusDot(.error, label: l10n[.enginesPaddleDownloadFailed], detail: reason)
+                Button(l10n[.actionRetry]) { model.downloadPaddleModels() }
+            }
+        case .idle:
+            if !paddle.missingModels.isEmpty {
+                VStack(alignment: .trailing, spacing: DS.Space.s1) {
                     StatusDot(
                         .warn,
-                        label: l10n.string(missingKey, paddle.missingModels.joined(separator: ", ")),
+                        label: l10n.string(.enginesPaddleModelsMissing, paddle.missingModels.joined(separator: ", ")),
                         detail: paddle.executablePath
                     )
-                    commandRow(modelCmd)
-                } else {
-                    StatusDot(
-                        .warn,
-                        label: l10n.string(.enginesPaddleCustomModelsMissing, paddle.missingModels.joined(separator: ", ")),
-                        detail: paddle.executablePath
-                    )
-                    Text(l10n[.enginesPaddleCustomModelsHint])
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing)
+                    Button(l10n[.enginesPaddleDownload]) { model.downloadPaddleModels() }
                 }
+            } else {
+                StatusDot(.ok, label: paddle.version ?? l10n[.healthAvailable], detail: paddle.executablePath)
             }
-        } else {
-            StatusDot(.ok, label: paddle.version ?? l10n[.healthAvailable], detail: paddle.executablePath)
-        }
-    }
-
-    private func commandRow(_ command: String) -> some View {
-        HStack {
-            Text(verbatim: command).font(DS.Typography.monoCaption).textSelection(.enabled)
-            Button(l10n[.actionCopy]) { model.copy(command) }
         }
     }
 }
