@@ -228,28 +228,36 @@ public actor ONNXPaddleModelStore {
     }
 
     static func extractKeysFromYAML(at url: URL) throws -> String {
-        let raw = try String(contentsOf: url, encoding: .utf8)
-        let lines = raw.components(separatedBy: .newlines)
-        guard let startIndex = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "character_dict:" }) else {
+        let data = try Data(contentsOf: url)
+        let prefix = Data("  - ".utf8)
+        let header = Data("character_dict:".utf8)
+        let lines = data.split(separator: 0x0A, omittingEmptySubsequences: false)
+        guard let startIndex = lines.firstIndex(where: { $0.contains(header) }) else {
             throw AppError.engine(.invalidResponse(.paddleLocal, detail: "missing character_dict"))
         }
-        var chars: [String] = []
+        var out = Data()
         for line in lines[(startIndex + 1)...] {
             if line.isEmpty { continue }
-            guard line.hasPrefix("  - ") else {
-                if !line.hasPrefix(" ") { break }
+            guard line.starts(with: prefix) else {
+                if line.first != 0x20 { break }
                 continue
             }
-            var value = String(line.dropFirst(4))
-            if value.count >= 2, value.first == "'", value.last == "'" {
-                value = String(value.dropFirst().dropLast()).replacingOccurrences(of: "''", with: "'")
-            } else if value.count >= 2, value.first == "\"", value.last == "\"" {
-                value = String(value.dropFirst().dropLast())
+            var valueBytes = line.dropFirst(4)
+            if valueBytes.last == 0x0D { valueBytes = valueBytes.dropLast() }
+            if valueBytes.count >= 2, valueBytes.first == 0x27, valueBytes.last == 0x27 {
+                let inner = (String(bytes: valueBytes.dropFirst().dropLast(), encoding: .utf8) ?? "")
+                    .replacingOccurrences(of: "''", with: "'")
+                out.append(contentsOf: inner.utf8)
+            } else if valueBytes.count >= 2, valueBytes.first == 0x22, valueBytes.last == 0x22 {
+                let inner = (String(bytes: valueBytes.dropFirst().dropLast(), encoding: .utf8) ?? "")
                     .replacingOccurrences(of: "\\\"", with: "\"")
                     .replacingOccurrences(of: "\\\\", with: "\\")
+                out.append(contentsOf: inner.utf8)
+            } else {
+                out.append(contentsOf: valueBytes)
             }
-            chars.append(value)
+            out.append(0x0A)
         }
-        return chars.joined(separator: "\n") + "\n"
+        return String(bytes: out, encoding: .utf8) ?? ""
     }
 }

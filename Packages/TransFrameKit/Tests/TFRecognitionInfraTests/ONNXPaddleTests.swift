@@ -140,13 +140,99 @@ struct ONNXPaddleTests {
             var report = "=== Native ONNX PP-OCRv5_mobile Evidence ===\n"
             report += "Models dir: \(modelDir.path)\n"
             report += "Image size: \(width)x\(height)\n"
-            report += String(format: "1st run (cold session load + infer): %.1f ms\n", Double(firstElapsed.components.attoseconds) / 1e15 + Double(firstElapsed.components.seconds) * 1000)
-            report += String(format: "2nd run (warm in-process session): %.1f ms\n", Double(secondElapsed.components.attoseconds) / 1e15 + Double(secondElapsed.components.seconds) * 1000)
+            let ms1 = Double(firstElapsed.components.attoseconds) / 1e15 + Double(firstElapsed.components.seconds) * 1000
+            let ms2 = Double(secondElapsed.components.attoseconds) / 1e15 + Double(secondElapsed.components.seconds) * 1000
+            report += String(format: "1st run (cold session load + infer): %.1f ms\n", ms1)
+            report += String(format: "2nd run (warm in-process session): %.1f ms\n", ms2)
             report += "Observations (\(second.observations.count)):\n"
             for (i, obs) in second.observations.enumerated() {
-                report += String(format: "  [%d] conf=%.3f box=(%.1f, %.1f, %.1f, %.1f) text=%@\n", i, obs.confidence ?? 0, obs.box.minX, obs.box.minY, obs.box.width, obs.box.height, obs.text)
+                let b = obs.box
+                report += String(
+                    format: "  [%d] conf=%.3f box=(%.1f, %.1f, %.1f, %.1f) text=%@\n",
+                    i, obs.confidence ?? 0, b.minX, b.minY, b.width, b.height, obs.text
+                )
             }
             try report.write(toFile: "/tmp/tf2-evidence/real-ocr-evidence.txt", atomically: true, encoding: .utf8)
         }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["TF_CAPTURE_DEFAULT_CACHE_EVIDENCE"] == "1"))
+    func defaultCacheDirectoryOnDemandDownloadAndWarmCacheHit() async throws {
+        let store = ONNXPaddleModelStore()
+        let initialMissing = store.missingModels()
+        #expect(initialMissing == ONNXPaddleModelSpec.requiredFiles)
+
+        let runtime = ONNXPaddleRuntime()
+        let factory = RecognitionEngineFactory(
+            transport: NoTransport(),
+            secrets: { _ throws(AppError) in nil },
+            paddleModelStore: store,
+            onnxPaddleRuntime: runtime
+        )
+
+        var settings = SettingsSnapshot()
+        settings.recognition.ocrEngine = .paddleLocal
+        let engine = try #require(factory.engine(settings.recognition.ocrEngine, settings: settings))
+
+        let width = 1280, height = 480
+        let ctx = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+        let lines = [
+            "TransFrame2 原生 ONNX OCR 测试",
+            "func recognize(_ image: PixelImage) -> RawRecognition",
+            "Build report 42 ready for review",
+        ]
+        for (idx, line) in lines.enumerated() {
+            let attr = NSAttributedString(
+                string: line,
+                attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black]
+            )
+            ctx.textPosition = CGPoint(x: 40, y: height - 80 - idx * 80)
+            CTLineDraw(CTLineCreateWithAttributedString(attr), ctx)
+        }
+        let cgImage = try #require(ctx.makeImage())
+        let rep = NSBitmapImageRep(cgImage: cgImage)
+        let pngData = try #require(rep.representation(using: .png, properties: [:]))
+        try pngData.write(to: URL(fileURLWithPath: "/tmp/tf2-evidence/test_sample.png"))
+        let pixelImage = PixelImage(cgImage: cgImage, scale: 1)
+
+        let downloadStart = ContinuousClock.now
+        let first = try await engine.recognize(pixelImage, hints: [], detail: .lines)
+        let firstTotal = ContinuousClock.now - downloadStart
+
+        #expect(store.missingModels().isEmpty)
+
+        let tmpBefore = Set((try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [])
+        let secondStart = ContinuousClock.now
+        let second = try await engine.recognize(pixelImage, hints: [], detail: .lines)
+        let secondTotal = ContinuousClock.now - secondStart
+        let tmpAfter = Set((try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [])
+        let newTmpEntries = tmpAfter.subtracting(tmpBefore).filter { $0.contains("tf2-") || $0.hasSuffix(".png") || $0.hasSuffix(".json") }
+        #expect(newTmpEntries.isEmpty)
+        #expect(first.observations.count == second.observations.count)
+
+        var log = "=== Default Cache On-Demand Download & Warm Cache Evidence ===\n"
+        log += "Default cache dir: \(store.directory.path)\n"
+        log += "Initial missing: \(initialMissing)\n"
+        log += "Post-download missing: \(store.missingModels())\n"
+        let ms1 = Double(firstTotal.components.attoseconds) / 1e15 + Double(firstTotal.components.seconds) * 1000
+        let ms2 = Double(secondTotal.components.attoseconds) / 1e15 + Double(secondTotal.components.seconds) * 1000
+        log += String(format: "1st recognize (download + cold load + infer): %.1f ms\n", ms1)
+        log += String(format: "2nd recognize (cache hit, warm in-process session): %.1f ms\n", ms2)
+        log += "New temp PNG/JSON/tf2-* entries during 2nd recognize: \(newTmpEntries.count)\n"
+        log += "Observations (\(second.observations.count)):\n"
+        for (i, obs) in second.observations.enumerated() {
+            let b = obs.box
+            log += String(
+                format: "  [%d] conf=%.3f box=(%.1f, %.1f, %.1f, %.1f) text=%@\n",
+                i, obs.confidence ?? 0, b.minX, b.minY, b.width, b.height, obs.text
+            )
+        }
+        try log.write(toFile: "/tmp/tf2-evidence/default-cache-evidence.txt", atomically: true, encoding: .utf8)
     }
 }
