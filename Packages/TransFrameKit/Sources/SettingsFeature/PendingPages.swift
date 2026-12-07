@@ -24,6 +24,8 @@ public final class EnginesModel {
     @ObservationIgnored private var speedTasks: [EngineID: Task<Void, Never>] = [:]
     var testResult: [String: String] = [:]
     var paddle: PaddleInstallation?
+    var paddleDownloadState: PaddleDownloadState = .idle
+    @ObservationIgnored private var paddleDownloadTask: Task<Void, Never>?
     var glossaryEntries: [GlossaryEntry] = []
     var generators: [EngineDescriptor] = []
     var locked = false
@@ -46,6 +48,37 @@ public final class EnginesModel {
 
     func refreshPaddleStatus() async {
         paddle = await deps.catalog?.paddleStatus(settings: settings.snapshot)
+        if let state = paddle?.downloadState {
+            paddleDownloadState = state
+        }
+    }
+
+    func ensurePaddleModelsIfNeeded() {
+        let snapshot = settings.snapshot
+        let usesPaddle = snapshot.recognition.ocrEngine == .paddleLocal || snapshot.recognition.analysisProvider == .paddle
+        guard usesPaddle, paddle?.missingModels.isEmpty != false else { return }
+        if case .downloading = paddleDownloadState { return }
+        downloadPaddleModels()
+    }
+
+    func downloadPaddleModels() {
+        guard paddleDownloadTask == nil, let catalog = deps.catalog else { return }
+        let snapshot = settings.snapshot
+        paddleDownloadState = .downloading(progress: 0, file: nil)
+        paddleDownloadTask = Task {
+            defer { paddleDownloadTask = nil }
+            do {
+                try await catalog.downloadPaddleModels(settings: snapshot) { state in
+                    Task { @MainActor in
+                        self.paddleDownloadState = state
+                    }
+                }
+                await refreshPaddleStatus()
+            } catch {
+                paddleDownloadState = .failed(LocalizedErrorText(AppError.from(error), localizer: l10n).title)
+                await refreshPaddleStatus()
+            }
+        }
     }
 
     func refreshHealth(force: Bool) async {

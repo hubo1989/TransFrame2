@@ -76,48 +76,32 @@ struct PaddleLocatorTests {
         #expect(resolved == py39.path)
     }
 
-    @Test func installationCheckDistinguishesFastAndAccurateMissingModels() async throws {
+    @Test func installationCheckReportsMissingAndReadyModelsWithoutPython() async throws {
         let home = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: home) }
 
-        let exe = home.appending(path: ".pyenv/versions/3.12.12/bin/paddleocr")
-        try makeExecutable(at: exe)
-        let modelsRoot = home.appending(path: ".paddlex/official_models", directoryHint: .isDirectory)
-        try makeModelDir(at: modelsRoot.appending(path: "PP-OCRv5_server_det"))
-        try makeModelDir(at: modelsRoot.appending(path: "PP-OCRv5_server_rec"))
+        let modelDir = home.appending(path: "paddle-onnx", directoryHint: .isDirectory)
+        let store = ONNXPaddleModelStore(directory: modelDir)
+        let service = PaddleInstallationService(modelStore: store)
 
-        let service = PaddleInstallationService(
-            homeDirectory: home.path, pyenvRoot: home.appending(path: ".pyenv").path, systemPaths: []
-        )
+        let missingStatus = await service.check(settings: PaddleSettings())
+        #expect(missingStatus.isInstalled)
+        #expect(missingStatus.executablePath == modelDir.path)
+        #expect(missingStatus.missingModels == ONNXPaddleModelSpec.requiredFiles)
+        #expect(!missingStatus.isReady)
 
-        var fastSettings = PaddleSettings()
-        fastSettings.mode = .fast
-        let fastStatus = await service.check(settings: fastSettings)
-        #expect(fastStatus.isInstalled)
-        #expect(fastStatus.executablePath == exe.path)
-        #expect(fastStatus.mode == .fast)
-        #expect(fastStatus.missingModels == ["PP-OCRv5_mobile_det", "PP-OCRv5_mobile_rec"])
-        #expect(fastStatus.modelInstallCommand?.contains("PP-OCRv5_mobile_det") == true)
-        #expect(fastStatus.modelInstallCommand?.contains("PP-OCRv5_mobile_rec") == true)
+        try FileManager.default.createDirectory(at: modelDir, withIntermediateDirectories: true)
+        for name in ONNXPaddleModelSpec.requiredFiles {
+            try Data("stub".utf8).write(to: modelDir.appending(path: name))
+        }
 
-        var accurateSettings = PaddleSettings()
-        accurateSettings.mode = .accurate
-        let accurateStatus = await service.check(settings: accurateSettings)
-        #expect(accurateStatus.isInstalled)
-        #expect(accurateStatus.mode == .accurate)
-        #expect(accurateStatus.missingModels.isEmpty)
-        #expect(accurateStatus.isReady)
-
-        var customMissing = PaddleSettings()
-        customMissing.mode = .accurate
-        customMissing.modelDirectory = home.appending(path: "custom-models").path
-        let customStatus = await service.check(settings: customMissing)
-        #expect(customStatus.isInstalled)
-        #expect(customStatus.missingModels == ["det", "rec"])
-        #expect(customStatus.modelInstallCommand == nil)
+        let readyStatus = await service.check(settings: PaddleSettings())
+        #expect(readyStatus.isInstalled)
+        #expect(readyStatus.missingModels.isEmpty)
+        #expect(readyStatus.isReady)
     }
 
-    @Test func localEngineThrowsDistinctErrorsForMissingExecutableAndModeModels() async throws {
+    @Test func legacyPaddleLocalEngineStillReportsMissingExecutableAndModeModels() async throws {
         let home = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: home) }
         let image = try makeImage()

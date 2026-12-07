@@ -9025,130 +9025,194 @@
         }
       }
     },
-    "engines.paddleCustomModelsHint": {
+    "engines.paddleDownload": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Place det and rec model folders inside the custom directory, or clear this field to use official models."
+            "value": "Download Models"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在自定义目录中放入 det 和 rec 模型子目录，或清空此路径以改用官方模型。"
+            "value": "下载模型"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legen Sie die Modellordner det und rec im benutzerdefinierten Verzeichnis ab oder leeren Sie das Feld, um offizielle Modelle zu verwenden."
+            "value": "Modelle laden"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coloca las carpetas det y rec en el directorio personalizado o vacía este campo para usar los modelos oficiales."
+            "value": "Descargar modelos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Placez les dossiers det et rec dans le répertoire personnalisé ou videz ce champ pour utiliser les modèles officiels."
+            "value": "Télécharger les modèles"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inserisci le cartelle det e rec nella directory personalizzata oppure svuota il campo per usare i modelli ufficiali."
+            "value": "Scarica modelli"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カスタムディレクトリに det と rec フォルダを配置するか、空欄にして公式モデルを使用してください。"
+            "value": "モデルをダウンロード"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용자 지정 디렉터리에 det 및 rec 폴더를 넣거나, 공식 모델을 사용하려면 이 필드를 비우세요."
+            "value": "모델 다운로드"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coloque as pastas det e rec no diretório personalizado ou limpe este campo para usar os modelos oficiais."
+            "value": "Baixar modelos"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поместите папки det и rec в выбранный каталог или очистите поле, чтобы использовать официальные модели."
+            "value": "Скачать модели"
           }
         }
       }
     },
-    "engines.paddleCustomModelsMissing": {
+    "engines.paddleDownloadFailed": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Missing custom model folders: %@"
+            "value": "Model download failed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自定义模型目录缺少：%@"
+            "value": "模型下载失败"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fehlende benutzerdefinierte Modellordner: %@"
+            "value": "Modell-Download fehlgeschlagen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faltan carpetas de modelos personalizadas: %@"
+            "value": "Error al descargar modelos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dossiers de modèles personnalisés manquants : %@"
+            "value": "Échec du téléchargement des modèles"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cartelle modelli personalizzate mancanti: %@"
+            "value": "Download dei modelli non riuscito"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カスタムモデルフォルダが不足しています: %@"
+            "value": "モデルのダウンロードに失敗しました"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용자 지정 모델 폴더 누락: %@"
+            "value": "모델 다운로드 실패"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pastas de modelo personalizadas ausentes: %@"
+            "value": "Falha ao baixar modelos"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отсутствуют папки пользовательских моделей: %@"
+            "value": "Ошибка загрузки моделей"
+          }
+        }
+      }
+    },
+    "engines.paddleDownloading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %@…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载 %@…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade %@…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando %@…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de %@…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %@…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をダウンロード中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 다운로드 중…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando %@…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка %@…"
           }
         }
       }
@@ -9345,194 +9409,66 @@
         }
       }
     },
-    "engines.paddleModelsMissingAccurate": {
+    "engines.paddleModelsMissing": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Missing accurate-mode models: %@"
+            "value": "Models not downloaded: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少高精度模式模型：%@"
+            "value": "尚未下载模型：%@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fehlende Präzisionsmodus-Modelle: %@"
+            "value": "Modelle nicht heruntergeladen: %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faltan modelos del modo preciso: %@"
+            "value": "Modelos no descargados: %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modèles du mode précis manquants : %@"
+            "value": "Modèles non téléchargés : %@"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modelli modalità precisa mancanti: %@"
+            "value": "Modelli non scaricati: %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "高精度モードのモデルが不足しています: %@"
+            "value": "未ダウンロードのモデル: %@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정확 모드 모델 누락: %@"
+            "value": "다운로드되지 않은 모델: %@"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modelos do modo preciso ausentes: %@"
+            "value": "Modelos não baixados: %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отсутствуют модели точного режима: %@"
-          }
-        }
-      }
-    },
-    "engines.paddleModelsMissingFast": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Missing fast-mode models: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "缺少快速模式模型：%@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fehlende Schnellmodus-Modelle: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faltan modelos del modo rápido: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modèles du mode rapide manquants : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelli modalità veloce mancanti: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "高速モードのモデルが不足しています: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "빠른 모드 모델 누락: %@"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelos do modo rápido ausentes: %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсутствуют модели быстрого режима: %@"
-          }
-        }
-      }
-    },
-    "engines.paddleNotInstalled": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr not found"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未找到 paddleocr"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr nicht gefunden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se encontró paddleocr"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr introuvable"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr non trovato"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr が見つかりません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr를 찾을 수 없습니다"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr não encontrado"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "paddleocr не найден"
+            "value": "Модели не загружены: %@"
           }
         }
       }

@@ -62,7 +62,7 @@ let package = Package(
         .target(name: "TFPipelines", dependencies: [domain], swiftSettings: strict),
         .target(name: "TFNetworkInfra", dependencies: [domain]),
         infra("TFCaptureInfra"),
-        infra("TFRecognitionInfra", resources: [.process("Resources")]),
+        infra("TFRecognitionInfra", ["CONNXOCR"], resources: [.process("Resources")]),
         infra("TFTranslationInfra"),
         infra("TFAIInfra"),
         infra("TFRenderInfra"),
@@ -79,6 +79,18 @@ let package = Package(
             name: "TFWorkspaceUI",
             dependencies: [domain, "TFDesignSystem", "TFLocalization"],
             swiftSettings: mainActorUI
+        ),
+        // C++ ONNX Runtime bridge for PaddleOCR
+        .binaryTarget(
+            name: "onnxruntime",
+            url: "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-macos-shared-xcframework-1.31.0.xcframework.zip",
+            checksum: "0f365f871b44db064a64df55bc3a931e8ab32b232f8581cf6aa73bd3a00fec1f"
+        ),
+        .target(
+            name: "CONNXOCR",
+            dependencies: ["onnxruntime"],
+            path: "Sources/CONNXOCR",
+            publicHeadersPath: "include"
         ),
         // Test support
         .target(name: "TFDomainTestSupport", dependencies: [domain]),
@@ -105,5 +117,6 @@ let package = Package(
         ),
         tests("TFWorkspaceUITests", uiBase + ["TFPipelines", "TFRenderInfra"], ui: true),
         tests("FeatureTests", uiBase + ["TFPipelines"] + features.map { Target.Dependency(stringLiteral: $0) }, ui: true),
-    ] + features.map(feature)
+    ] + features.map(feature),
+    cxxLanguageStandard: .cxx17
 )

@@ -61,6 +61,12 @@ public protocol CodeDetecting: Sendable {
     func codes(in image: PixelImage) async -> [DetectedCode]
 }
 
+public enum PaddleDownloadState: Sendable, Equatable {
+    case idle
+    case downloading(progress: Double, file: String?)
+    case failed(String)
+}
+
 public struct PaddleInstallation: Sendable, Equatable {
     public let isInstalled: Bool
     public let version: String?
@@ -69,6 +75,7 @@ public struct PaddleInstallation: Sendable, Equatable {
     public let mode: PaddleMode
     public let missingModels: [String]
     public let modelInstallCommand: String?
+    public let downloadState: PaddleDownloadState
 
     public var hasRequiredModels: Bool { missingModels.isEmpty }
     public var isReady: Bool { isInstalled && missingModels.isEmpty }
@@ -80,7 +87,8 @@ public struct PaddleInstallation: Sendable, Equatable {
         installCommand: String,
         mode: PaddleMode = .fast,
         missingModels: [String] = [],
-        modelInstallCommand: String? = nil
+        modelInstallCommand: String? = nil,
+        downloadState: PaddleDownloadState = .idle
     ) {
         self.isInstalled = isInstalled
         self.version = version
@@ -89,18 +97,22 @@ public struct PaddleInstallation: Sendable, Equatable {
         self.mode = mode
         self.missingModels = missingModels
         self.modelInstallCommand = modelInstallCommand
+        self.downloadState = downloadState
     }
 }
 
 public protocol PaddleInstallationChecking: Sendable {
     func check(executablePath: String?) async -> PaddleInstallation
     func check(settings: PaddleSettings) async -> PaddleInstallation
+    func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
 }
 
 public extension PaddleInstallationChecking {
     func check(settings: PaddleSettings) async -> PaddleInstallation {
         await check(executablePath: settings.executablePath)
     }
+
+    func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
 }
 
 // MARK: Translation

@@ -299,10 +299,16 @@ private struct RecognitionSection: View {
                 Text(l10n.string(rawKey: "engine.name.paddle.local")).tag(EngineID.paddleLocal)
                 Text(l10n.string(rawKey: "engine.name.paddle.cloud")).tag(EngineID.paddleCloud)
             }
+            .onChange(of: current.recognition.ocrEngine) { _, newValue in
+                if newValue == .paddleLocal { model.ensurePaddleModelsIfNeeded() }
+            }
             Picker(l10n[.enginesAnalysisProvider], selection: s.recognition.analysisProvider) {
                 ForEach(AnalysisProvider.allCases, id: \.self) { provider in
                     Text(l10n.string(rawKey: "analysis.\(provider.rawValue)")).tag(provider)
                 }
+            }
+            .onChange(of: current.recognition.analysisProvider) { _, newValue in
+                if newValue == .paddle { model.ensurePaddleModelsIfNeeded() }
             }
             if let config = current.recognition.config(for: current.recognition.analysisProvider), current.recognition.analysisProvider.isLanguageModel {
                 let provider = current.recognition.analysisProvider

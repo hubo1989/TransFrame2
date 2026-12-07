@@ -126,22 +126,11 @@ enum VLMResponseParser {
 // MARK: - PaddleOCR local (OCR-03, OCR-05, OCR-06, N-17) and cloud (OCR-04)
 
 public struct PaddleInstallationService: PaddleInstallationChecking {
-    public static let installCommand = "python3 -m pip install paddlepaddle paddleocr"
-    private let homeDirectory: String
-    private let pyenvRoot: String?
-    private let systemPaths: [String]
+    public static let installCommand = ""
+    private let modelStore: ONNXPaddleModelStore
 
-    public init() {
-        self.init(
-            homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
-            pyenvRoot: ProcessInfo.processInfo.environment["PYENV_ROOT"]
-        )
-    }
-
-    init(homeDirectory: String, pyenvRoot: String? = nil, systemPaths: [String] = PaddleLocator.defaultSystemPaths) {
-        self.homeDirectory = homeDirectory
-        self.pyenvRoot = pyenvRoot
-        self.systemPaths = systemPaths
+    public init(modelStore: ONNXPaddleModelStore = ONNXPaddleModelStore()) {
+        self.modelStore = modelStore
     }
 
     public func check(executablePath: String?) async -> PaddleInstallation {
@@ -151,23 +140,17 @@ public struct PaddleInstallationService: PaddleInstallationChecking {
     }
 
     public func check(settings: PaddleSettings) async -> PaddleInstallation {
-        let missing = PaddleModelLocator.missingModels(for: settings, homeDirectory: homeDirectory)
-        guard let path = PaddleLocator.executable(
-            preferred: settings.executablePath, homeDirectory: homeDirectory, pyenvRoot: pyenvRoot, systemPaths: systemPaths
-        ) else {
-            return PaddleInstallation(
-                isInstalled: false, version: nil, executablePath: nil, installCommand: Self.installCommand,
-                mode: settings.mode, missingModels: missing,
-                modelInstallCommand: PaddleModelLocator.installCommand(for: settings, executablePath: nil)
-            )
-        }
-        let version = try? await ProcessRunner.run(path, ["--version"], timeout: .seconds(20)).stdout
-            .trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").last.map(String.init)
+        let missing = modelStore.missingModels(in: settings.modelDirectory)
+        let downloadState = await modelStore.currentState()
         return PaddleInstallation(
-            isInstalled: true, version: version, executablePath: path, installCommand: Self.installCommand,
-            mode: settings.mode, missingModels: missing,
-            modelInstallCommand: PaddleModelLocator.installCommand(for: settings, executablePath: path)
+            isInstalled: true, version: "PP-OCRv5_mobile (ONNX)", executablePath: modelStore.directory.path,
+            installCommand: Self.installCommand, mode: settings.mode, missingModels: missing,
+            modelInstallCommand: nil, downloadState: downloadState
         )
+    }
+
+    public func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {
+        _ = try await modelStore.ensureModels(customDirectory: settings.modelDirectory, onProgress: onProgress)
     }
 }
 
@@ -507,13 +490,19 @@ public struct RecognitionEngineFactory: RecognitionEngineProviding {
     private let secrets: SecretReader
     private let os: OSVersion
     private let preparation: VisionTextPreparation
+    private let paddleModelStore: ONNXPaddleModelStore
+    private let onnxPaddleRuntime: ONNXPaddleRuntime
 
     public init(transport: any HTTPTransport, secrets: @escaping SecretReader, os: OSVersion = .current,
-                preparation: VisionTextPreparation = VisionTextPreparation()) {
+                preparation: VisionTextPreparation = VisionTextPreparation(),
+                paddleModelStore: ONNXPaddleModelStore = ONNXPaddleModelStore(),
+                onnxPaddleRuntime: ONNXPaddleRuntime = ONNXPaddleRuntime()) {
         self.transport = transport
         self.secrets = secrets
         self.os = os
         self.preparation = preparation
+        self.paddleModelStore = paddleModelStore
+        self.onnxPaddleRuntime = onnxPaddleRuntime
     }
 
     public func descriptors(for settings: SettingsSnapshot) -> [EngineDescriptor] {
@@ -562,7 +551,13 @@ public struct RecognitionEngineFactory: RecognitionEngineProviding {
         switch id {
         case .visionText: return VisionTextEngine(descriptor: descriptor, preparation: preparation)
         case .visionDocument: return VisionDocumentEngine(descriptor: descriptor)
-        case .paddleLocal: return PaddleLocalEngine(descriptor: descriptor, settings: settings.recognition.paddle)
+        case .paddleLocal:
+            return ONNXPaddleEngine(
+                descriptor: descriptor,
+                modelStore: paddleModelStore,
+                runtime: onnxPaddleRuntime,
+                customModelDirectory: settings.recognition.paddle.modelDirectory
+            )
         case .paddleCloud:
             let credential = settings.recognition.paddle.cloudCredential
             return PaddleCloudEngine(descriptor: descriptor, endpoint: settings.recognition.paddle.cloudEndpoint, transport: transport) { () throws(AppError) in
