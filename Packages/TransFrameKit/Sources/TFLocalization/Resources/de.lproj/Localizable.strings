@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "Engine für „Text erkennen“";
 "engines.paddleAccurate" = "Präzise";
 "engines.paddleCloud" = "PaddleOCR-Cloud-Endpunkt";
+"engines.paddleCustomModelsHint" = "Legen Sie die Modellordner det und rec im benutzerdefinierten Verzeichnis ab oder leeren Sie das Feld, um offizielle Modelle zu verwenden.";
+"engines.paddleCustomModelsMissing" = "Fehlende benutzerdefinierte Modellordner: %@";
 "engines.paddleFast" = "Schnell";
 "engines.paddleMode" = "PaddleOCR-Modus";
 "engines.paddleModels" = "Lokaler Modellordner (Präzisionsmodus)";

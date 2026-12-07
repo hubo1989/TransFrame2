@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "텍스트 인식 엔진";
 "engines.paddleAccurate" = "정확";
 "engines.paddleCloud" = "PaddleOCR 클라우드 엔드포인트";
+"engines.paddleCustomModelsHint" = "사용자 지정 디렉터리에 det 및 rec 폴더를 넣거나, 공식 모델을 사용하려면 이 필드를 비우세요.";
+"engines.paddleCustomModelsMissing" = "사용자 지정 모델 폴더 누락: %@";
 "engines.paddleFast" = "빠름";
 "engines.paddleMode" = "PaddleOCR 모드";
 "engines.paddleModels" = "로컬 모델 폴더(정확 모드)";

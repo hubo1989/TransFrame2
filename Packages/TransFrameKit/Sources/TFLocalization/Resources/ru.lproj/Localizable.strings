@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "Движок для «Распознать текст»";
 "engines.paddleAccurate" = "Точный";
 "engines.paddleCloud" = "Облачный эндпоинт PaddleOCR";
+"engines.paddleCustomModelsHint" = "Поместите папки det и rec в выбранный каталог или очистите поле, чтобы использовать официальные модели.";
+"engines.paddleCustomModelsMissing" = "Отсутствуют папки пользовательских моделей: %@";
 "engines.paddleFast" = "Быстрый";
 "engines.paddleMode" = "Режим PaddleOCR";
 "engines.paddleModels" = "Папка локальных моделей (точный режим)";

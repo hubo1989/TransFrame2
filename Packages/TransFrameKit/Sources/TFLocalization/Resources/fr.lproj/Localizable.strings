@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "Moteur pour « Reconnaître le texte »";
 "engines.paddleAccurate" = "Précis";
 "engines.paddleCloud" = "Endpoint cloud PaddleOCR";
+"engines.paddleCustomModelsHint" = "Placez les dossiers det et rec dans le répertoire personnalisé ou videz ce champ pour utiliser les modèles officiels.";
+"engines.paddleCustomModelsMissing" = "Dossiers de modèles personnalisés manquants : %@";
 "engines.paddleFast" = "Rapide";
 "engines.paddleMode" = "Mode PaddleOCR";
 "engines.paddleModels" = "Dossier des modèles locaux (mode précis)";

@@ -143,6 +143,8 @@ public extension L10nKey {
     static let enginesOcrEngine = L10nKey("engines.ocrEngine")
     static let enginesPaddleAccurate = L10nKey("engines.paddleAccurate")
     static let enginesPaddleCloud = L10nKey("engines.paddleCloud")
+    static let enginesPaddleCustomModelsHint = L10nKey("engines.paddleCustomModelsHint")
+    static let enginesPaddleCustomModelsMissing = L10nKey("engines.paddleCustomModelsMissing")
     static let enginesPaddleFast = L10nKey("engines.paddleFast")
     static let enginesPaddleMode = L10nKey("engines.paddleMode")
     static let enginesPaddleModels = L10nKey("engines.paddleModels")

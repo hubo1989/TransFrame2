@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "Recognize Text engine";
 "engines.paddleAccurate" = "Accurate";
 "engines.paddleCloud" = "PaddleOCR cloud endpoint";
+"engines.paddleCustomModelsHint" = "Place det and rec model folders inside the custom directory, or clear this field to use official models.";
+"engines.paddleCustomModelsMissing" = "Missing custom model folders: %@";
 "engines.paddleFast" = "Fast";
 "engines.paddleMode" = "PaddleOCR mode";
 "engines.paddleModels" = "Local model folder (accurate mode)";

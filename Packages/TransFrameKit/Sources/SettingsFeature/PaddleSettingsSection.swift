@@ -45,16 +45,26 @@ struct PaddleSettingsSection: View {
             }
         } else if !paddle.missingModels.isEmpty {
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
-                let missingKey: L10nKey = paddle.mode == .fast
-                    ? .enginesPaddleModelsMissingFast
-                    : .enginesPaddleModelsMissingAccurate
-                StatusDot(
-                    .warn,
-                    label: l10n.string(missingKey, paddle.missingModels.joined(separator: ", ")),
-                    detail: paddle.executablePath
-                )
                 if let modelCmd = paddle.modelInstallCommand {
+                    let missingKey: L10nKey = paddle.mode == .fast
+                        ? .enginesPaddleModelsMissingFast
+                        : .enginesPaddleModelsMissingAccurate
+                    StatusDot(
+                        .warn,
+                        label: l10n.string(missingKey, paddle.missingModels.joined(separator: ", ")),
+                        detail: paddle.executablePath
+                    )
                     commandRow(modelCmd)
+                } else {
+                    StatusDot(
+                        .warn,
+                        label: l10n.string(.enginesPaddleCustomModelsMissing, paddle.missingModels.joined(separator: ", ")),
+                        detail: paddle.executablePath
+                    )
+                    Text(l10n[.enginesPaddleCustomModelsHint])
+                        .font(DS.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
                 }
             }
         } else {

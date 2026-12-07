@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "“识别”使用的引擎";
 "engines.paddleAccurate" = "精确";
 "engines.paddleCloud" = "PaddleOCR 云端接口";
+"engines.paddleCustomModelsHint" = "请在自定义目录中放入 det 和 rec 模型子目录，或清空此路径以改用官方模型。";
+"engines.paddleCustomModelsMissing" = "自定义模型目录缺少：%@";
 "engines.paddleFast" = "快速";
 "engines.paddleMode" = "PaddleOCR 模式";
 "engines.paddleModels" = "本地模型目录（精确模式）";

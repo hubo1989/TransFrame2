@@ -107,6 +107,14 @@ struct PaddleLocatorTests {
         #expect(accurateStatus.mode == .accurate)
         #expect(accurateStatus.missingModels.isEmpty)
         #expect(accurateStatus.isReady)
+
+        var customMissing = PaddleSettings()
+        customMissing.mode = .accurate
+        customMissing.modelDirectory = home.appending(path: "custom-models").path
+        let customStatus = await service.check(settings: customMissing)
+        #expect(customStatus.isInstalled)
+        #expect(customStatus.missingModels == ["det", "rec"])
+        #expect(customStatus.modelInstallCommand == nil)
     }
 
     @Test func localEngineThrowsDistinctErrorsForMissingExecutableAndModeModels() async throws {

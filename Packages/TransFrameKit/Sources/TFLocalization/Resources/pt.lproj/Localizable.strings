@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "Mecanismo para “Reconhecer texto”";
 "engines.paddleAccurate" = "Preciso";
 "engines.paddleCloud" = "Endpoint na nuvem do PaddleOCR";
+"engines.paddleCustomModelsHint" = "Coloque as pastas det e rec no diretório personalizado ou limpe este campo para usar os modelos oficiais.";
+"engines.paddleCustomModelsMissing" = "Pastas de modelo personalizadas ausentes: %@";
 "engines.paddleFast" = "Rápido";
 "engines.paddleMode" = "Modo do PaddleOCR";
 "engines.paddleModels" = "Pasta de modelos locais (modo preciso)";

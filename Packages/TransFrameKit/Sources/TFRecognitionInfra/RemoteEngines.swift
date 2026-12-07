@@ -158,7 +158,7 @@ public struct PaddleInstallationService: PaddleInstallationChecking {
             return PaddleInstallation(
                 isInstalled: false, version: nil, executablePath: nil, installCommand: Self.installCommand,
                 mode: settings.mode, missingModels: missing,
-                modelInstallCommand: PaddleModelLocator.installCommand(for: settings.mode, executablePath: nil)
+                modelInstallCommand: PaddleModelLocator.installCommand(for: settings, executablePath: nil)
             )
         }
         let version = try? await ProcessRunner.run(path, ["--version"], timeout: .seconds(20)).stdout
@@ -166,7 +166,7 @@ public struct PaddleInstallationService: PaddleInstallationChecking {
         return PaddleInstallation(
             isInstalled: true, version: version, executablePath: path, installCommand: Self.installCommand,
             mode: settings.mode, missingModels: missing,
-            modelInstallCommand: PaddleModelLocator.installCommand(for: settings.mode, executablePath: path)
+            modelInstallCommand: PaddleModelLocator.installCommand(for: settings, executablePath: path)
         )
     }
 }
@@ -262,9 +262,12 @@ enum PaddleModelLocator {
         }
     }
 
-    static func installCommand(for mode: PaddleMode, executablePath: String?) -> String {
+    static func installCommand(for settings: PaddleSettings, executablePath: String?) -> String? {
+        if settings.mode == .accurate, let models = settings.modelDirectory, !models.isEmpty {
+            return nil
+        }
         let bin = (executablePath?.isEmpty == false ? executablePath : nil) ?? "paddleocr"
-        let models = requiredModelNames(for: mode)
+        let models = requiredModelNames(for: settings.mode)
         return "\(bin) ocr -i <image> --text_detection_model_name \(models[0]) --text_recognition_model_name \(models[1])"
     }
 

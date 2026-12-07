@@ -140,6 +140,8 @@
 "engines.ocrEngine" = "「テキスト認識」エンジン";
 "engines.paddleAccurate" = "高精度";
 "engines.paddleCloud" = "PaddleOCR クラウドエンドポイント";
+"engines.paddleCustomModelsHint" = "カスタムディレクトリに det と rec フォルダを配置するか、空欄にして公式モデルを使用してください。";
+"engines.paddleCustomModelsMissing" = "カスタムモデルフォルダが不足しています: %@";
 "engines.paddleFast" = "高速";
 "engines.paddleMode" = "PaddleOCR モード";
 "engines.paddleModels" = "ローカルモデルフォルダ（高精度モード）";
