@@ -13,6 +13,7 @@ final class AppCoordinator: AppRouting {
     private var features: AppFeatures!
     var pinCount: Int { features?.pins.count ?? 0 }
     private var registeredShortcuts: ShortcutSettings?
+    var onPrepareCaptureOCR: (@MainActor () -> Void)?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -168,9 +169,15 @@ final class AppCoordinator: AppRouting {
 
     func route(_ route: AppRoute, triggeredAt instant: ContinuousClock.Instant, trigger: CaptureTrigger) {
         switch route {
-        case .capture(let intent): features.capture.start(intent, trigger: trigger, at: instant)
-        case .captureAfter(let delay): features.capture.start(after: delay, trigger: trigger, at: instant)
-        case .captureWithRatio(let ratio): features.capture.start(ratio: ratio, trigger: trigger, at: instant)
+        case .capture(let intent):
+            onPrepareCaptureOCR?()
+            features.capture.start(intent, trigger: trigger, at: instant)
+        case .captureAfter(let delay):
+            onPrepareCaptureOCR?()
+            features.capture.start(after: delay, trigger: trigger, at: instant)
+        case .captureWithRatio(let ratio):
+            onPrepareCaptureOCR?()
+            features.capture.start(ratio: ratio, trigger: trigger, at: instant)
         case .pickColor: features.color.pick()
         case .openHistory(let query): features.history.showHistory(query)
         case .openColorHistory: features.history.showColorHistory()
