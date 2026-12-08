@@ -88,6 +88,42 @@ struct OverlayRenderTests {
         }
     }
 
+    @Test func deferredStyleSamplerProducesIdenticalDarkTerminalOverlayThroughPipeline() async throws {
+        let image = PixelImage(cgImage: Self.fixture(), scale: 1)
+        let sessions = DocumentSessionStore(composer: FrameComposer())
+        let perf = PerformanceRecorder()
+        let renderer = CoreGraphicsRenderer()
+        let render = RenderService(sessions: sessions, planner: RenderPlanner(measurer: renderer), executor: renderer, performance: perf)
+        let factory = RecognitionEngineFactory(transport: NoTransport(), secrets: { _ throws(AppError) in nil })
+        let recognition = RecognitionService(sessions: sessions, render: render, engines: factory, guardian: PrivacyGuard(detector: nil), performance: perf)
+        let translator = StubOverlayTranslator()
+        let pipeline = DocumentPipelineService(
+            sessions: sessions, recognition: recognition, translation: TranslationService(engines: translator, performance: perf),
+            history: FakeHistory(), thumbnails: ImageCodec(), glossary: nil, codes: nil, detector: nil
+        )
+        let id = await sessions.create(importing: image, name: "terminal")
+        var settings = SettingsSnapshot()
+        settings.engines.orderedChain = [.appleTranslation]
+
+        // Step 1: Pure OCR skips StyleSampler.
+        var ocrAnalysis: AnalysisResult?
+        for try await event in pipeline.recognize(id, options: DocumentPipelineOptions(settings: settings)) {
+            if case .recognized(let result) = event { ocrAnalysis = result }
+        }
+        #expect(ocrAnalysis?.segments.first?.style?.background == nil)
+
+        // Step 2: Switching to in-place translation lazily populates StyleSampler and renders overlay.
+        for try await _ in pipeline.translate(id, options: DocumentPipelineOptions(settings: settings)) {}
+        let session = try await sessions.snapshot(of: id)
+        #expect(session.presentation.showsTranslationOverlay)
+        #expect(session.analysis?.segments.first?.style?.background != nil)
+        let rendered = try await render.image(for: id, purpose: .screen)
+        if let directory = ProcessInfo.processInfo.environment["TF_RENDER_OUT"] {
+            try Self.png(image.cgImage, to: URL(fileURLWithPath: directory).appending(path: "pipeline-overlay-before.png"))
+            try Self.png(rendered.cgImage, to: URL(fileURLWithPath: directory).appending(path: "pipeline-overlay-after.png"))
+        }
+    }
+
     static func png(_ image: CGImage, to url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)!
@@ -98,4 +134,30 @@ struct OverlayRenderTests {
 
 struct NoTransport: HTTPTransport {
     func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse { throw .invariant("no network in tests") }
+}
+
+private struct StubOverlayTranslator: TranslationEngineProviding, TranslationEngine {
+    let descriptor = EngineDescriptor(
+        id: .appleTranslation, roles: [.translation], name: .userDefined("Stub"), locality: .onDevice,
+        capabilities: [.batch], limits: EngineLimits(timeout: .seconds(5))
+    )
+    func descriptors(for settings: SettingsSnapshot) -> [EngineDescriptor] { [descriptor] }
+    func engine(_ id: EngineID, settings: SettingsSnapshot) -> (any TranslationEngine)? { id == .appleTranslation ? self : nil }
+    func skipReason(_ id: EngineID, settings: SettingsSnapshot) async -> SkipReason? { nil }
+    func translate(_ batch: TranslationBatch) async throws(AppError) -> [TranslatedUnit] {
+        batch.units.map { TranslatedUnit(id: $0.id, text: OverlayRenderTests.translate($0.text)) }
+    }
+}
+
+private struct FakeHistory: HistoryWorkflow {
+    func page(_ query: HistoryQuery) async throws(AppError) -> HistoryPage { HistoryPage(entries: [], totalCount: 0, hasMore: false) }
+    func search(semantic text: String, query: HistoryQuery, limit: Int) async throws(AppError) -> HistoryPage {
+        HistoryPage(entries: [], totalCount: 0, hasMore: false)
+    }
+    func setFavorite(_ id: HistoryEntryID, _ on: Bool) async throws(AppError) {}
+    func remove(_ ids: [HistoryEntryID]) async throws(AppError) {}
+    func clear(_ scope: HistoryScope) async throws(AppError) {}
+    func export(_ query: HistoryQuery, as format: HistoryExportFormat, to url: URL) async throws(AppError) {}
+    func record(_ entry: HistoryEntry, settings: SettingsSnapshot) async {}
+    func notice() async -> HistoryStoreNotice? { nil }
 }

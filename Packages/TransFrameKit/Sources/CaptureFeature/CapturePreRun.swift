@@ -19,7 +19,7 @@ final class CapturePreRun {
         onReady: @escaping @MainActor () async -> Void
     ) {
         cancel()
-        task = Task(priority: .utility) { [debounce] in
+        task = Task(priority: .userInitiated) { [debounce] in
             do { try await Task.sleep(for: debounce) } catch { return }
             guard !Task.isCancelled, isActive(), matchesGeometry(currentGeometry) else { return }
             await onReady()

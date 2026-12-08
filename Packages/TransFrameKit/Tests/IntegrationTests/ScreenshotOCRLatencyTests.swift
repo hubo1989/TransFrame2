@@ -22,6 +22,7 @@ struct ScreenshotOCRLatencyTests {
         let engineMS: Double
         let segments: Int
         let fromCache: Bool
+        let preRunCompletedBeforeClick: Bool?
         let textDigest: String
     }
 
@@ -97,6 +98,7 @@ struct ScreenshotOCRLatencyTests {
         var samples: [Sample] = []
         var reference: String?
         let preRun = env["TF_OCR_PRERUN"] == "1"
+        let preRunWaitMS = Int(env["TF_OCR_PRERUN_WAIT_MS"] ?? "") ?? 300
         for index in 0..<(1 + 2 * count) {
             let miss = index > 0 && index.isMultiple(of: 2)
             let options = DocumentPipelineOptions(settings: SettingsSnapshot(), cache: miss && !newCaptures ? .forceRefresh : .normal)
@@ -108,8 +110,16 @@ struct ScreenshotOCRLatencyTests {
                 await sessions.retain(id, by: .capture(frames.request.id))
                 previousSession = id
             }
+            let preRunFinished = Locked(false)
+            var preRunTask: Task<Void, Never>?
+            var completedBeforeClick: Bool?
             if preRun, miss {
-                await pipeline.preRunRecognition(id, settings: options.settings)
+                preRunTask = Task(priority: .userInitiated) {
+                    await pipeline.preRunRecognition(id, settings: options.settings)
+                    preRunFinished.current = true
+                }
+                if preRunWaitMS > 0 { try? await Task.sleep(for: .milliseconds(preRunWaitMS)) }
+                completedBeforeClick = preRunFinished.current
             }
             let start = ContinuousClock.now
             let composeMS = PerformanceSample(budget: "", duration: start - composeStart).milliseconds
@@ -122,8 +132,13 @@ struct ScreenshotOCRLatencyTests {
                 let resultMS = PerformanceSample(budget: "", duration: elapsed).milliseconds
                 let preparationMS = index == 0 ? try await warmup?.value : nil
                 samples.append(Sample(mode: mode, preparationMS: preparationMS, resultMS: resultMS, composeMS: composeMS, engineMS: engineMS,
-                                      segments: result.segments.count, fromCache: result.provenance.fromCache, textDigest: CacheKey.digest([result.plainText])))
-                #expect(result.provenance.fromCache == (mode == "cached" || (preRun && mode == "fresh")))
+                                      segments: result.segments.count, fromCache: result.provenance.fromCache,
+                                      preRunCompletedBeforeClick: completedBeforeClick, textDigest: CacheKey.digest([result.plainText])))
+                if preRun && mode == "fresh" {
+                    #expect(result.provenance.fromCache == (completedBeforeClick == true))
+                } else {
+                    #expect(result.provenance.fromCache == (mode == "cached"))
+                }
                 if let reference { #expect(result.plainText == reference) } else {
                     reference = result.plainText
                     #expect(result.plainText.contains("Build report"))
@@ -131,6 +146,7 @@ struct ScreenshotOCRLatencyTests {
                 }
                 received = true
             }
+            await preRunTask?.value
             #expect(received)
             if newCaptures || index == 2 * count { await sessions.release(id, by: .capture(frames.request.id)) }
         }

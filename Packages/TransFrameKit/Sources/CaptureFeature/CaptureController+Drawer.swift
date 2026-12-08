@@ -14,8 +14,8 @@ extension CaptureController {
             let model = results ?? ResultsModel(services: services, sessionID: id)
             if let session = observer?.session { model.update(session) }
             results = model
-            showDrawerPanel(model)
             start(model)
+            showDrawerPanel(model)
         }
     }
 

@@ -58,14 +58,15 @@ struct PreRunAndStyleDeferralTests {
         #expect(cachedResult?.provenance.fromCache == true)
     }
 
-    @Test func cloudEngineNeverTriggersSilentPreRun() async throws {
-        let cloud = FakeRecognitionEngine(.paddleCloud, locality: .cloud) { _ in
+    @Test(arguments: [EngineID.paddleCloud, EngineID.openAICompatible])
+    func cloudAndVLMEnginesNeverTriggerSilentPreRun(engineID: EngineID) async throws {
+        let cloud = FakeRecognitionEngine(engineID, locality: .cloud) { _ in
             RawRecognition(observations: [RawObservation(text: "Cloud", box: FrameRect(x: 0, y: 0, width: 20, height: 10))], sent: .image)
         }
         let (pipeline, fixture) = makePipeline(engines: [cloud])
         let id = await fixture.sessions.insert(fixture.session())
         var settings = SettingsSnapshot()
-        settings.recognition.ocrEngine = .paddleCloud
+        settings.recognition.ocrEngine = engineID
 
         await pipeline.preRunRecognition(id, settings: settings)
         #expect(cloud.calls.calls.isEmpty)

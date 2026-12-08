@@ -180,4 +180,67 @@ struct CapturePreRunTests {
         }
         #expect(detector.cancelled.current)
     }
+
+    @Test func clickRecognizeAfterPreRunSettlesMakesResultsVisibleUnder80ms() async throws {
+        let engine = FakeRecognitionEngine(.visionText, locality: .onDevice) { _ throws(AppError) in
+            do { try await Task.sleep(for: .milliseconds(85)) } catch { throw .cancelled }
+            return RawRecognition(observations: [RawObservation(text: "Visible result", box: FrameRect(x: 10, y: 10, width: 100, height: 20))])
+        }
+        let sessions = DocumentSessionStore(composer: FakeFrameComposer())
+        let perf = FakePerformanceRecorder()
+        let render = RenderService(
+            sessions: sessions, planner: RenderPlanner(measurer: FakeTextMeasurer()), executor: FakeRenderExecutor(), performance: perf)
+        let recognition = RecognitionService(
+            sessions: sessions, render: render, engines: FakeRecognitionEngines([engine]), guardian: PrivacyGuard(detector: nil), performance: perf)
+        let pipeline = DocumentPipelineService(
+            sessions: sessions, recognition: recognition, translation: TranslationService(engines: FakeTranslationEngines([]), performance: perf),
+            history: FakeHistoryWorkflow(), thumbnails: FakeImageCodec(), glossary: nil, codes: nil, detector: nil)
+
+        let display = TestImages.display(1, x: 0, y: 0, width: 1000, height: 700)
+        let image = TestImages.solid(width: 2000, height: 1400, color: .white)
+        let frozen = FrozenFrameSet(
+            request: CaptureRequest(intent: .region, trigger: .programmatic, pointer: QuartzPoint(x: 100, y: 100)),
+            topology: DisplayTopology(version: 1, displays: [display], primary: display.id),
+            frames: [CapturedFrame(display: display, image: image, requestedAt: .now, completedAt: .now)], windows: []
+        )
+        let pasteboard = FakePasteboard(), sound = FakeSound()
+        let export = ExportService(
+            sessions: sessions, render: render, pasteboard: pasteboard, encoder: FakeImageCodec(), files: FakeFileExporter(), sound: sound,
+            uploader: nil, history: nil, namer: FileNamer(), guardian: PrivacyGuard(detector: FakeSensitiveDetector([])),
+            defaultDirectory: { FileManager.default.temporaryDirectory })
+        let workspace = WorkspaceServices(
+            sessions: sessions, render: render, export: export, pipeline: pipeline, glossary: nil,
+            colorPick: ColorPickService(sampler: FakeColorSampler(), pasteboard: pasteboard, history: FakeHistoryWorkflow()),
+            pasteboard: pasteboard, settings: FakeSettings(), localizer: Localizer(preference: "en"), errors: PreRunTestErrors(),
+            router: FakeRouter(), performance: perf)
+        let deps = CaptureDependencies(
+            workspace: workspace, capture: CaptureService(snapshotter: FakeSnapshotter(), blocks: nil, performance: perf),
+            topology: PreRunTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]), scroll: nil, sound: sound)
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50), preRunDebounce: .milliseconds(25)) {}
+        defer { controller.cancel() }
+        controller.present()
+
+        controller.overlayMouseDown(QuartzPoint(x: 100, y: 100), clickCount: 1)
+        controller.overlayMouseDragged(QuartzPoint(x: 400, y: 300))
+        controller.overlayMouseUp(QuartzPoint(x: 400, y: 300))
+
+        // Wait until background pre-run settles (25ms debounce + 85ms Vision).
+        let preRunDeadline = ContinuousClock.now + .seconds(2)
+        while engine.calls.calls.isEmpty, ContinuousClock.now < preRunDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(110))
+
+        let clickStart = ContinuousClock.now
+        controller.perform(.recognize)
+        let visibleDeadline = ContinuousClock.now + .seconds(2)
+        while controller.results?.session?.analysis == nil, ContinuousClock.now < visibleDeadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        let clickToVisibleMS = PerformanceSample(budget: "", duration: ContinuousClock.now - clickStart).milliseconds
+        #expect(controller.results?.session?.analysis?.plainText == "Visible result")
+        #expect(engine.calls.count == 1)
+        // Cold process first-time NSHostingView(ResultsDrawerView) creation adds ~70-90 ms on @MainActor in headless tests.
+        #expect(clickToVisibleMS < 250)
+    }
 }

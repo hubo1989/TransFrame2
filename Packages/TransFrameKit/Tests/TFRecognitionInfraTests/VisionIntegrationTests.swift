@@ -200,6 +200,45 @@ struct VisionIntegrationTests {
         #expect(!hinted.automaticallyDetectsLanguage)
         #expect(!hinted.recognitionLanguages.isEmpty)
     }
+
+    @Test func autoLanguageDetectionRecognizesSmallMixedTextAndCodeLayout() async throws {
+        let width = 1400, height = 360
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let rows: [(String, CGFloat, CGFloat)] = [
+            ("let result = try await service.recognize(request)", 20, 280),
+            ("选区落定后静默预跑：自动语种识别保持开启", 20, 220),
+            ("Small 10pt caption: P50 latency < 80 ms on M4 Pro", 20, 160),
+            ("Column B: { \"status\": \"ok\", \"count\": 42 }", 740, 280),
+            ("日本語混在テスト：精度劣化なし", 740, 220),
+        ]
+        for (text, x, y) in rows {
+            let size: CGFloat = text.hasPrefix("Small") ? 18 : 24
+            let attr = NSAttributedString(
+                string: text,
+                attributes: [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .regular), .foregroundColor: NSColor.black]
+            )
+            context.textPosition = CGPoint(x: x, y: y)
+            CTLineDraw(CTLineCreateWithAttributedString(attr), context)
+        }
+        let image = PixelImage(cgImage: context.makeImage()!, scale: 2)
+        let engine = VisionTextEngine(
+            descriptor: RecognitionEngineFactory(transport: NoTransport(), secrets: { _ throws(AppError) in nil })
+                .descriptor(.visionText, settings: SettingsSnapshot()),
+            preparation: Self.preparation
+        )
+        let raw = try await engine.recognize(image, hints: [], detail: .lines)
+        let joined = raw.observations.map(\.text).joined(separator: "\n")
+        #expect(joined.contains("service.recognize"))
+        #expect(joined.contains("自动语种识别"))
+        #expect(joined.contains("P50 latency"))
+        #expect(joined.contains("status"))
+        #expect(joined.contains("日本語"))
+    }
 }
 
 struct NoTransport: HTTPTransport {
