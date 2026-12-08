@@ -15,6 +15,8 @@
 "action.crop" = "Crop";
 "action.crop.hint" = "Drag to choose the area to keep; Return applies, Esc cancels";
 "action.delete" = "Delete";
+"action.exportMarkdown" = "Export Markdown";
+"action.exportMarkdown.hint" = "Export selection as structured Markdown in background";
 "action.hide" = "Hide";
 "action.ok" = "OK";
 "action.open" = "Open";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "Compatible Engine %d";
 "engines.instanceNameLabel" = "Name";
 "engines.locked" = "Saved keys are locked for this session.";
+"engines.markdownCloudVlm" = "Cloud VLM";
+"engines.markdownEngine" = "Markdown Export Engine";
+"engines.markdownLocalServer" = "Local PP-OCRv5_server (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server Ready";
+"engines.markdownServerStatus" = "Server Model Status";
+"engines.markdownVlmProvider" = "VLM Provider";
+"engines.markdownVlmUnconfigured" = "Configure API key for this VLM provider in Analysis above.";
 "engines.mode" = "Mode";
 "engines.modeCompare" = "Compare";
 "engines.modeOrdered" = "Fallback Chain";
@@ -298,6 +307,7 @@
 "history.filter" = "Category";
 "history.kind.color" = "Color";
 "history.kind.insertTranslation" = "Translate and Insert";
+"history.kind.markdownExport" = "Markdown Export";
 "history.kind.screenshotTranslation" = "Screenshot";
 "history.kind.textTranslation" = "Selected Text";
 "history.kind.upload" = "Upload";
@@ -329,7 +339,15 @@
 "imageHost.test" = "Test Upload";
 "language.auto" = "Automatic";
 "language.followSystem" = "Follow System";
+"markdown.export.completedTitle" = "Markdown Export Ready";
+"markdown.export.copy" = "Copy Markdown";
+"markdown.export.processing" = "Exporting Markdown (%d%%)…";
+"markdown.export.queued" = "%d queued";
+"markdown.export.save" = "Save .md";
+"markdown.serverDownload.confirmMessage" = "High-accuracy offline Markdown export requires downloading PP-OCRv5_server ONNX models (~165 MB) from HuggingFace / mirror with SHA-256 verification.";
+"markdown.serverDownload.confirmTitle" = "Download PP-OCRv5_server Models?";
 "menu.about" = "About TransFrame 2";
+"menu.cancelMarkdownExport" = "Cancel Markdown Export";
 "menu.capture.fullScreen" = "Capture Full Screen";
 "menu.capture.region" = "Capture Region";
 "menu.capture.scroll" = "Scrolling Capture";

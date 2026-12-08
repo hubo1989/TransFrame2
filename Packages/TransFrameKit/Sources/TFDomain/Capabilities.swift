@@ -67,6 +67,11 @@ public enum PaddleDownloadState: Sendable, Equatable {
     case failed(String)
 }
 
+public enum ONNXPaddleModelProfile: String, Sendable, Equatable {
+    case mobile
+    case server
+}
+
 public struct PaddleInstallation: Sendable, Equatable {
     public let isInstalled: Bool
     public let version: String?
@@ -76,8 +81,11 @@ public struct PaddleInstallation: Sendable, Equatable {
     public let missingModels: [String]
     public let modelInstallCommand: String?
     public let downloadState: PaddleDownloadState
+    public let missingServerModels: [String]
+    public let serverDownloadState: PaddleDownloadState
 
     public var hasRequiredModels: Bool { missingModels.isEmpty }
+    public var hasRequiredServerModels: Bool { missingServerModels.isEmpty }
     public var isReady: Bool { isInstalled && missingModels.isEmpty }
 
     public init(
@@ -88,7 +96,9 @@ public struct PaddleInstallation: Sendable, Equatable {
         mode: PaddleMode = .fast,
         missingModels: [String] = [],
         modelInstallCommand: String? = nil,
-        downloadState: PaddleDownloadState = .idle
+        downloadState: PaddleDownloadState = .idle,
+        missingServerModels: [String] = [],
+        serverDownloadState: PaddleDownloadState = .idle
     ) {
         self.isInstalled = isInstalled
         self.version = version
@@ -98,6 +108,8 @@ public struct PaddleInstallation: Sendable, Equatable {
         self.missingModels = missingModels
         self.modelInstallCommand = modelInstallCommand
         self.downloadState = downloadState
+        self.missingServerModels = missingServerModels
+        self.serverDownloadState = serverDownloadState
     }
 }
 
@@ -105,6 +117,7 @@ public protocol PaddleInstallationChecking: Sendable {
     func check(executablePath: String?) async -> PaddleInstallation
     func check(settings: PaddleSettings) async -> PaddleInstallation
     func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
+    func downloadServerModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
 }
 
 public extension PaddleInstallationChecking {
@@ -113,6 +126,40 @@ public extension PaddleInstallationChecking {
     }
 
     func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
+    func downloadServerModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
+}
+
+// MARK: - Markdown Export Engine
+
+public struct MarkdownExportResult: Sendable, Equatable {
+    public let markdown: String
+    public let engineID: EngineID
+    public let engineName: String
+    public let duration: Duration
+    public let usedCloud: Bool
+
+    public init(markdown: String, engineID: EngineID, engineName: String, duration: Duration, usedCloud: Bool) {
+        self.markdown = markdown
+        self.engineID = engineID
+        self.engineName = engineName
+        self.duration = duration
+        self.usedCloud = usedCloud
+    }
+}
+
+public protocol MarkdownExportEngine: Sendable {
+    var kind: MarkdownExportEngineKind { get }
+    func exportMarkdown(
+        image: PixelImage,
+        hints: [LanguageCode],
+        settings: SettingsSnapshot,
+        onProgress: @escaping @Sendable (Double, String?) -> Void
+    ) async throws(AppError) -> MarkdownExportResult
+}
+
+public protocol MarkdownExportEngineProviding: Sendable {
+    func engine(for kind: MarkdownExportEngineKind, settings: SettingsSnapshot) -> (any MarkdownExportEngine)?
+    func isLocalServerModelAvailable(customDirectory: String?) -> Bool
 }
 
 // MARK: Translation

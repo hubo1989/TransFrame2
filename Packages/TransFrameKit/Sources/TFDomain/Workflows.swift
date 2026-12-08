@@ -250,10 +250,91 @@ public protocol EngineCatalogProviding: Sendable {
     func benchmarkModels(_ id: EngineID, models: [String], settings: SettingsSnapshot) -> AsyncStream<ModelSpeedResult>
     func paddleStatus(settings: SettingsSnapshot) async -> PaddleInstallation
     func downloadPaddleModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
+    func downloadPaddleServerModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError)
     func generators(settings: SettingsSnapshot) async -> [EngineDescriptor]
     func testUpload(settings: SettingsSnapshot) async throws(AppError) -> UploadReceipt
 }
 
 public extension EngineCatalogProviding {
     func downloadPaddleModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
+    func downloadPaddleServerModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
+}
+
+// MARK: Background Markdown Export (HUBO-25)
+
+public enum BackgroundExportPhase: Sendable, Equatable {
+    case queued
+    case downloadingModels(progress: Double, file: String?)
+    case processing(progress: Double)
+}
+
+public struct BackgroundExportItem: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let engineKind: MarkdownExportEngineKind
+    public let phase: BackgroundExportPhase
+    public let createdAt: Date
+
+    public init(id: UUID = UUID(), engineKind: MarkdownExportEngineKind, phase: BackgroundExportPhase, createdAt: Date = Date()) {
+        self.id = id
+        self.engineKind = engineKind
+        self.phase = phase
+        self.createdAt = createdAt
+    }
+}
+
+public struct CompletedMarkdownExport: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let markdown: String
+    public let engineName: String
+    public let duration: Duration
+    public let createdAt: Date
+    public let suggestedBaseName: String
+
+    public init(
+        id: UUID,
+        markdown: String,
+        engineName: String,
+        duration: Duration,
+        createdAt: Date = Date(),
+        suggestedBaseName: String = "export"
+    ) {
+        self.id = id
+        self.markdown = markdown
+        self.engineName = engineName
+        self.duration = duration
+        self.createdAt = createdAt
+        self.suggestedBaseName = suggestedBaseName
+    }
+}
+
+public struct BackgroundExportQueueSnapshot: Sendable, Equatable {
+    public let active: BackgroundExportItem?
+    public let queuedCount: Int
+    public let lastCompleted: CompletedMarkdownExport?
+    public let lastError: AppError?
+
+    public var isActive: Bool { active != nil || queuedCount > 0 }
+
+    public init(
+        active: BackgroundExportItem? = nil,
+        queuedCount: Int = 0,
+        lastCompleted: CompletedMarkdownExport? = nil,
+        lastError: AppError? = nil
+    ) {
+        self.active = active
+        self.queuedCount = queuedCount
+        self.lastCompleted = lastCompleted
+        self.lastError = lastError
+    }
+}
+
+public protocol BackgroundMarkdownExportWorkflow: Sendable {
+    func enqueue(image: PixelImage, settings: SettingsSnapshot) async -> UUID
+    func cancelCurrent() async
+    func cancelAll() async
+    func dismissCompletion() async
+    func snapshot() async -> BackgroundExportQueueSnapshot
+    func updates() async -> AsyncStream<BackgroundExportQueueSnapshot>
+    func copyMarkdown(_ markdown: String) async throws(AppError)
+    func saveMarkdown(_ item: CompletedMarkdownExport, settings: SettingsSnapshot) async throws(AppError) -> SaveReceipt
 }

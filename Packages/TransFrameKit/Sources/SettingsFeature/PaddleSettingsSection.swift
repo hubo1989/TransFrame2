@@ -2,10 +2,13 @@ import SwiftUI
 import TFDesignSystem
 import TFDomain
 import TFLocalization
+import TFWorkspaceUI
 
 struct PaddleSettingsSection: View {
     @Bindable var model: EnginesModel
     @Environment(Localizer.self) private var l10n
+
+    private static let vlmProviders: [AnalysisProvider] = [.openAI, .claude, .gemini, .local]
 
     var body: some View {
         let s = model.bindings
@@ -33,6 +36,68 @@ struct PaddleSettingsSection: View {
                     showLabel: l10n[.actionShow], hideLabel: l10n[.actionHide])
                 Button(l10n[.actionSave]) { model.saveSecret(current.recognition.paddle.cloudCredential) }
             }
+            Divider()
+            markdownExportSection(s: s, current: current, paddle: paddle)
+        }
+    }
+
+    @ViewBuilder
+    private func markdownExportSection(s: SettingsBindings, current: SettingsSnapshot, paddle: PaddleInstallation) -> some View {
+        Picker(l10n[.enginesMarkdownEngine], selection: s.recognition.markdownEngine) {
+            Text(l10n[.enginesMarkdownLocalServer]).tag(MarkdownExportEngineKind.localServer)
+            Text(l10n[.enginesMarkdownCloudVlm]).tag(MarkdownExportEngineKind.cloudVLM)
+        }
+        switch current.recognition.markdownEngine {
+        case .localServer:
+            LabeledContent(l10n[.enginesMarkdownServerStatus]) {
+                serverStatusView(for: paddle)
+            }
+        case .cloudVLM:
+            Picker(l10n[.enginesMarkdownVlmProvider], selection: s.recognition.markdownVLMProvider) {
+                ForEach(Self.vlmProviders, id: \.self) { provider in
+                    Text(l10n.string(rawKey: "analysis.\(provider.rawValue)")).tag(provider)
+                }
+            }
+            if let config = current.recognition.config(for: current.recognition.markdownVLMProvider),
+               config.locality != .onDevice,
+               (model.secrets[config.credential] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                StatusDot(.warn, label: l10n[.enginesMarkdownVlmUnconfigured])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func serverStatusView(for paddle: PaddleInstallation) -> some View {
+        switch model.paddleServerDownloadState {
+        case .downloading(let progress, let file):
+            VStack(alignment: .trailing, spacing: DS.Space.s1) {
+                StatusDot(.busy, label: l10n.string(.enginesPaddleDownloading, file ?? "PP-OCRv5_server"))
+                ProgressView(value: progress).progressViewStyle(.linear)
+            }
+        case .failed(let reason):
+            VStack(alignment: .trailing, spacing: DS.Space.s1) {
+                StatusDot(.error, label: l10n[.enginesPaddleDownloadFailed], detail: reason)
+                Button(l10n[.actionRetry]) { requestServerModelDownload() }
+            }
+        case .idle:
+            if !paddle.missingServerModels.isEmpty {
+                VStack(alignment: .trailing, spacing: DS.Space.s1) {
+                    StatusDot(
+                        .warn,
+                        label: l10n.string(.enginesPaddleModelsMissing, paddle.missingServerModels.joined(separator: ", ")),
+                        detail: paddle.executablePath
+                    )
+                    Button(l10n[.enginesPaddleDownload]) { requestServerModelDownload() }
+                }
+            } else {
+                StatusDot(.ok, label: l10n[.enginesMarkdownServerReady], detail: paddle.executablePath)
+            }
+        }
+    }
+
+    private func requestServerModelDownload() {
+        if MarkdownExportTrigger.confirmServerModelDownload(localizer: l10n) {
+            model.downloadPaddleServerModels()
         }
     }
 

@@ -265,24 +265,20 @@ final class CaptureController: OverlayViewDelegate {
             return true
         }
         if selection.phase == .selected {
-            if key == "p" { perform(.pin); return true }
-            if key == "t" { perform(.translate); return true }
-            if key.count == 1, let character = key.first, let tool = AnnotationTool.forKey(character) {
-                selectTool(tool)
-                return true
-            }
+            return handleSelectedKey(key)
         }
         return false
     }
 
-    /// `C` copies the HEX color of the frozen pixel under the pointer (CAP-12).
-    private func copyPixelColor() {
-        guard let hex = overlays.lazy.compactMap({ $0.hex(at: self.selection.pointer) }).first else { return }
-        let pasteboard = services.pasteboard, errors = services.errors, message = l10n.string(.feedbackColorCopied, hex)
-        Task {
-            try? await pasteboard.write(.string(hex))
-            errors.toast(ToastModel(message: message), near: nil)
+    private func handleSelectedKey(_ key: String) -> Bool {
+        if key == "p" { perform(.pin); return true }
+        if key == "t" { perform(.translate); return true }
+        if key == "m", toolbarModel.markdownExportEnabled { perform(.exportMarkdown); return true }
+        if key.count == 1, let character = key.first, let tool = AnnotationTool.forKey(character) {
+            selectTool(tool)
+            return true
         }
+        return false
     }
 }
 
@@ -397,7 +393,7 @@ extension CaptureController {
 
     // MARK: Actions (INP-01…INP-14)
 
-    enum Action { case copy, save, pin, upload, recognize, translate, smartMosaic, beautify, cancel, scroll, tool(AnnotationTool) }
+    enum Action { case copy, save, pin, upload, recognize, translate, exportMarkdown, smartMosaic, beautify, cancel, scroll, tool(AnnotationTool) }
 
     func perform(_ action: Action) {
         if case .cancel = action { cancel(); return }
@@ -437,6 +433,7 @@ extension CaptureController {
             }
         case .recognize: blockDetection.cancel(); openDrawer { $0.recognize() }
         case .translate: blockDetection.cancel(); openDrawer { $0.translate() }
+        case .exportMarkdown: triggerMarkdownExport()
         case .smartMosaic:
             run(finishes: false, retry: .smartMosaic) { id in
                 self.toolbarModel.scanning = true
@@ -457,7 +454,7 @@ extension CaptureController {
         }
     }
 
-    private func run(finishes: Bool = true, retry action: Action? = nil, _ body: @escaping (SessionID) async throws -> Void) {
+    func run(finishes: Bool = true, retry action: Action? = nil, _ body: @escaping (SessionID) async throws -> Void) {
         busy = true
         Task {
             defer { busy = false }
@@ -514,6 +511,7 @@ extension CaptureController {
         let panel = KeyPanel(above: windows.first?.level ?? .floating)
         toolbarModel.uploadEnabled = services.settings.imageHost.provider != nil
         toolbarModel.pipelineEnabled = services.pipeline != nil
+        toolbarModel.markdownExportEnabled = services.markdownExport != nil
         toolbarModel.scrollEnabled = deps.scroll != nil
         toolbarModel.onResize = { [weak self] size in
             guard let self, self.toolbarSize != size else { return }
@@ -562,7 +560,7 @@ extension CaptureController {
         finish()
     }
 
-    private func finish() {
+    func finish() {
         guard !finished else { return }
         finished = true
         preRun.cancel()

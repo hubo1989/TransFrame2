@@ -214,6 +214,11 @@ public struct ModelEndpointConfig: Sendable, Codable, Equatable, Hashable {
     public var locality: EngineLocality { EngineLocality.classify(host: host) }
 }
 
+public enum MarkdownExportEngineKind: String, Sendable, Codable, CaseIterable, Hashable {
+    case localServer
+    case cloudVLM
+}
+
 public struct RecognitionSettings: Sendable, Codable, Equatable {
     public var schemaVersion = 1
     /// Engine used by the "Recognize" action (N-11): Vision or PaddleOCR.
@@ -221,6 +226,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
     public var paddle = PaddleSettings()
     public var analysisProvider: AnalysisProvider = .vision
     public var analysisConfigs: [AnalysisProvider: ModelEndpointConfig] = RecognitionSettings.defaultAnalysisConfigs
+    public var markdownEngine: MarkdownExportEngineKind = .localServer
+    public var markdownVLMProvider: AnalysisProvider = .openAI
 
     public init() {}
 
@@ -237,7 +244,9 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         analysisConfigs[provider] ?? Self.defaultAnalysisConfigs[provider]
     }
 
-    private enum CodingKeys: String, CodingKey { case schemaVersion, ocrEngine, paddle, analysisProvider, analysisConfigs }
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, ocrEngine, paddle, analysisProvider, analysisConfigs, markdownEngine, markdownVLMProvider
+    }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = RecognitionSettings()
@@ -249,6 +258,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         var configs = d.analysisConfigs
         for (k, v) in stored { if let p = AnalysisProvider(rawValue: k) { configs[p] = v } }
         analysisConfigs = configs
+        markdownEngine = c.value(.markdownEngine, default: d.markdownEngine)
+        markdownVLMProvider = c.value(.markdownVLMProvider, default: d.markdownVLMProvider)
     }
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -257,6 +268,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         try c.encode(paddle, forKey: .paddle)
         try c.encode(analysisProvider, forKey: .analysisProvider)
         try c.encode(Dictionary(uniqueKeysWithValues: analysisConfigs.map { ($0.key.rawValue, $0.value) }), forKey: .analysisConfigs)
+        try c.encode(markdownEngine, forKey: .markdownEngine)
+        try c.encode(markdownVLMProvider, forKey: .markdownVLMProvider)
     }
 }
 

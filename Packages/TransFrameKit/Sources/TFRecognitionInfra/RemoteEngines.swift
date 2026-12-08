@@ -140,17 +140,24 @@ public struct PaddleInstallationService: PaddleInstallationChecking {
     }
 
     public func check(settings: PaddleSettings) async -> PaddleInstallation {
-        let missing = modelStore.missingModels(in: settings.modelDirectory)
-        let downloadState = await modelStore.currentState()
+        let missing = modelStore.missingModels(profile: .mobile, in: settings.modelDirectory)
+        let downloadState = await modelStore.currentState(profile: .mobile)
+        let missingServer = modelStore.missingModels(profile: .server, in: settings.modelDirectory)
+        let serverDownloadState = await modelStore.currentState(profile: .server)
         return PaddleInstallation(
             isInstalled: true, version: "PP-OCRv5_mobile (ONNX)", executablePath: modelStore.directory.path,
             installCommand: Self.installCommand, mode: settings.mode, missingModels: missing,
-            modelInstallCommand: nil, downloadState: downloadState
+            modelInstallCommand: nil, downloadState: downloadState,
+            missingServerModels: missingServer, serverDownloadState: serverDownloadState
         )
     }
 
     public func downloadModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {
-        _ = try await modelStore.ensureModels(customDirectory: settings.modelDirectory, onProgress: onProgress)
+        _ = try await modelStore.ensureModels(profile: .mobile, customDirectory: settings.modelDirectory, onProgress: onProgress)
+    }
+
+    public func downloadServerModels(settings: PaddleSettings, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {
+        _ = try await modelStore.ensureModels(profile: .server, customDirectory: settings.modelDirectory, onProgress: onProgress)
     }
 }
 

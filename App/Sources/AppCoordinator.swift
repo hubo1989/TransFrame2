@@ -14,6 +14,7 @@ final class AppCoordinator: AppRouting {
     var pinCount: Int { features?.pins.count ?? 0 }
     private var registeredShortcuts: ShortcutSettings?
     var onPrepareCaptureOCR: (@MainActor () -> Void)?
+    var onCancelMarkdownExport: (@MainActor () -> Void)?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -194,6 +195,7 @@ final class AppCoordinator: AppRouting {
         case .openOnboarding: features.onboarding.show {}
         case .openAbout: features.about.show()
         case .checkForUpdates: checkForUpdates()
+        case .cancelMarkdownExport: onCancelMarkdownExport?()
         case .quit:
             services.hotkeys.unregisterAllNow()
             NSApp.terminate(nil)
