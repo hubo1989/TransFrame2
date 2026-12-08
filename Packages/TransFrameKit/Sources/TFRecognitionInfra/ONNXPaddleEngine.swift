@@ -2,22 +2,161 @@ import Accelerate
 import CONNXOCR
 import CoreGraphics
 import Foundation
+import ImageIO
+import os
 import TFDomain
 
 private final class ONNXSessionBox {
-    let handle: OpaquePointer
-    init(_ handle: OpaquePointer) { self.handle = handle }
-    deinit { connx_ocr_destroy(handle) }
+    let handle: OpaquePointer?
+    private let onDestroy: (@Sendable () -> Void)?
+
+    init(_ handle: OpaquePointer) {
+        self.handle = handle
+        self.onDestroy = nil
+    }
+
+    init(onDestroy: @escaping @Sendable () -> Void) {
+        self.handle = nil
+        self.onDestroy = onDestroy
+    }
+
+    deinit {
+        if let handle { connx_ocr_destroy(handle) }
+        onDestroy?()
+    }
 }
 
 public actor ONNXPaddleRuntime {
+    public static let defaultIdleTimeout: Duration = .seconds(12 * 60)
+    public static let defaultRecBatchSize = 12
+    public static var defaultIntraThreads: Int {
+        max(2, min(6, ProcessInfo.processInfo.activeProcessorCount))
+    }
+
+    struct TestHooks: Sendable {
+        let onCreate: @Sendable (ONNXPaddleModelPaths, Int32) throws(AppError) -> Void
+        let onWarmup: @Sendable () async throws(AppError) -> Void
+        let onRecognize: @Sendable (CGImage) async throws(AppError) -> RawRecognition
+        let onDestroy: @Sendable () -> Void
+    }
+
+    enum Backend: Sendable {
+        case native
+        case test(TestHooks)
+    }
+
+    private static let logger = Logger(subsystem: "com.transframe.v2", category: "recognition")
+
     private var session: ONNXSessionBox?
     private var loadedPaths: ONNXPaddleModelPaths?
+    private var isWarmedUp = false
+    private var initWaiters: [UUID: AsyncStream<Void>.Continuation]?
+    private var activeRequests = 0
+    private var activityToken: UInt64 = 0
+    private var idleTask: Task<Void, Never>?
 
-    public init() {}
+    private let idleTimeout: Duration?
+    private let intraThreads: Int
+    private let recBatchSize: Int
+    private let backend: Backend
 
-    public func recognize(_ image: CGImage, paths: ONNXPaddleModelPaths) throws(AppError) -> RawRecognition {
-        let handle = try ensureSession(paths: paths)
+    private(set) var sessionCreateCount = 0
+    private(set) var warmupCount = 0
+    private(set) var releaseCount = 0
+
+    var hasActiveSession: Bool { session != nil }
+
+    public init(
+        idleTimeout: Duration? = ONNXPaddleRuntime.defaultIdleTimeout,
+        intraThreads: Int = ONNXPaddleRuntime.defaultIntraThreads,
+        recBatchSize: Int = ONNXPaddleRuntime.defaultRecBatchSize
+    ) {
+        self.idleTimeout = idleTimeout
+        self.intraThreads = max(2, min(6, intraThreads))
+        self.recBatchSize = max(1, recBatchSize)
+        self.backend = .native
+    }
+
+    init(
+        idleTimeout: Duration? = ONNXPaddleRuntime.defaultIdleTimeout,
+        intraThreads: Int = ONNXPaddleRuntime.defaultIntraThreads,
+        recBatchSize: Int = ONNXPaddleRuntime.defaultRecBatchSize,
+        testHooks: TestHooks
+    ) {
+        self.idleTimeout = idleTimeout
+        self.intraThreads = max(2, min(6, intraThreads))
+        self.recBatchSize = max(1, recBatchSize)
+        self.backend = .test(testHooks)
+    }
+
+    /// Give an immediate user action at launch the first 100 ms to claim the runtime before synthetic warmup.
+    public func prepareAtLaunch(paths: ONNXPaddleModelPaths) async throws(AppError) {
+        do { try await Task.sleep(for: .milliseconds(100)) } catch { throw .cancelled }
+        try await prepare(paths: paths)
+    }
+
+    /// Warm up the ONNX Runtime session in the background; coalesces concurrent preparation and recognition calls.
+    public func prepare(paths: ONNXPaddleModelPaths) async throws(AppError) {
+        guard try await claimInitialization(paths: paths) else { return }
+        defer { releaseInitWaiters() }
+
+        activeRequests += 1
+        defer {
+            activeRequests -= 1
+            scheduleIdleRelease()
+        }
+
+        _ = try ensureSession(paths: paths)
+        if !isWarmedUp {
+            try await runWarmup(paths: paths)
+            isWarmedUp = true
+            warmupCount += 1
+        }
+    }
+
+    /// Release the underlying `OrtSession` immediately to reclaim resident memory.
+    public func releaseSession() {
+        idleTask?.cancel()
+        idleTask = nil
+        guard session != nil else { return }
+        session = nil
+        loadedPaths = nil
+        isWarmedUp = false
+        releaseCount += 1
+        Self.logger.info("Released idle ONNX PaddleOCR session (releases=\(self.releaseCount))")
+    }
+
+    public func recognize(_ image: CGImage, paths: ONNXPaddleModelPaths) async throws(AppError) -> RawRecognition {
+        let needsInit = try await claimInitialization(paths: paths)
+        if needsInit {
+            defer { releaseInitWaiters() }
+            return try await performRecognize(image, paths: paths)
+        }
+        return try await performRecognize(image, paths: paths)
+    }
+
+    private func performRecognize(_ image: CGImage, paths: ONNXPaddleModelPaths) async throws(AppError) -> RawRecognition {
+        activeRequests += 1
+        defer {
+            activeRequests -= 1
+            scheduleIdleRelease()
+        }
+
+        switch backend {
+        case .test(let hooks):
+            _ = try ensureSession(paths: paths)
+            let result = try await hooks.onRecognize(image)
+            isWarmedUp = true
+            return result
+        case .native:
+            let handle = try ensureSession(paths: paths)
+            let result = try runNativeRecognize(image, handle: handle)
+            isWarmedUp = true
+            return result
+        }
+    }
+
+    private func runNativeRecognize(_ image: CGImage, handle: OpaquePointer) throws(AppError) -> RawRecognition {
         let origW = image.width
         let origH = image.height
         guard origW > 0, origH > 0 else { throw .recognition(.imageUnreadable) }
@@ -44,6 +183,82 @@ public actor ONNXPaddleRuntime {
             ))
         }
         return RawRecognition(observations: observations, sent: .nothing)
+    }
+
+    private func runWarmup(paths: ONNXPaddleModelPaths) async throws(AppError) {
+        switch backend {
+        case .test(let hooks):
+            try await hooks.onWarmup()
+        case .native:
+            let handle = try ensureSession(paths: paths)
+            let sample = try Self.warmupSample()
+            _ = try runNativeRecognize(sample, handle: handle)
+        }
+    }
+
+    private func claimInitialization(paths: ONNXPaddleModelPaths) async throws(AppError) -> Bool {
+        while initWaiters != nil {
+            guard !Task.isCancelled else { throw .cancelled }
+            let id = UUID()
+            let (stream, continuation) = AsyncStream<Void>.makeStream()
+            initWaiters?[id] = continuation
+            var iterator = stream.makeAsyncIterator()
+            _ = await iterator.next()
+            initWaiters?[id] = nil
+        }
+        guard !Task.isCancelled else { throw .cancelled }
+        if session != nil, loadedPaths == paths, isWarmedUp {
+            return false
+        }
+        initWaiters = [:]
+        return true
+    }
+
+    private func releaseInitWaiters() {
+        initWaiters?.values.forEach { $0.finish() }
+        initWaiters = nil
+    }
+
+    private func scheduleIdleRelease() {
+        activityToken &+= 1
+        idleTask?.cancel()
+        idleTask = nil
+        guard session != nil, activeRequests == 0, let idleTimeout else { return }
+        let expectedToken = activityToken
+        idleTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: idleTimeout)
+            } catch {
+                return
+            }
+            await self?.releaseIfIdle(expectedToken: expectedToken)
+        }
+    }
+
+    private func releaseIfIdle(expectedToken: UInt64) {
+        guard expectedToken == activityToken, activeRequests == 0, session != nil else { return }
+        releaseSession()
+    }
+
+    private static func warmupSample() throws(AppError) -> CGImage {
+        if let url = Bundle.module.url(forResource: "VisionPreparation", withExtension: "png"),
+           let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            return image
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil, width: 160, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else {
+            throw .recognition(.imageUnreadable)
+        }
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 160, height: 48))
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(x: 16, y: 14, width: 24, height: 20))
+        guard let fallback = ctx.makeImage() else { throw .recognition(.imageUnreadable) }
+        return fallback
     }
 
     private struct CropItem {
@@ -129,7 +344,7 @@ public actor ONNXPaddleRuntime {
         items: [CropItem]
     ) throws(AppError) -> [(text: String, confidence: Float)?] {
         let sortedIndices = items.indices.sorted { items[$0].recWidth < items[$1].recWidth }
-        let batchSize = 12
+        let batchSize = recBatchSize
         var recognized = [(text: String, confidence: Float)?](repeating: nil, count: items.count)
 
         for start in stride(from: 0, to: sortedIndices.count, by: batchSize) {
@@ -169,13 +384,27 @@ public actor ONNXPaddleRuntime {
     }
 
     private func ensureSession(paths: ONNXPaddleModelPaths) throws(AppError) -> OpaquePointer {
-        if let session, loadedPaths == paths {
-            return session.handle
+        if let session, loadedPaths == paths, let handle = session.handle {
+            return handle
+        }
+        if case .test(let hooks) = backend {
+            if session == nil || loadedPaths != paths {
+                session = nil
+                loadedPaths = nil
+                isWarmedUp = false
+                try hooks.onCreate(paths, Int32(intraThreads))
+                session = ONNXSessionBox(onDestroy: hooks.onDestroy)
+                loadedPaths = paths
+                sessionCreateCount += 1
+            }
+            // Placeholder pointer is never dereferenced in `.test` mode.
+            return OpaquePointer(bitPattern: 1)!
         }
         self.session = nil
         self.loadedPaths = nil
+        self.isWarmedUp = false
         var errPtr: UnsafeMutablePointer<CChar>?
-        let threads = Int32(max(2, min(8, ProcessInfo.processInfo.activeProcessorCount)))
+        let threads = Int32(intraThreads)
         let created = connx_ocr_create(paths.detModelPath, paths.recModelPath, paths.keysPath, threads, &errPtr)
         defer { if let errPtr { connx_ocr_free_string(errPtr) } }
         guard let created else {
@@ -184,6 +413,7 @@ public actor ONNXPaddleRuntime {
         }
         self.session = ONNXSessionBox(created)
         self.loadedPaths = paths
+        self.sessionCreateCount += 1
         return created
     }
 

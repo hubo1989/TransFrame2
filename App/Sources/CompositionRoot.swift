@@ -53,15 +53,37 @@ final class CompositionRoot {
     let files = FileExporter()
     let sessions = DocumentSessionStore(composer: FrameComposer())
     private let visionPreparation = VisionTextPreparation()
+    private let paddleModelStore = ONNXPaddleModelStore()
+    private let onnxPaddleRuntime = ONNXPaddleRuntime()
 
     func prepareScreenshotOCR() async {
-        guard settings.recognition.ocrEngine == .visionText || settings.recognition.analysisProvider == .vision else { return }
+        if settings.recognition.ocrEngine == .visionText || settings.recognition.analysisProvider == .vision {
+            let start = ContinuousClock.now
+            do {
+                try await visionPreparation.prepareAtLaunch(hints: settings.languages.capture.source.map { [$0] } ?? [])
+                performance.record(PerformanceSample(budget: "vision-preparation", duration: .now - start, engine: EngineID.visionText.raw))
+            } catch {
+                if !Task.isCancelled { logger.log(.error, category: "recognition", "Vision text preparation failed") }
+            }
+        }
+        await preparePaddleOCR(atLaunch: true)
+    }
+
+    func preparePaddleOCR(atLaunch: Bool = false) async {
+        guard settings.recognition.ocrEngine == .paddleLocal || settings.recognition.analysisProvider == .paddle else { return }
+        let customDir = settings.recognition.paddle.modelDirectory
+        guard paddleModelStore.missingModels(in: customDir).isEmpty else { return }
         let start = ContinuousClock.now
         do {
-            try await visionPreparation.prepareAtLaunch(hints: settings.languages.capture.source.map { [$0] } ?? [])
-            performance.record(PerformanceSample(budget: "vision-preparation", duration: .now - start, engine: EngineID.visionText.raw))
+            let paths = try await paddleModelStore.ensureModels(customDirectory: customDir, onProgress: { _ in })
+            if atLaunch {
+                try await onnxPaddleRuntime.prepareAtLaunch(paths: paths)
+            } else {
+                try await onnxPaddleRuntime.prepare(paths: paths)
+            }
+            performance.record(PerformanceSample(budget: "paddle-preparation", duration: .now - start, engine: EngineID.paddleLocal.raw))
         } catch {
-            if !Task.isCancelled { logger.log(.error, category: "recognition", "Vision text preparation failed") }
+            if !Task.isCancelled { logger.log(.error, category: "recognition", "ONNX PaddleOCR preparation failed") }
         }
     }
 
@@ -80,6 +102,10 @@ final class CompositionRoot {
 
         let coordinator = AppCoordinator(environment: environment)
         self.coordinator = coordinator
+        coordinator.onPrepareCaptureOCR = { [weak self] in
+            guard let self else { return }
+            Task(priority: .utility) { await self.preparePaddleOCR(atLaunch: false) }
+        }
 
         let features = makeFeatures(makePipelines())
         errors.attach(router: coordinator)
@@ -121,8 +147,6 @@ final class CompositionRoot {
         )
         let colorPick = ColorPickService(sampler: ScreenColorSampler(), pasteboard: pasteboard, history: history)
         let capture = CaptureService(snapshotter: snapshotter, blocks: LocalContentBlockDetector(), performance: performance)
-        let paddleModelStore = ONNXPaddleModelStore()
-        let onnxPaddleRuntime = ONNXPaddleRuntime()
         let recognitionEngines = RecognitionEngineFactory(
             transport: transport, secrets: secrets, preparation: visionPreparation,
             paddleModelStore: paddleModelStore, onnxPaddleRuntime: onnxPaddleRuntime
