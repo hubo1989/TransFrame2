@@ -26,6 +26,16 @@ history.
 
 Builds are signed with a Developer ID and notarized. Updates arrive through Sparkle (menu bar › About › Check for Updates).
 
+## Screenshots
+
+| 1:1 Side-by-Side Results Drawer & Timing | Scanning Light Effect During OCR |
+|---|---|
+| ![1:1 results drawer with recognition duration](Docs/assets/results-drawer-1to1.png) | ![Scanning light effect over selected capture region](Docs/assets/scan-effect.png) |
+
+| Native ONNX PaddleOCR & Markdown Export Settings | Background Markdown Export Banner |
+|---|---|
+| ![Engine settings for PP-OCRv5_mobile and PP-OCRv5_server ONNX](Docs/assets/settings-paddle-onnx.png) | ![Floating corner banner for background Markdown export](Docs/assets/markdown-export-banner.png) |
+
 ## What it does
 
 ### Capture
@@ -121,6 +131,45 @@ Debug builds use the bundle ID `com.transframe.v2.dev`, so they never touch an i
 permissions across rebuilds, sign the Debug build with your Apple Development identity: `Scripts/dev-sign.sh`.
 
 Tests and quality gates are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Architecture (CodeGraph)
+
+Indexed with CodeGraph (`201 files`, `7,579 nodes`, `18,621 edges` across `App/` and `Packages/TransFrameKit`). Module dependency directions are enforced in CI by `Scripts/check-deps.sh` (SPEC §01 §2.1).
+
+```mermaid
+flowchart TB
+  App["App (164 nodes)\nCompositionRoot · AppCoordinator · AppDelegate"]
+
+  subgraph Features["Feature Modules (10 targets · 1,079 nodes)"]
+    F1["CaptureFeature (347) · SettingsFeature (269)\nEditorFeature (92) · HistoryFeature (87) · PinFeature (73)\nOnboarding · MenuBar · TextTranslation · About · Color"]
+  end
+
+  subgraph UI["Shared UI & L10n (3 targets · 1,464 nodes)"]
+    U1["TFWorkspaceUI (494)\nTFDesignSystem (332) · TFLocalization (638)"]
+  end
+
+  subgraph Pipelines["Workflows & Pipelines (643 nodes)"]
+    P1["TFPipelines\nSessionStore · RenderPlanner · Recognition · Translation\nBackgroundMarkdownExport · PrivacyGuard · ScrollCapture"]
+  end
+
+  subgraph Infra["Infrastructure Adapters (9 targets · 842 nodes)"]
+    I1["TFRecognitionInfra (299) · TFPersistenceInfra (115)\nTFSystemInfra (112) · TFTranslationInfra (90) · TFRenderInfra (89)\nTFNetworkInfra (55) · TFCaptureInfra (34) · TFAIInfra (28) · TFUploadInfra (20)"]
+  end
+
+  Native["CONNXOCR + onnxruntime.xcframework (40 nodes)\nIn-process C++ DBNet / CTC · arm64 + x86_64"]
+  Domain["TFDomain (1,698 nodes)\nModels · Protocols · GeometricMarkdownBuilder · Errors"]
+
+  App -->|"wires (45 edges)"| Features
+  App -->|"wires (40 edges)"| UI
+  App -->|"wires (46 edges)"| Pipelines
+  App -->|"wires (70 edges)"| Infra
+  Features -->|"451 edges"| UI
+  Features -->|"347 edges"| Domain
+  UI -->|"166 edges"| Domain
+  Pipelines -->|"481 edges"| Domain
+  Infra -->|"448 edges"| Domain
+  Infra -->|"11 edges"| Native
+```
 
 ## Project layout
 

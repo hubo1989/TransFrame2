@@ -23,6 +23,16 @@ TransFrame 2 是一款菜单栏应用：按下快捷键的瞬间冻结屏幕，�
 
 安装包使用 Developer ID 签名并经过 Apple 公证。更新通过 Sparkle 推送（关于窗口 › 检查更新…）。
 
+## 实机界面截图
+
+| 1:1 贴边结果抽屉与识别耗时 | 识别中扫描光效动画 |
+|---|---|
+| ![1:1 贴边结果抽屉与识别耗时](Docs/assets/results-drawer-1to1.png) | ![选区识别扫描光效](Docs/assets/scan-effect.png) |
+
+| 原生 ONNX PaddleOCR 与 Markdown 导出设置 | 后台 Markdown 导出悬浮进度/完成横幅 |
+|---|---|
+| ![PP-OCRv5_mobile 与 PP-OCRv5_server ONNX 设置页](Docs/assets/settings-paddle-onnx.png) | ![后台 Markdown 导出悬浮横幅](Docs/assets/markdown-export-banner.png) |
+
 ## 功能
 
 ### 截图
@@ -111,6 +121,45 @@ Debug 版的 bundle ID 是 `com.transframe.v2.dev`，不会影响已安装的正
 用你的 Apple Development 身份签名 Debug 版：`Scripts/dev-sign.sh`。
 
 测试与质量门禁见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 架构图（CodeGraph）
+
+基于 CodeGraph 对当前代码库的索引统计（`201` 个文件、`7,579` 个符号节点、`18,621` 条依赖与调用边），各层依赖方向由 CI 门禁 `Scripts/check-deps.sh` 强制约束（SPEC §01 §2.1）：
+
+```mermaid
+flowchart TB
+  App["App（164 节点）\nCompositionRoot · AppCoordinator · AppDelegate"]
+
+  subgraph Features["业务功能层（10 个模块 · 1,079 节点）"]
+    F1["CaptureFeature (347) · SettingsFeature (269)\nEditorFeature (92) · HistoryFeature (87) · PinFeature (73)\nOnboarding · MenuBar · TextTranslation · About · Color"]
+  end
+
+  subgraph UI["共享 UI 与多语言（3 个模块 · 1,464 节点）"]
+    U1["TFWorkspaceUI (494)\nTFDesignSystem (332) · TFLocalization (638)"]
+  end
+
+  subgraph Pipelines["工作流与管线层（643 节点）"]
+    P1["TFPipelines\nSessionStore · RenderPlanner · Recognition · Translation\nBackgroundMarkdownExport · PrivacyGuard · ScrollCapture"]
+  end
+
+  subgraph Infra["基础设施适配层（9 个模块 · 842 节点）"]
+    I1["TFRecognitionInfra (299) · TFPersistenceInfra (115)\nTFSystemInfra (112) · TFTranslationInfra (90) · TFRenderInfra (89)\nTFNetworkInfra (55) · TFCaptureInfra (34) · TFAIInfra (28) · TFUploadInfra (20)"]
+  end
+
+  Native["CONNXOCR + onnxruntime.xcframework（40 节点）\n进程内 C++ DBNet / CTC · arm64 + x86_64"]
+  Domain["TFDomain（1,698 节点）\n纯 Swift 领域模型 · 协议 · GeometricMarkdownBuilder · 错误定义"]
+
+  App -->|"装配 (45 边)"| Features
+  App -->|"装配 (40 边)"| UI
+  App -->|"装配 (46 边)"| Pipelines
+  App -->|"装配 (70 边)"| Infra
+  Features -->|"451 边"| UI
+  Features -->|"347 边"| Domain
+  UI -->|"166 边"| Domain
+  Pipelines -->|"481 边"| Domain
+  Infra -->|"448 边"| Domain
+  Infra -->|"11 边"| Native
+```
 
 ## 许可证
 
