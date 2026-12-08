@@ -145,6 +145,10 @@ public struct EngineCatalogService: EngineCatalogProviding {
         try await paddle.downloadModels(settings: settings.recognition.paddle, onProgress: onProgress)
     }
 
+    public func downloadPaddleServerModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {
+        try await paddle.downloadServerModels(settings: settings.recognition.paddle, onProgress: onProgress)
+    }
+
     public func generators(settings: SettingsSnapshot) async -> [EngineDescriptor] {
         await generators?.availableGenerators(settings: settings) ?? []
     }

@@ -20,11 +20,15 @@ public struct WorkspaceServices {
     public let errors: any ErrorPresenting
     public let router: any AppRouting
     public let performance: any PerformanceRecording
+    public let markdownExport: (any BackgroundMarkdownExportWorkflow)?
+    public let isLocalMarkdownModelAvailable: (@Sendable (String?) -> Bool)?
 
     public init(
         sessions: any SessionManaging, render: any RenderWorkflow, export: any ExportWorkflow, pipeline: (any DocumentPipelineWorkflow)?,
         glossary: (any GlossaryWorkflow)?, colorPick: any ColorPickWorkflow, pasteboard: any PasteboardAccessing, settings: any SettingsProviding,
-        localizer: Localizer, errors: any ErrorPresenting, router: any AppRouting, performance: any PerformanceRecording
+        localizer: Localizer, errors: any ErrorPresenting, router: any AppRouting, performance: any PerformanceRecording,
+        markdownExport: (any BackgroundMarkdownExportWorkflow)? = nil,
+        isLocalMarkdownModelAvailable: (@Sendable (String?) -> Bool)? = nil
     ) {
         self.sessions = sessions
         self.render = render
@@ -38,6 +42,8 @@ public struct WorkspaceServices {
         self.errors = errors
         self.router = router
         self.performance = performance
+        self.markdownExport = markdownExport
+        self.isLocalMarkdownModelAvailable = isLocalMarkdownModelAvailable
     }
 
     /// The scan stays up at least this long, so a fast detection still reads as a scan instead of a flash.
@@ -182,6 +188,21 @@ public final class ResultsModel {
     public func restoreExcluded(_ segment: SegmentID) {
         let pipeline = services.pipeline, id = sessionID
         Task { try? await pipeline?.restoreExcluded(segment, in: id) }
+    }
+
+    public var canExportMarkdown: Bool { services.markdownExport != nil && session != nil }
+
+    public func exportMarkdown() {
+        guard canExportMarkdown else { return }
+        let id = sessionID, services = services
+        Task {
+            do {
+                let image = try await services.render.image(for: id, purpose: .analysisInput(.safe))
+                await MarkdownExportTrigger.enqueue(image: image, services: services)
+            } catch {
+                services.errors.present(AppError.from(error), near: nil)
+            }
+        }
     }
 
     private func refreshActions() {

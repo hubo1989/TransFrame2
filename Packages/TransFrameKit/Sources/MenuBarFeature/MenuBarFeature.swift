@@ -44,11 +44,22 @@ public struct MenuItemModel: Equatable {
     public var route: AppRoute? { if case .action(let route) = kind { route } else { nil } }
 }
 
+public struct BackgroundExportMenuStatus: Equatable, Sendable {
+    public let statusText: String
+    public let canCancel: Bool
+
+    public init(statusText: String, canCancel: Bool = true) {
+        self.statusText = statusText
+        self.canCancel = canCancel
+    }
+}
+
 public enum MenuBuilder {
     /// Builds the native menu model from the current shortcuts, language and pin count.
     @MainActor
     public static func build(
-        shortcuts: ShortcutSettings, pinCount: Int, localizer l: Localizer, polishEnabled: Bool? = nil
+        shortcuts: ShortcutSettings, pinCount: Int, localizer l: Localizer, polishEnabled: Bool? = nil,
+        backgroundExport: BackgroundExportMenuStatus? = nil
     ) -> [MenuItemModel] {
         let pins: [MenuItemModel] = [
             MenuItemModel(title: l[.menuPinsRestoreInteractions], kind: .action(.restorePinInteractions), isEnabled: pinCount > 0),
@@ -93,6 +104,14 @@ public enum MenuBuilder {
         if let polishEnabled, let index = items.firstIndex(where: { $0.route == .translateAndInsert }) {
             items.insert(MenuItemModel(title: l[.menuPolishSelection], kind: .action(.polishSelection), isEnabled: polishEnabled), at: index + 1)
         }
+        if let backgroundExport {
+            var prefix: [MenuItemModel] = [MenuItemModel(title: backgroundExport.statusText, kind: .info)]
+            if backgroundExport.canCancel {
+                prefix.append(MenuItemModel(title: l[.menuCancelMarkdownExport], kind: .action(.cancelMarkdownExport)))
+            }
+            prefix.append(.separator)
+            items.insert(contentsOf: prefix, at: 0)
+        }
         return items
     }
 }
@@ -103,6 +122,11 @@ public enum MenuBuilder {
 public protocol MenuBarCoordinating: AnyObject {
     func install()
     func rebuild()
+    func updateBackgroundExport(_ status: BackgroundExportMenuStatus?)
+}
+
+public extension MenuBarCoordinating {
+    func updateBackgroundExport(_ status: BackgroundExportMenuStatus?) {}
 }
 
 /// Owns the status item and its native menu (D14). The menu is rebuilt every time it opens, so
@@ -116,6 +140,7 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
     private let image: NSImage?
     private let canPolish: ((SettingsSnapshot) async -> Bool)?
     private var polishEnabled = false
+    private var backgroundExportStatus: BackgroundExportMenuStatus?
     private var polishTask: Task<Void, Never>?
     private var statusItem: NSStatusItem?
     private let menu = NSMenu()
@@ -160,12 +185,31 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
         }
     }
 
+    public func updateBackgroundExport(_ status: BackgroundExportMenuStatus?) {
+        guard backgroundExportStatus != status else { return }
+        backgroundExportStatus = status
+        if let status {
+            statusItem?.button?.image = NSImage(systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: localizer[.appName])
+            statusItem?.button?.image?.isTemplate = true
+            statusItem?.button?.toolTip = status.statusText
+        } else {
+            statusItem?.button?.image = image
+            statusItem?.button?.image?.isTemplate = true
+            statusItem?.button?.toolTip = localizer[.appName]
+        }
+        rebuild()
+    }
+
     public func rebuild() {
         currentModel = MenuBuilder.build(
-            shortcuts: settings.shortcuts, pinCount: pinCount(), localizer: localizer, polishEnabled: canPolish.map { _ in polishEnabled }
+            shortcuts: settings.shortcuts, pinCount: pinCount(), localizer: localizer,
+            polishEnabled: canPolish.map { _ in polishEnabled },
+            backgroundExport: backgroundExportStatus
         )
         statusItem?.button?.setAccessibilityLabel(localizer[.appName])
-        statusItem?.button?.toolTip = localizer[.appName]
+        if backgroundExportStatus == nil {
+            statusItem?.button?.toolTip = localizer[.appName]
+        }
         menu.removeAllItems()
         for model in currentModel { menu.addItem(makeItem(model)) }
     }

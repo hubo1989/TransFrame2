@@ -3,10 +3,10 @@ import Foundation
 // MARK: - History (SPEC §02 §14.1)
 
 public enum HistoryKind: String, Sendable, Codable, CaseIterable, Hashable {
-    case screenshotTranslation, textTranslation, insertTranslation, color, upload
+    case screenshotTranslation, textTranslation, insertTranslation, color, upload, markdownExport
 
     /// Categories shown in the translation history window (colors have their own window).
-    public static let translationKinds: [HistoryKind] = [.screenshotTranslation, .textTranslation, .insertTranslation, .upload]
+    public static let translationKinds: [HistoryKind] = [.screenshotTranslation, .textTranslation, .insertTranslation, .upload, .markdownExport]
 }
 
 public struct HistoryEntry: Sendable, Codable, Identifiable, Equatable, Hashable {

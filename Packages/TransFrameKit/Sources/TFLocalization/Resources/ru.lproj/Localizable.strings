@@ -15,6 +15,8 @@
 "action.crop" = "Обрезать";
 "action.crop.hint" = "Выделите область, которую нужно оставить; Return — применить, Esc — отмена";
 "action.delete" = "Удалить";
+"action.exportMarkdown" = "Экспорт в Markdown";
+"action.exportMarkdown.hint" = "Экспортировать выделение в структурированный Markdown в фоне";
 "action.hide" = "Скрыть";
 "action.ok" = "ОК";
 "action.open" = "Открыть";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "Совместимый движок %d";
 "engines.instanceNameLabel" = "Название";
 "engines.locked" = "Сохранённые ключи заблокированы для этого сеанса.";
+"engines.markdownCloudVlm" = "Облачный VLM";
+"engines.markdownEngine" = "Движок экспорта Markdown";
+"engines.markdownLocalServer" = "Локальный PP-OCRv5_server (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server готов";
+"engines.markdownServerStatus" = "Статус модели";
+"engines.markdownVlmProvider" = "Провайдер VLM";
+"engines.markdownVlmUnconfigured" = "Настройте API-ключ для этого VLM-провайдера в разделе анализа выше.";
 "engines.mode" = "Режим";
 "engines.modeCompare" = "Сравнение";
 "engines.modeOrdered" = "Цепочка резерва";
@@ -298,6 +307,7 @@
 "history.filter" = "Категория";
 "history.kind.color" = "Цвет";
 "history.kind.insertTranslation" = "Перевести и вставить";
+"history.kind.markdownExport" = "Экспорт Markdown";
 "history.kind.screenshotTranslation" = "Снимок экрана";
 "history.kind.textTranslation" = "Выделенный текст";
 "history.kind.upload" = "Загрузка";
@@ -329,7 +339,15 @@
 "imageHost.test" = "Проверить загрузку";
 "language.auto" = "Автоматически";
 "language.followSystem" = "Как в системе";
+"markdown.export.completedTitle" = "Экспорт Markdown готов";
+"markdown.export.copy" = "Копировать Markdown";
+"markdown.export.processing" = "Экспорт Markdown (%d%%)…";
+"markdown.export.queued" = "В очереди: %d";
+"markdown.export.save" = "Сохранить .md";
+"markdown.serverDownload.confirmMessage" = "Для точного офлайн-экспорта Markdown требуется загрузка моделей ONNX PP-OCRv5_server (~165 МБ) с проверкой SHA-256.";
+"markdown.serverDownload.confirmTitle" = "Скачать модели PP-OCRv5_server?";
 "menu.about" = "О программе TransFrame 2";
+"menu.cancelMarkdownExport" = "Отменить экспорт в Markdown";
 "menu.capture.fullScreen" = "Захватить весь экран";
 "menu.capture.region" = "Снимок области";
 "menu.capture.scroll" = "Снимок с прокруткой";

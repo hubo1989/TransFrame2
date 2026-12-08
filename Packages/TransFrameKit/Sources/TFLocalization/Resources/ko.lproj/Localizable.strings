@@ -15,6 +15,8 @@
 "action.crop" = "자르기";
 "action.crop.hint" = "남길 영역을 드래그로 선택. Return으로 적용, Esc로 취소";
 "action.delete" = "삭제";
+"action.exportMarkdown" = "Markdown 내보내기";
+"action.exportMarkdown.hint" = "선택 영역을 백그라운드에서 구조화된 Markdown으로 내보내기";
 "action.hide" = "가리기";
 "action.ok" = "확인";
 "action.open" = "열기";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "호환 엔진 %d";
 "engines.instanceNameLabel" = "이름";
 "engines.locked" = "저장된 키는 이번 세션 동안 잠겨 있습니다.";
+"engines.markdownCloudVlm" = "클라우드 VLM";
+"engines.markdownEngine" = "Markdown 내보내기 엔진";
+"engines.markdownLocalServer" = "로컬 PP-OCRv5_server (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server 준비됨";
+"engines.markdownServerStatus" = "서버 모델 상태";
+"engines.markdownVlmProvider" = "VLM 공급자";
+"engines.markdownVlmUnconfigured" = "위 분석 설정에서 이 VLM 공급자의 API 키를 구성하세요.";
 "engines.mode" = "모드";
 "engines.modeCompare" = "비교";
 "engines.modeOrdered" = "순차 대체";
@@ -298,6 +307,7 @@
 "history.filter" = "카테고리";
 "history.kind.color" = "색상";
 "history.kind.insertTranslation" = "번역 후 삽입";
+"history.kind.markdownExport" = "Markdown 내보내기";
 "history.kind.screenshotTranslation" = "스크린샷";
 "history.kind.textTranslation" = "선택한 텍스트";
 "history.kind.upload" = "업로드";
@@ -329,7 +339,15 @@
 "imageHost.test" = "업로드 테스트";
 "language.auto" = "자동";
 "language.followSystem" = "시스템 따르기";
+"markdown.export.completedTitle" = "Markdown 내보내기 완료";
+"markdown.export.copy" = "Markdown 복사";
+"markdown.export.processing" = "Markdown 내보내는 중 (%d%%)…";
+"markdown.export.queued" = "대기 %d";
+"markdown.export.save" = ".md 저장";
+"markdown.serverDownload.confirmMessage" = "고정밀 오프라인 Markdown 내보내기를 위해 PP-OCRv5_server ONNX 모델(~165 MB) 다운로드 및 SHA-256 검증이 필요합니다.";
+"markdown.serverDownload.confirmTitle" = "PP-OCRv5_server 모델을 다운로드하시겠습니까?";
 "menu.about" = "TransFrame 2에 관하여";
+"menu.cancelMarkdownExport" = "Markdown 내보내기 취소";
 "menu.capture.fullScreen" = "전체 화면 캡처";
 "menu.capture.region" = "영역 캡처";
 "menu.capture.scroll" = "스크롤 캡처";

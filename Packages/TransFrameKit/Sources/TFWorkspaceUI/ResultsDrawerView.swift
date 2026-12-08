@@ -55,6 +55,11 @@ public struct ResultsDrawerView: View {
             .frame(maxWidth: 220)
             Spacer()
             if model.tab == .translation { TargetMenu(model: model) }
+            if model.canExportMarkdown {
+                IconButton(l10n[.actionExportMarkdown], systemImage: "doc.richtext", detail: l10n[.actionExportMarkdownHint]) {
+                    model.exportMarkdown()
+                }
+            }
             IconButton(l10n[.resultsRerun], systemImage: "arrow.clockwise") {
                 model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
             }

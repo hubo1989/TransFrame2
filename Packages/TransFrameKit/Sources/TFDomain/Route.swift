@@ -27,6 +27,7 @@ public indirect enum AppRoute: Sendable, Equatable {
     case openOnboarding
     case openAbout
     case checkForUpdates
+    case cancelMarkdownExport
     case quit
 }
 

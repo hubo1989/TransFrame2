@@ -15,6 +15,8 @@
 "action.crop" = "裁剪";
 "action.crop.hint" = "拖拽选择保留区域，回车应用、Esc 取消";
 "action.delete" = "删除";
+"action.exportMarkdown" = "导出 Markdown";
+"action.exportMarkdown.hint" = "后台异步高精度识别并导出结构化 Markdown";
 "action.hide" = "隐藏";
 "action.ok" = "好";
 "action.open" = "打开";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "兼容引擎 %d";
 "engines.instanceNameLabel" = "名称";
 "engines.locked" = "本次运行中已保存的密钥处于锁定状态。";
+"engines.markdownCloudVlm" = "云端 VLM";
+"engines.markdownEngine" = "Markdown 导出引擎";
+"engines.markdownLocalServer" = "本地 PP-OCRv5_server (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server 已就绪";
+"engines.markdownServerStatus" = "高精度模型状态";
+"engines.markdownVlmProvider" = "VLM 服务商";
+"engines.markdownVlmUnconfigured" = "请先在上方「截图分析」中配置该 VLM 服务商的 API Key。";
 "engines.mode" = "模式";
 "engines.modeCompare" = "对比";
 "engines.modeOrdered" = "顺序退避";
@@ -298,6 +307,7 @@
 "history.filter" = "分类";
 "history.kind.color" = "取色";
 "history.kind.insertTranslation" = "翻译并插入";
+"history.kind.markdownExport" = "Markdown 导出";
 "history.kind.screenshotTranslation" = "截图翻译";
 "history.kind.textTranslation" = "划词翻译";
 "history.kind.upload" = "上传";
@@ -329,7 +339,15 @@
 "imageHost.test" = "测试上传";
 "language.auto" = "自动检测";
 "language.followSystem" = "跟随系统";
+"markdown.export.completedTitle" = "Markdown 导出完成";
+"markdown.export.copy" = "复制 Markdown";
+"markdown.export.processing" = "后台导出 Markdown (%d%%)…";
+"markdown.export.queued" = "排队 %d";
+"markdown.export.save" = "保存 .md";
+"markdown.serverDownload.confirmMessage" = "纯本地高精度导出 Markdown 需要下载 PP-OCRv5_server ONNX 模型（约 165 MB），将从 HuggingFace 官方源或镜像源下载并校验 SHA-256。";
+"markdown.serverDownload.confirmTitle" = "下载 PP-OCRv5_server 高精度模型？";
 "menu.about" = "关于 TransFrame 2";
+"menu.cancelMarkdownExport" = "取消导出 Markdown";
 "menu.capture.fullScreen" = "全屏截图";
 "menu.capture.region" = "区域截图";
 "menu.capture.scroll" = "滚动长截图";

@@ -15,6 +15,8 @@
 "action.crop" = "切り抜き";
 "action.crop.hint" = "残す範囲をドラッグで選択。Return で適用、Esc で取消";
 "action.delete" = "削除";
+"action.exportMarkdown" = "Markdown を書き出す";
+"action.exportMarkdown.hint" = "選択範囲をバックグラウンドで構造化 Markdown に書き出す";
 "action.hide" = "非表示";
 "action.ok" = "OK";
 "action.open" = "開く";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "互換エンジン %d";
 "engines.instanceNameLabel" = "名前";
 "engines.locked" = "保存済みのキーはこのセッションではロックされています。";
+"engines.markdownCloudVlm" = "クラウド VLM";
+"engines.markdownEngine" = "Markdown 書き出しエンジン";
+"engines.markdownLocalServer" = "ローカル PP-OCRv5_server (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server 準備完了";
+"engines.markdownServerStatus" = "高精度モデルの状態";
+"engines.markdownVlmProvider" = "VLM プロバイダー";
+"engines.markdownVlmUnconfigured" = "上の「解析」セクションでこの VLM プロバイダーの API キーを設定してください。";
 "engines.mode" = "モード";
 "engines.modeCompare" = "比較";
 "engines.modeOrdered" = "フォールバック順";
@@ -298,6 +307,7 @@
 "history.filter" = "カテゴリ";
 "history.kind.color" = "カラー";
 "history.kind.insertTranslation" = "翻訳して挿入";
+"history.kind.markdownExport" = "Markdown 書き出し";
 "history.kind.screenshotTranslation" = "スクリーンショット";
 "history.kind.textTranslation" = "選択テキスト";
 "history.kind.upload" = "アップロード";
@@ -329,7 +339,15 @@
 "imageHost.test" = "アップロードをテスト";
 "language.auto" = "自動";
 "language.followSystem" = "システムに従う";
+"markdown.export.completedTitle" = "Markdown 書き出し完了";
+"markdown.export.copy" = "Markdown をコピー";
+"markdown.export.processing" = "Markdown を書き出し中 (%d%%)…";
+"markdown.export.queued" = "待機中 %d";
+"markdown.export.save" = ".md を保存";
+"markdown.serverDownload.confirmMessage" = "高精度オフライン Markdown 書き出しには PP-OCRv5_server ONNX モデル（約 165 MB）のダウンロードと SHA-256 検証が必要です。";
+"markdown.serverDownload.confirmTitle" = "PP-OCRv5_server モデルをダウンロードしますか？";
 "menu.about" = "TransFrame 2 について";
+"menu.cancelMarkdownExport" = "Markdown 書き出しをキャンセル";
 "menu.capture.fullScreen" = "フルスクリーンキャプチャ";
 "menu.capture.region" = "選択範囲をキャプチャ";
 "menu.capture.scroll" = "スクロールキャプチャ";

@@ -15,6 +15,8 @@
 "action.crop" = "Recortar";
 "action.crop.hint" = "Arraste para escolher a área a manter; Return aplica, Esc cancela";
 "action.delete" = "Apagar";
+"action.exportMarkdown" = "Exportar Markdown";
+"action.exportMarkdown.hint" = "Exportar seleção como Markdown estruturado em segundo plano";
 "action.hide" = "Ocultar";
 "action.ok" = "OK";
 "action.open" = "Abrir";
@@ -128,6 +130,13 @@
 "engines.instanceName" = "Mecanismo compatível %d";
 "engines.instanceNameLabel" = "Nome";
 "engines.locked" = "As chaves salvas estão bloqueadas nesta sessão.";
+"engines.markdownCloudVlm" = "VLM na nuvem";
+"engines.markdownEngine" = "Motor de exportação Markdown";
+"engines.markdownLocalServer" = "PP-OCRv5_server local (ONNX)";
+"engines.markdownServerReady" = "PP-OCRv5_server pronto";
+"engines.markdownServerStatus" = "Status do modelo";
+"engines.markdownVlmProvider" = "Provedor VLM";
+"engines.markdownVlmUnconfigured" = "Configure a chave de API deste provedor VLM em Análise acima.";
 "engines.mode" = "Modo";
 "engines.modeCompare" = "Comparar";
 "engines.modeOrdered" = "Cadeia de fallback";
@@ -298,6 +307,7 @@
 "history.filter" = "Categoria";
 "history.kind.color" = "Cor";
 "history.kind.insertTranslation" = "Traduzir e inserir";
+"history.kind.markdownExport" = "Exportação Markdown";
 "history.kind.screenshotTranslation" = "Captura de tela";
 "history.kind.textTranslation" = "Texto selecionado";
 "history.kind.upload" = "Envio";
@@ -329,7 +339,15 @@
 "imageHost.test" = "Testar envio";
 "language.auto" = "Automático";
 "language.followSystem" = "Seguir Sistema";
+"markdown.export.completedTitle" = "Exportação Markdown concluída";
+"markdown.export.copy" = "Copiar Markdown";
+"markdown.export.processing" = "Exportando Markdown (%d%%)…";
+"markdown.export.queued" = "%d na fila";
+"markdown.export.save" = "Salvar .md";
+"markdown.serverDownload.confirmMessage" = "A exportação Markdown offline requer o download dos modelos ONNX PP-OCRv5_server (~165 MB) com verificação SHA-256.";
+"markdown.serverDownload.confirmTitle" = "Baixar modelos PP-OCRv5_server?";
 "menu.about" = "Sobre o TransFrame 2";
+"menu.cancelMarkdownExport" = "Cancelar exportação de Markdown";
 "menu.capture.fullScreen" = "Capturar Tela Cheia";
 "menu.capture.region" = "Capturar região";
 "menu.capture.scroll" = "Captura com rolagem";

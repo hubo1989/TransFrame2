@@ -55,6 +55,8 @@ final class CompositionRoot {
     private let visionPreparation = VisionTextPreparation()
     private let paddleModelStore = ONNXPaddleModelStore()
     private let onnxPaddleRuntime = ONNXPaddleRuntime()
+    private let onnxPaddleServerRuntime = ONNXPaddleRuntime()
+    private var markdownObserverTask: Task<Void, Never>?
 
     func prepareScreenshotOCR() async {
         if settings.recognition.ocrEngine == .visionText || settings.recognition.analysisProvider == .vision {
@@ -107,12 +109,17 @@ final class CompositionRoot {
             Task(priority: .utility) { await self.preparePaddleOCR(atLaunch: false) }
         }
 
-        let features = makeFeatures(makePipelines())
+        let pipelines = makePipelines()
+        let features = makeFeatures(pipelines)
+        coordinator.onCancelMarkdownExport = {
+            Task { await pipelines.markdownExport.cancelCurrent() }
+        }
         errors.attach(router: coordinator)
         coordinator.attach(services: AppServices(
             settings: settings, localizer: localizer, hotkeys: hotkeys, permissions: permissions, unlocker: unlocker,
             credentials: credentials, updater: updater, runningApps: runningApps, errors: errors, feedback: feedback, logger: logger
         ), features: features)
+        observeMarkdownExport(pipelines.markdownExport, menuBar: features.menuBar)
     }
 
     private struct Pipelines {
@@ -124,6 +131,7 @@ final class CompositionRoot {
         let glossary: GlossaryService
         let textTranslation: TextTranslationService
         let catalog: EngineCatalogService
+        let markdownExport: BackgroundMarkdownExportService
     }
 
     private func makePipelines() -> Pipelines {
@@ -163,9 +171,20 @@ final class CompositionRoot {
             glossary: glossaryStore, codes: VisionCodeDetector(), detector: detector
         )
         Task { await snapshotter.prewarm() }
+        let markdownEngines = MarkdownExportEngineFactory(
+            modelStore: paddleModelStore, serverRuntime: onnxPaddleServerRuntime, transport: transport, secrets: secrets
+        )
+        let markdownExport = BackgroundMarkdownExportService(
+            engines: markdownEngines, guardian: guardian, pasteboard: pasteboard, files: files, sound: sound,
+            history: history, defaultDirectory: { FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0] }
+        )
         let workspace = WorkspaceServices(
             sessions: sessions, render: render, export: export, pipeline: pipeline, glossary: glossary, colorPick: colorPick,
-            pasteboard: pasteboard, settings: settings, localizer: localizer, errors: errors, router: coordinator, performance: performance
+            pasteboard: pasteboard, settings: settings, localizer: localizer, errors: errors, router: coordinator,
+            performance: performance, markdownExport: markdownExport,
+            isLocalMarkdownModelAvailable: { [paddleModelStore] dir in
+                paddleModelStore.missingModels(profile: .server, in: dir).isEmpty
+            }
         )
         let textAccess = AccessibilityTextService(pasteboard: pasteboard)
         let textTranslation = TextTranslationService(
@@ -179,7 +198,139 @@ final class CompositionRoot {
         )
         return Pipelines(
             snapshotter: snapshotter, capture: capture, colorPick: colorPick, history: history, workspace: workspace,
-            glossary: glossary, textTranslation: textTranslation, catalog: catalog
+            glossary: glossary, textTranslation: textTranslation, catalog: catalog, markdownExport: markdownExport
+        )
+    }
+
+    private func observeMarkdownExport(_ service: BackgroundMarkdownExportService, menuBar: any MenuBarCoordinating) {
+        markdownObserverTask?.cancel()
+        markdownObserverTask = Task { @MainActor [weak self] in
+            let stream = await service.updates()
+            for await snap in stream {
+                guard let self, !Task.isCancelled else { return }
+                self.presentMarkdownSnapshot(snap, service: service, menuBar: menuBar)
+            }
+        }
+    }
+
+    private func presentMarkdownSnapshot(
+        _ snap: BackgroundExportQueueSnapshot,
+        service: BackgroundMarkdownExportService,
+        menuBar: any MenuBarCoordinating
+    ) {
+        let l = self.localizer
+        if let active = snap.active {
+            let queuedSuffix = snap.queuedCount > 0 ? " (\(l.string(.markdownExportQueued, snap.queuedCount)))" : ""
+            switch active.phase {
+            case .downloadingModels(let progress, let file):
+                let pct = Int((progress * 100).rounded())
+                let label = l.string(.enginesPaddleDownloading, file ?? "PP-OCRv5_server") + " \(pct)%" + queuedSuffix
+                menuBar.updateBackgroundExport(BackgroundExportMenuStatus(statusText: label, canCancel: true))
+                feedback.showBackgroundExport(
+                    BackgroundExportBannerModel(
+                        state: .downloading(progress: progress, file: file, queuedCount: snap.queuedCount),
+                        cancelTitle: l[.actionCancel], copyTitle: l[.markdownExportCopy],
+                        saveTitle: l[.markdownExportSave], settingsTitle: l[.menuSettings],
+                        closeTitle: l[.actionClose],
+                        queuedText: snap.queuedCount > 0 ? l.string(.markdownExportQueued, snap.queuedCount) : nil
+                    ),
+                    onCancel: { Task { await service.cancelCurrent() } }
+                )
+            case .processing(let progress):
+                let pct = Int((progress * 100).rounded())
+                let label = l.string(.markdownExportProcessing, pct) + queuedSuffix
+                menuBar.updateBackgroundExport(BackgroundExportMenuStatus(statusText: label, canCancel: true))
+                feedback.showBackgroundExport(
+                    BackgroundExportBannerModel(
+                        state: .processing(progress: progress, queuedCount: snap.queuedCount),
+                        cancelTitle: l[.actionCancel], copyTitle: l[.markdownExportCopy],
+                        saveTitle: l[.markdownExportSave], settingsTitle: l[.menuSettings],
+                        closeTitle: l[.actionClose],
+                        queuedText: label
+                    ),
+                    onCancel: { Task { await service.cancelCurrent() } }
+                )
+            case .queued:
+                break
+            }
+        } else if let completed = snap.lastCompleted {
+            presentMarkdownCompleted(completed, service: service, menuBar: menuBar)
+        } else if let err = snap.lastError {
+            presentMarkdownError(err, service: service, menuBar: menuBar)
+        } else {
+            menuBar.updateBackgroundExport(nil)
+            feedback.dismissBackgroundExport()
+        }
+    }
+
+    private func presentMarkdownCompleted(
+        _ completed: CompletedMarkdownExport,
+        service: BackgroundMarkdownExportService,
+        menuBar: any MenuBarCoordinating
+    ) {
+        let l = self.localizer
+        menuBar.updateBackgroundExport(nil)
+        feedback.showBackgroundExport(
+            BackgroundExportBannerModel(
+                state: .completed(title: l[.markdownExportCompletedTitle], detail: completed.engineName),
+                cancelTitle: l[.actionCancel], copyTitle: l[.markdownExportCopy],
+                saveTitle: l[.markdownExportSave], settingsTitle: l[.menuSettings],
+                closeTitle: l[.actionClose]
+            ),
+            autoDismissAfter: .seconds(12),
+            onCopy: { [weak self] in
+                guard let self else { return }
+                Task {
+                    do {
+                        try await service.copyMarkdown(completed.markdown)
+                        await service.dismissCompletion()
+                        self.feedback.toast(ToastModel(message: l[.feedbackCopied]), near: nil)
+                    } catch {
+                        self.errors.present(error, near: nil)
+                    }
+                }
+            },
+            onSave: { [weak self] in
+                guard let self else { return }
+                Task {
+                    do {
+                        let receipt = try await service.saveMarkdown(completed, settings: self.settings.snapshot)
+                        await service.dismissCompletion()
+                        self.feedback.toast(ToastModel(message: l.string(.feedbackSaved, receipt.url.lastPathComponent)), near: nil)
+                    } catch {
+                        self.errors.present(error, near: nil)
+                    }
+                }
+            },
+            onClose: { Task { await service.dismissCompletion() } }
+        )
+    }
+
+    private func presentMarkdownError(
+        _ err: AppError,
+        service: BackgroundMarkdownExportService,
+        menuBar: any MenuBarCoordinating
+    ) {
+        let l = self.localizer
+        menuBar.updateBackgroundExport(nil)
+        let text = LocalizedErrorText(err, localizer: l)
+        let needsSettings: Bool = switch err {
+        case .engine(.notConfigured): true
+        default: false
+        }
+        feedback.showBackgroundExport(
+            BackgroundExportBannerModel(
+                state: .failed(title: text.title, detail: text.suggestion, showSettings: needsSettings),
+                cancelTitle: l[.actionCancel], copyTitle: l[.markdownExportCopy],
+                saveTitle: l[.markdownExportSave], settingsTitle: l[.menuSettings],
+                closeTitle: l[.actionClose]
+            ),
+            autoDismissAfter: .seconds(12),
+            onOpenSettings: { [weak self] in
+                Task { await service.dismissCompletion() }
+                self?.coordinator.route(.openSettings(.engines))
+            },
+            onClose: { Task { await service.dismissCompletion() } }
         )
     }
 
