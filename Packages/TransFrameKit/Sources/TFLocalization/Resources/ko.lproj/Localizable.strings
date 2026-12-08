@@ -438,6 +438,8 @@
 "results.correctPlaceholder" = "올바른 번역";
 "results.correctRemember" = "기억";
 "results.display" = "표시";
+"results.duration.ms" = "인식 %d ms";
+"results.duration.seconds" = "인식 %@ s";
 "results.emptyMessage" = "텍스트를 인식하거나 번역하면 여기에 결과가 표시됩니다.";
 "results.emptyTitle" = "아직 결과 없음";
 "results.excluded" = "%d개 항목 필터링됨";
@@ -471,6 +473,9 @@
 "settings.annotations.fontSize" = "텍스트 크기";
 "settings.annotations.lineWidth" = "선 두께";
 "settings.annotations.mosaic" = "모자이크 블록 크기";
+"settings.general.autoCopy" = "자동 복사";
+"settings.general.autoCopyRecognition" = "인식 완료 시 클립보드에 자동 복사";
+"settings.general.autoCopyTranslation" = "번역 완료 시 클립보드에 자동 복사";
 "settings.general.capture" = "캡처";
 "settings.general.choose" = "선택…";
 "settings.general.detectWindows" = "윈도우 자동 인식";

@@ -495,15 +495,8 @@ extension CaptureController {
         panel.setFrame(QuartzConversion.cocoaRect(fromQuartz: quartz, primaryHeight: primaryHeight), display: true)
         panel.orderFrontRegardless()
         if let drawer = drawerPanel {
-            let drawerSize = NSSize(width: 380, height: min(max(rect.height, 280), 520))
-            var x = rect.maxX + DS.Space.s2
-            if x + drawerSize.width > display.frame.maxX { x = rect.minX - drawerSize.width - DS.Space.s2 }
-            if x < display.frame.minX { x = display.frame.maxX - drawerSize.width - DS.Space.s1 }
-            let y = min(max(rect.minY, display.frame.minY), display.frame.maxY - drawerSize.height)
-            drawer.setFrame(
-                QuartzConversion.cocoaRect(
-                    fromQuartz: QuartzRect(x: x, y: y, width: drawerSize.width, height: drawerSize.height), primaryHeight: primaryHeight),
-                display: true)
+            let drawerQuartz = DrawerLayout.frame(selection: rect, displayFrame: display.frame)
+            drawer.setFrame(QuartzConversion.cocoaRect(fromQuartz: drawerQuartz, primaryHeight: primaryHeight), display: true)
         }
     }
 

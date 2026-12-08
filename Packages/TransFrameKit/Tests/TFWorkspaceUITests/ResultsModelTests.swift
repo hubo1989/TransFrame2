@@ -1,0 +1,186 @@
+import AppKit
+import Foundation
+import Testing
+import TFDesignSystem
+import TFDomain
+import TFDomainTestSupport
+import TFLocalization
+import TFPipelines
+import TFRenderInfra
+@testable import TFWorkspaceUI
+
+@Suite("ResultsModel duration, hover scope, and auto-copy")
+@MainActor
+struct ResultsModelTests {
+    private final class StubPipeline: DocumentPipelineWorkflow, @unchecked Sendable {
+        let store: DocumentSessionStore
+        let id: SessionID
+        let cached: Bool
+        let delay: Duration
+
+        init(store: DocumentSessionStore, id: SessionID, cached: Bool = false, delay: Duration = .milliseconds(15)) {
+            self.store = store
+            self.id = id
+            self.cached = cached
+            self.delay = delay
+        }
+
+        func recognize(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error> {
+            AsyncThrowingStream { continuation in
+                Task {
+                    let op = (try? await store.beginOperation(.recognition, on: id))?.0 ?? OperationID()
+                    continuation.yield(.stage(.recognizing))
+                    if !cached { try? await Task.sleep(for: delay) }
+                    let segment = TextSegment(id: SegmentID(), kind: .text, text: "Recognized line", box: DocumentRect(x: 10, y: 10, width: 200, height: 24))
+                    let analysis = AnalysisResult(
+                        session: id, inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()),
+                        region: DocumentRect(x: 0, y: 0, width: 300, height: 200), segments: [segment],
+                        provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, fromCache: cached, duration: delay, sent: .nothing)
+                    )
+                    try? await store.writeAnalysis(analysis, kind: .recognition, operation: op)
+                    continuation.yield(.recognized(analysis))
+                    continuation.finish()
+                }
+            }
+        }
+
+        func translate(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error> {
+            AsyncThrowingStream { continuation in
+                Task {
+                    let op = (try? await store.beginOperation(.translation, on: id))?.0 ?? OperationID()
+                    continuation.yield(.stage(.recognizing))
+                    let segment = TextSegment(
+                        id: SegmentID(), kind: .text, text: "Hello",
+                        box: DocumentRect(x: 10, y: 10, width: 200, height: 24)
+                    )
+                    let analysis = AnalysisResult(
+                        session: id, inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()),
+                        region: DocumentRect(x: 0, y: 0, width: 300, height: 200), segments: [segment],
+                        provenance: Provenance(
+                            engine: .visionText, configDigest: "", locality: .onDevice,
+                            fromCache: cached, duration: .milliseconds(10), sent: .nothing
+                        )
+                    )
+                    try? await store.writeAnalysis(analysis, kind: .translation, operation: op)
+                    continuation.yield(.recognized(analysis))
+                    continuation.yield(.stage(.translating))
+                    let bilingual = BilingualSegment(
+                        id: segment.id, source: "Hello", translated: "你好",
+                        status: .translated, from: .english, to: .simplifiedChinese
+                    )
+                    let outcome = TranslationOutcome(
+                        operation: op, routing: .ordered([.mtran]),
+                        results: [EngineResult(id: .mtran, segments: [bilingual])], effective: .mtran, target: .simplifiedChinese
+                    )
+                    try? await store.writeTranslation(
+                        outcome, to: id, inputRevision: 0, kind: .translation, operation: op,
+                        analysisID: analysis.id, analysisRevision: 1, defaultOverlay: nil
+                    )
+                    continuation.finish()
+                }
+            }
+        }
+
+        func cancel(_ id: SessionID) async {}
+        func selectEffectiveEngine(_ engine: EngineID, in id: SessionID) async throws(AppError) {}
+        func smartActions(for id: SessionID) async -> [SmartAction] { [] }
+        func restoreExcluded(_ segment: SegmentID, in id: SessionID) async throws(AppError) {}
+        func smartMosaic(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> Int { 0 }
+    }
+
+    private func makeServices(settings: FakeSettings, pasteboard: FakePasteboard, cached: Bool = false) async -> (WorkspaceServices, SessionID) {
+        let store = DocumentSessionStore(composer: FakeFrameComposer())
+        let id = await store.create(importing: TestImages.solid(width: 300, height: 200), name: "test")
+        let renderer = CoreGraphicsRenderer()
+        let render = RenderService(sessions: store, planner: RenderPlanner(measurer: renderer), executor: renderer, performance: FakePerformanceRecorder())
+        let l10n = Localizer(preference: "en")
+        let router = FakeRouter()
+        let errors = StandardErrorPresenter(localizer: l10n, feedback: FeedbackCenter(), permissions: FakePermissions(), router: router)
+        let pipeline = StubPipeline(store: store, id: id, cached: cached)
+        let services = WorkspaceServices(
+            sessions: store, render: render, export: UnusedExport(), pipeline: pipeline, glossary: nil,
+            colorPick: UnusedColorPick(), pasteboard: pasteboard, settings: settings, localizer: l10n,
+            errors: errors, router: router, performance: FakePerformanceRecorder()
+        )
+        return (services, id)
+    }
+
+    @Test func recognizeRecordsDurationAndAutoCopiesWhenEnabled() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let model = ResultsModel(services: services, sessionID: id)
+        var runningStates: [Bool] = []
+        model.onRunningChanged = { runningStates.append($0) }
+
+        model.recognize()
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(runningStates == [true, false])
+        #expect(model.recognitionDuration != nil)
+        #expect((model.recognitionDuration ?? .zero) >= .zero)
+        let copied = await pasteboard.readString()
+        #expect(copied == "Recognized line")
+    }
+
+    @Test func cacheHitStillRecordsNonNegativeDuration() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard, cached: true)
+        let model = ResultsModel(services: services, sessionID: id)
+
+        model.recognize()
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+
+        #expect(model.recognitionDuration != nil)
+        #expect((model.recognitionDuration ?? .zero) >= .zero)
+    }
+
+    @Test func translateAutoCopiesTranslationAndRespectsToggleOff() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let model = ResultsModel(services: services, sessionID: id)
+
+        model.translate()
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(30))
+        let copied = await pasteboard.readString()
+        #expect(copied == "你好")
+
+        // Disable both auto-copy toggles
+        let pasteboard2 = FakePasteboard()
+        settings.recognition.autoCopyRecognition = false
+        settings.recognition.autoCopyTranslation = false
+        let (services2, id2) = await makeServices(settings: settings, pasteboard: pasteboard2)
+        let model2 = ResultsModel(services: services2, sessionID: id2)
+
+        model2.recognize()
+        for _ in 0..<100 where model2.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await pasteboard2.readString() == nil)
+
+        model2.translate()
+        for _ in 0..<100 where model2.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await pasteboard2.readString() == nil)
+    }
+
+    @Test func durationFormatterHandlesMillisecondsAndSeconds() {
+        let l10n = Localizer(preference: "en")
+        #expect(ProvenanceFooter.formatDuration(.milliseconds(68), localizer: l10n) == "Recognized in 68 ms")
+        #expect(ProvenanceFooter.formatDuration(.milliseconds(1240), localizer: l10n) == "Recognized in 1.24 s")
+    }
+}
+
+private struct UnusedExport: ExportWorkflow {
+    func copyImage(of id: SessionID, settings: SettingsSnapshot) async throws(AppError) {}
+    func save(_ id: SessionID, as format: ExportFormat?, settings: SettingsSnapshot) async throws(AppError) -> SaveReceipt { throw .cancelled }
+    func upload(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> UploadReceipt { throw .cancelled }
+}
+private struct UnusedColorPick: ColorPickWorkflow {
+    func pickAndCopy(settings: SettingsSnapshot) async throws(AppError) -> RGBA? { nil }
+    func pickForAnnotation(settings: SettingsSnapshot) async -> RGBA? { nil }
+    func copy(_ color: RGBA, format: ColorCopyFormat) async throws(AppError) {}
+}

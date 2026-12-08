@@ -100,14 +100,22 @@ public enum ResultsTab: String, CaseIterable, Sendable { case recognition, trans
 @Observable
 public final class ResultsModel {
     public var tab: ResultsTab = .recognition
-    public private(set) var stage: DocumentPipelineStage?
+    public private(set) var stage: DocumentPipelineStage? {
+        didSet {
+            let wasRunning = oldValue != nil
+            let nowRunning = stage != nil
+            if wasRunning != nowRunning { onRunningChanged?(nowRunning) }
+        }
+    }
     public private(set) var error: AppError?
     public private(set) var actions: [SmartAction] = []
     public private(set) var session: DocumentSession?
+    public private(set) var recognitionDuration: Duration?
     public var correcting: SegmentID?
 
     @ObservationIgnored public let services: WorkspaceServices
     @ObservationIgnored public let sessionID: SessionID
+    @ObservationIgnored public var onRunningChanged: ((Bool) -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -127,23 +135,32 @@ public final class ResultsModel {
 
     // MARK: Running
 
+    private enum RunKind { case recognition, translation }
+
     public func recognize(force: Bool = false) {
         tab = .recognition
-        run({ pipeline, options in pipeline.recognize(self.sessionID, options: options) }, force: force)
+        run(.recognition, { pipeline, options in pipeline.recognize(self.sessionID, options: options) }, force: force)
     }
 
     public func translate(force: Bool = false, target: LanguageCode? = nil, overridePrivacy: Bool = false) {
         tab = .translation
-        run({ pipeline, options in pipeline.translate(self.sessionID, options: options) }, force: force, target: target, overridePrivacy: overridePrivacy)
+        run(
+            .translation,
+            { pipeline, options in pipeline.translate(self.sessionID, options: options) },
+            force: force, target: target, overridePrivacy: overridePrivacy
+        )
     }
 
     private func run(
+        _ kind: RunKind,
         _ start: @escaping (any DocumentPipelineWorkflow, DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error>,
         force: Bool, target: LanguageCode? = nil, overridePrivacy: Bool = false
     ) {
         guard let pipeline = services.pipeline else { return }
         task?.cancel()
         error = nil
+        if kind == .recognition { recognitionDuration = nil }
+        let started = ContinuousClock.now
         stage = .preparing
         let options = DocumentPipelineOptions(
             settings: services.settings.snapshot, target: target, cache: force ? .forceRefresh : .normal, overridePrivacyGuard: overridePrivacy
@@ -157,18 +174,40 @@ public final class ResultsModel {
                     guard let self, self.generation == current else { return }
                     switch event {
                     case .stage(let stage): self.stage = stage
+                    case .recognized:
+                        if kind == .translation { self.recognitionDuration = ContinuousClock.now - started }
                     case .privacy(let report) where report.applied:
                         self.services.errors.toast(ToastModel(.info, message: self.l10n.string(.privacyGuardApplied, report.redactedCount)), near: nil)
                     default: break
                     }
                 }
-                if self?.generation == current { self?.stage = nil }
+                guard let self, self.generation == current else { return }
+                if let latest = try? await self.services.sessions.snapshot(of: self.sessionID) {
+                    self.update(latest)
+                }
+                if kind == .recognition {
+                    self.recognitionDuration = ContinuousClock.now - started
+                }
+                self.stage = nil
+                self.autoCopyIfEnabled(for: kind)
             } catch {
                 guard let self, self.generation == current else { return }
                 self.stage = nil
                 let appError = AppError.from(error)
                 if appError != .cancelled { self.error = appError }
             }
+        }
+    }
+
+    private func autoCopyIfEnabled(for kind: RunKind) {
+        let recognition = services.settings.recognition
+        switch kind {
+        case .recognition where recognition.autoCopyRecognition:
+            copy(.source)
+        case .translation where recognition.autoCopyTranslation:
+            copy(.translation)
+        default:
+            break
         }
     }
 

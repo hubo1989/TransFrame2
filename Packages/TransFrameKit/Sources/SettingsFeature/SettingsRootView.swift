@@ -139,6 +139,10 @@ struct GeneralPage: View {
                 }
                 Text(l10n[.settingsGeneralOverlayNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
             }
+            Section(l10n[.settingsGeneralAutoCopy]) {
+                Toggle(l10n[.settingsGeneralAutoCopyRecognition], isOn: settings.recognition.autoCopyRecognition)
+                Toggle(l10n[.settingsGeneralAutoCopyTranslation], isOn: settings.recognition.autoCopyTranslation)
+            }
             Section(l10n[.settingsGeneralHistory]) {
                 Stepper(value: settings.history.limit, in: HistorySettings.limitRange, step: 50) {
                     LabeledContent(l10n[.settingsGeneralHistoryLimit]) {

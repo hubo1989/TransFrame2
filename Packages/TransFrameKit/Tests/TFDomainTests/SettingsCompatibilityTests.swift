@@ -55,6 +55,15 @@ struct SettingsCompatibilityTests {
         #expect(restored.analysisConfigs.count == RecognitionSettings.defaultAnalysisConfigs.count)
         #expect(restored.paddle.mode == .accurate && restored.paddle.modelDirectory == "/fixture/paddle-model")
         #expect(restored.paddle.executablePath == nil)
+        #expect(restored.autoCopyRecognition)
+        #expect(restored.autoCopyTranslation)
+
+        var disabled = restored
+        disabled.autoCopyRecognition = false
+        disabled.autoCopyTranslation = false
+        let roundTripped = try JSONDecoder().decode(RecognitionSettings.self, from: JSONEncoder().encode(disabled))
+        #expect(!roundTripped.autoCopyRecognition)
+        #expect(!roundTripped.autoCopyTranslation)
     }
 
     @Test func shortcutMigrationPreservesRecognizedOverridesAndDefaultsUnsignedEntries() throws {

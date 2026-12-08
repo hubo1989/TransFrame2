@@ -1,6 +1,7 @@
 import AppKit
 import TFDesignSystem
 import TFDomain
+import TFWorkspaceUI
 
 /// Borderless key window covering one display at shielding level, on every Space and over full-screen apps (CAP-02).
 final class OverlayWindow: NSPanel {
@@ -67,6 +68,7 @@ final class OverlayView: NSView {
     private let magnifierImage = CALayer()
     private let magnifierCross = CAShapeLayer()
     private let magnifierLabel = CATextLayer()
+    private let scanView = ScanEffectView(frame: .zero)
     var labelTexts: (candidate: String?, size: String?) = (nil, nil)
 
     init(frame captured: CapturedFrame) {
@@ -125,6 +127,9 @@ final class OverlayView: NSView {
             root.addSublayer(sub)
         }
         magnifier.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+        scanView.frame = bounds
+        scanView.autoresizingMask = [.width, .height]
+        addSubview(scanView)
         setAccessibilityRole(.layoutArea)
     }
 
@@ -186,6 +191,19 @@ final class OverlayView: NSView {
             updateMagnifier(pointer: pointer, visible: showMagnifier, hex: hex)
         }
         CATransaction.commit()
+    }
+
+    func setScanning(_ active: Bool, selection: QuartzRect?, reduceMotion: Bool) {
+        if active, let selection {
+            let region = local(selection).intersection(bounds)
+            if !region.isEmpty {
+                scanView.beginScanning(in: region, reduceMotion: reduceMotion)
+                return
+            }
+        }
+        if scanView.isScanning {
+            scanView.finishScanning(found: [], reduceMotion: reduceMotion)
+        }
     }
 
     private func renderChrome(_ chrome: Chrome) {
