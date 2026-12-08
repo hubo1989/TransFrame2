@@ -2,12 +2,34 @@
 
 All notable changes to TransFrame 2.
 
-## Unreleased
+## 0.0.005 — 2026-12-08
 
+### Capture & Quick Access
+- Add cancellable delayed capture (3, 5, and 10 s) and an option to hide Finder desktop icons during capture.
+- Add fixed aspect ratio selection presets (`1:1`, `4:3`, `16:9`, `9:16`) and an on-screen pixel ruler.
+- Add a post-capture Quick Access floating preview bar with drag-out PNG file promises.
+- Improve scrolling capture: require the first frame to be ready before finishing, fix cancellation and window filtering, and keep stitching and editor handoff intact.
+
+### Annotation, Retouch & Templates
+- Add spotlight and 2× magnifier annotations (with move, resize, undo, and export; magnifier preserves privacy redactions).
+- Add local object erase (edge-pixel inpainting for solid and gentle gradient backgrounds) and click-to-edit text on images via Apple Vision, both supporting undo and export.
+- Add horizontal, vertical, and grid multi-image stitching, gradient and dot-grid backgrounds, and social media canvas presets (`1080×1080`, `1080×1350`, `1080×1920`).
+
+### Recognition & Native ONNX PaddleOCR
+- Replace Python `paddleocr` CLI subprocesses with in-process native ONNX Runtime (`PP-OCRv5_mobile`, universal `arm64` + `x86_64`) and SHA-256 verified on-demand model downloads—no Python or `pyenv` setup required.
+- Tune the local ONNX runtime for CPU NEON with background warmup and automatic 12-minute idle session release.
+- Speed up Apple Vision OCR with silent on-device pre-run after selection settles (never triggered for cloud engines), deferred style sampling, and lower outer overhead (clicking Recognize completes in ~1.4 ms P50 at 1080p and ~2.4 ms P50 at 4K when pre-run settles).
+
+### Background Markdown Export
+- Add asynchronous background Markdown export (`M` from the capture toolbar or results drawer), decoupled from real-time OCR.
+- Support local `PP-OCRv5_server` ONNX (with pure Swift geometric reconstruction for multi-column layouts, headings, lists, code blocks, and tables) and Cloud VLM (with local privacy guard), complete with menu-bar progress/cancel controls and a corner banner for Copy Markdown / Save `.md`.
+
+### Results Drawer, Auto-Copy & Color History
 - Size the recognition and translation drawer 1:1 alongside the selected region at full height (instead of capping at 520 pt), flipping sides or hugging the visible edge when space is tight.
-- Show a sweeping scan light effect over the selection while recognition or translation is running.
+- Show a sweeping scan light effect over the selection while recognition or translation is running (respecting Reduce Motion).
 - Enable floating hover hints on all top action icons and menus in the results drawer, and display recognition duration in the footer.
 - Automatically copy recognition and translation results to the clipboard upon user-triggered completion, with separate toggles under Settings → General → Auto-Copy.
+- Add SwiftUI and CSS OKLCH color formats with remembered preference and per-swatch format copy in Color History.
 
 ## 0.0.004
 
