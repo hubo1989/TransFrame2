@@ -4,6 +4,11 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Size the recognition and translation drawer 1:1 alongside the selected region at full height (instead of capping at 520 pt), flipping sides or hugging the visible edge when space is tight.
+- Show a sweeping scan light effect over the selection while recognition or translation is running.
+- Enable floating hover hints on all top action icons and menus in the results drawer, and display recognition duration in the footer.
+- Automatically copy recognition and translation results to the clipboard upon user-triggered completion, with separate toggles under Settings → General → Auto-Copy.
+
 ## 0.0.004
 
 - Fix double-click to copy the image to the clipboard from the capture overlay and editor.
