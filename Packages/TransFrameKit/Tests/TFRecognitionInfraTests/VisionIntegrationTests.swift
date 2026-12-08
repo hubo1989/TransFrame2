@@ -189,6 +189,17 @@ struct VisionIntegrationTests {
             #expect(calls.current == 1)
         }
     }
+
+    @Test func emptyHintsKeepsAutomaticLanguageDetectionEnabled() {
+        let auto = VisionOCR.makeRequest(hints: [])
+        #expect(auto.automaticallyDetectsLanguage)
+        #expect(auto.recognitionLevel == .accurate)
+        #expect(auto.usesLanguageCorrection)
+
+        let hinted = VisionOCR.makeRequest(hints: [.english])
+        #expect(!hinted.automaticallyDetectsLanguage)
+        #expect(!hinted.recognitionLanguages.isEmpty)
+    }
 }
 
 struct NoTransport: HTTPTransport {

@@ -96,6 +96,7 @@ struct ScreenshotOCRLatencyTests {
         var previousSession: SessionID?
         var samples: [Sample] = []
         var reference: String?
+        let preRun = env["TF_OCR_PRERUN"] == "1"
         for index in 0..<(1 + 2 * count) {
             let miss = index > 0 && index.isMultiple(of: 2)
             let options = DocumentPipelineOptions(settings: SettingsSnapshot(), cache: miss && !newCaptures ? .forceRefresh : .normal)
@@ -106,6 +107,9 @@ struct ScreenshotOCRLatencyTests {
                 id = try await sessions.create(from: frames, selection: selection)
                 await sessions.retain(id, by: .capture(frames.request.id))
                 previousSession = id
+            }
+            if preRun, miss {
+                await pipeline.preRunRecognition(id, settings: options.settings)
             }
             let start = ContinuousClock.now
             let composeMS = PerformanceSample(budget: "", duration: start - composeStart).milliseconds
@@ -119,7 +123,7 @@ struct ScreenshotOCRLatencyTests {
                 let preparationMS = index == 0 ? try await warmup?.value : nil
                 samples.append(Sample(mode: mode, preparationMS: preparationMS, resultMS: resultMS, composeMS: composeMS, engineMS: engineMS,
                                       segments: result.segments.count, fromCache: result.provenance.fromCache, textDigest: CacheKey.digest([result.plainText])))
-                #expect(result.provenance.fromCache == (mode == "cached"))
+                #expect(result.provenance.fromCache == (mode == "cached" || (preRun && mode == "fresh")))
                 if let reference { #expect(result.plainText == reference) } else {
                     reference = result.plainText
                     #expect(result.plainText.contains("Build report"))

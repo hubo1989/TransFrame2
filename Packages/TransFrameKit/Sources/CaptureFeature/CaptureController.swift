@@ -16,17 +16,17 @@ final class CaptureController: OverlayViewDelegate {
     private let deps: CaptureDependencies
     private let doubleClickInterval: Duration
     private let onFinish: () -> Void
-    private var overlays: [OverlayView] = []
-    private var windows: [OverlayWindow] = []
+    var overlays: [OverlayView] = []
+    var windows: [OverlayWindow] = []
     private var toolbarPanel: NSPanel?
-    private var drawerPanel: NSPanel?
+    var drawerPanel: NSPanel?
     private(set) var sessionID: SessionID?
     /// The primary canvas first, then mirrors on the other displays the selection touches.
     private var canvases: [DocumentCanvasView] = []
     private var canvas: DocumentCanvasView? { canvases.first }
     private(set) var editor: AnnotationEditor?
-    private var observer: DocumentObserver?
-    private(set) var results: ResultsModel?
+    var observer: DocumentObserver?
+    var results: ResultsModel?
     private var busy = false
     private var localEscapeMonitor: Any?
     private var globalEscapeMonitor: Any?
@@ -36,13 +36,14 @@ final class CaptureController: OverlayViewDelegate {
     private var pendingSelectionAction: Task<Void, Never>?
     private var scrolling: ScrollCaptureController?
     private let blockDetection = CaptureBlockDetection()
+    private let preRun: CapturePreRun
     private var finished = false
     private var doubleClicks: DoubleClickDetector
     /// Last toolbar placement; the panel is only moved when the selection or the toolbar size changes.
-    private var toolbarPlacement: ToolbarPlacement?
+    var toolbarPlacement: ToolbarPlacement?
     private var toolbarSize: NSSize?
 
-    private struct ToolbarPlacement: Equatable {
+    struct ToolbarPlacement: Equatable {
         let rect: QuartzRect
         let size: NSSize
         let hasDrawer: Bool
@@ -50,11 +51,13 @@ final class CaptureController: OverlayViewDelegate {
 
     init(
         frames: FrozenFrameSet, deps: CaptureDependencies, ratio: CaptureAspectRatio? = nil,
-        doubleClickInterval: Duration = .seconds(NSEvent.doubleClickInterval), onFinish: @escaping () -> Void
+        doubleClickInterval: Duration = .seconds(NSEvent.doubleClickInterval), preRunDebounce: Duration = .milliseconds(200),
+        onFinish: @escaping () -> Void
     ) {
         self.frames = frames
         self.deps = deps
         self.doubleClickInterval = doubleClickInterval
+        self.preRun = CapturePreRun(debounce: preRunDebounce)
         self.doubleClicks = DoubleClickDetector(interval: doubleClickInterval)
         self.onFinish = onFinish
         isRuler = frames.request.intent == .screenRuler
@@ -62,8 +65,8 @@ final class CaptureController: OverlayViewDelegate {
         owner = .capture(frames.request.id)
     }
 
-    private var services: WorkspaceServices { deps.workspace }
-    private var l10n: Localizer { services.localizer }
+    var services: WorkspaceServices { deps.workspace }
+    var l10n: Localizer { services.localizer }
 
     // MARK: Presentation
 
@@ -136,6 +139,7 @@ final class CaptureController: OverlayViewDelegate {
 
     func overlayMouseDown(_ point: QuartzPoint, clickCount: Int) {
         guard !busy, !finished else { return }
+        preRun.cancel()
         if !isRuler, doubleClicks.press(at: point, clickCount: clickCount), let target = selection.doubleClickTarget(at: point) {
             selection.select(target.0, source: target.1)
             refresh()
@@ -148,6 +152,7 @@ final class CaptureController: OverlayViewDelegate {
 
     func overlayMouseDragged(_ point: QuartzPoint) {
         guard !busy, !finished else { return }
+        preRun.cancel()
         doubleClicks.markDragged()
         let start = ContinuousClock.now
         let previousGeometry = selection.geometry()
@@ -164,7 +169,24 @@ final class CaptureController: OverlayViewDelegate {
         let created = selection.mouseUp(at: point)
         if !isRuler, outsideClick { cancel(); return }
         refresh()
-        if created { performSelectionAction(waitForDoubleClick: !wasDragging) }
+        if created {
+            performSelectionAction(waitForDoubleClick: !wasDragging)
+            schedulePreRunIfIdle()
+        }
+    }
+
+    private func schedulePreRunIfIdle() {
+        guard !isRuler, !finished, !busy, selection.phase == .selected, services.pipeline != nil,
+              frames?.request.intent != .regionThenTranslate, frames?.request.intent != .scroll else { return }
+        preRun.schedule(
+            isActive: { [weak self] in self.map { !$0.finished && !$0.busy && $0.selection.phase == .selected } ?? false },
+            currentGeometry: selection.geometry(), matchesGeometry: { [weak self] in self?.selection.geometry() == $0 }
+        ) { [weak self] in
+            guard let self else { return }
+            self.blockDetection.cancel()
+            guard let pipeline = self.services.pipeline, let id = await self.ensureSession(), !Task.isCancelled else { return }
+            await pipeline.preRunRecognition(id, settings: self.services.settings.snapshot)
+        }
     }
 
     private func performSelectionAction(waitForDoubleClick: Bool) {
@@ -216,12 +238,13 @@ final class CaptureController: OverlayViewDelegate {
             if selection.rect != nil { perform(.copy) }
             return true
         case 48: selection.cycleCandidates(); refresh(); return true // Tab
-        case 49: selection.toggleSnapping(); refresh(); return true // Space
+        case 49: preRun.cancel(); selection.toggleSnapping(); refresh(); return true // Space
         case 123, 124, 125, 126:
             // A selected annotation moves first; otherwise the selection does (INP-01).
             if let editor, editor.selectedID != nil {
                 return editor.handleKey(key, keyCode: event.keyCode, modifiers: flags)
             }
+            preRun.cancel()
             let step = flags.contains(.shift) ? 10.0 : 1.0
             let (dx, dy): (Double, Double) = switch event.keyCode {
             case 123: (-step, 0)
@@ -267,7 +290,7 @@ extension CaptureController {
     // MARK: Session
 
     /// One creation task per controller; results arriving after the capture ended are released (review-1 P1-1).
-    private func ensureSession() async -> SessionID? {
+    func ensureSession() async -> SessionID? {
         if let sessionID { return sessionID }
         if let creating { return await creating.value }
         guard let frames, let geometry = selection.geometry() else { return nil }
@@ -348,6 +371,7 @@ extension CaptureController {
     }
 
     private func discardSession() {
+        preRun.cancel()
         guard let id = sessionID else { return }
         for canvas in canvases { canvas.removeFromSuperview() }
         observer?.stop()
@@ -378,6 +402,7 @@ extension CaptureController {
     func perform(_ action: Action) {
         if case .cancel = action { cancel(); return }
         guard !busy, !finished else { return }
+        preRun.cancel()
         pendingSelectionAction?.cancel()
         pendingSelectionAction = nil
         let settings = services.settings.snapshot
@@ -410,8 +435,8 @@ extension CaptureController {
                 self.services.errors.toast(ToastModel(message: self.l10n.string(.feedbackUploaded, receipt.url.absoluteString)), near: nil)
                 self.finish()
             }
-        case .recognize: openDrawer { $0.recognize() }
-        case .translate: openDrawer { $0.translate() }
+        case .recognize: blockDetection.cancel(); openDrawer { $0.recognize() }
+        case .translate: blockDetection.cancel(); openDrawer { $0.translate() }
         case .smartMosaic:
             run(finishes: false, retry: .smartMosaic) { id in
                 self.toolbarModel.scanning = true
@@ -445,38 +470,9 @@ extension CaptureController {
         }
     }
 
-    // MARK: Drawer (INP-05, INP-06, INP-11, INP-12)
-
-    private func openDrawer(_ start: @escaping (ResultsModel) -> Void) {
-        Task {
-            guard let id = await ensureSession(), services.pipeline != nil else { return }
-            let model = results ?? ResultsModel(services: services, sessionID: id)
-            if let session = observer?.session { model.update(session) }
-            results = model
-            showDrawerPanel(model)
-            start(model)
-        }
-    }
-
-    private func showDrawerPanel(_ model: ResultsModel) {
-        let panel = drawerPanel ?? KeyPanel(above: windows.first?.level ?? .floating)
-        panel.contentView = NSHostingView(rootView: ResultsDrawerView(model: model) { [weak self] in self?.closeDrawer() }.localized(l10n))
-        drawerPanel = panel
-        toolbarPlacement = nil
-        layoutToolbar()
-        panel.orderFrontRegardless()
-    }
-
-    private func closeDrawer() {
-        drawerPanel?.orderOut(nil)
-        drawerPanel = nil
-        toolbarPlacement = nil
-        windows.first?.makeKey()
-    }
-
     // MARK: Toolbar placement (INP-01)
 
-    private func layoutToolbar() {
+    func layoutToolbar() {
         guard !isRuler else { return }
         guard selection.phase == .selected, let rect = selection.rect, let frames else {
             if toolbarPlacement != nil {
@@ -569,6 +565,7 @@ extension CaptureController {
     private func finish() {
         guard !finished else { return }
         finished = true
+        preRun.cancel()
         blockDetection.cancel()
         pendingSelectionAction?.cancel()
         pendingSelectionAction = nil

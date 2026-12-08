@@ -1,0 +1,49 @@
+{
+  "machine": "arm64",
+  "os": "27.2.1",
+  "issue": "HUBO-23",
+  "benchmarks": {
+    "1080p_baseline_fresh": {
+      "n": 15,
+      "result_p50_ms": 89.5,
+      "result_p95_ms": 94.77,
+      "engine_p50_ms": 82.89,
+      "engine_p95_ms": 88.45
+    },
+    "1080p_optimized_fresh": {
+      "n": 15,
+      "result_p50_ms": 90.45,
+      "result_p95_ms": 103.27,
+      "engine_p50_ms": 85.83,
+      "engine_p95_ms": 97.96
+    },
+    "1080p_prerun_click": {
+      "n": 15,
+      "result_p50_ms": 0.87,
+      "result_p95_ms": 0.98,
+      "engine_p50_ms": 0.0,
+      "engine_p95_ms": 0.0
+    },
+    "4k_baseline_fresh": {
+      "n": 15,
+      "result_p50_ms": 186.0,
+      "result_p95_ms": 198.82,
+      "engine_p50_ms": 160.01,
+      "engine_p95_ms": 170.88
+    },
+    "4k_optimized_fresh": {
+      "n": 15,
+      "result_p50_ms": 177.7,
+      "result_p95_ms": 184.38,
+      "engine_p50_ms": 158.02,
+      "engine_p95_ms": 165.66
+    },
+    "4k_prerun_click": {
+      "n": 15,
+      "result_p50_ms": 1.97,
+      "result_p95_ms": 2.07,
+      "engine_p50_ms": 0.0,
+      "engine_p95_ms": 0.0
+    }
+  }
+}

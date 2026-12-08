@@ -200,7 +200,12 @@ public final class ResultsModel {
     public func setShowsOverlay(_ on: Bool) {
         guard var presentation = session?.presentation else { return }
         presentation.showsTranslationOverlay = on
-        apply(presentation)
+        guard let session, let transaction = EditTransaction.setPresentation(presentation, in: session, label: "undo.presentation") else { return }
+        let sessions = services.sessions, pipeline = services.pipeline, id = sessionID
+        Task {
+            if on { await pipeline?.prepareOverlayStyles(id) }
+            try? await sessions.apply(transaction, to: id)
+        }
     }
 
     public func setOverlayMode(_ mode: OverlayMode) {

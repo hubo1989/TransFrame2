@@ -58,31 +58,40 @@ enum VisionOCR {
         }
     }
 
-    /// Accurate recognition with language correction; cancelling the task cancels the Vision request.
-    static func lines(in image: CGImage, hints: [LanguageCode], detectSensitive: Bool = false) async throws(AppError) -> [Line] {
+    private static let cachedSupportedLanguages: [String] = {
         let probe = VNRecognizeTextRequest()
         probe.recognitionLevel = .accurate
         probe.usesLanguageCorrection = true
-        let supported = hints.isEmpty ? [] : (try? probe.supportedRecognitionLanguages()) ?? []
+        return (try? probe.supportedRecognitionLanguages()) ?? []
+    }()
+
+    static func makeRequest(hints: [LanguageCode]) -> VNRecognizeTextRequest {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        if hints.isEmpty {
+            request.automaticallyDetectsLanguage = true
+            return request
+        }
+        let supported = cachedSupportedLanguages
         let wanted = hints.map(\.bcp47).compactMap { hint in
             supported.first { $0.lowercased().hasPrefix(hint.lowercased()) || hint.lowercased().hasPrefix($0.lowercased()) }
         }
-        func makeRequest() -> VNRecognizeTextRequest {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            if wanted.isEmpty {
-                request.automaticallyDetectsLanguage = true
-            } else {
-                request.recognitionLanguages = wanted
-            }
-            return request
+        if wanted.isEmpty {
+            request.automaticallyDetectsLanguage = true
+        } else {
+            request.recognitionLanguages = wanted
         }
+        return request
+    }
+
+    /// Accurate recognition with language correction; cancelling the task cancels the Vision request.
+    static func lines(in image: CGImage, hints: [LanguageCode], detectSensitive: Bool = false) async throws(AppError) -> [Line] {
         let width = Double(image.width), height = Double(image.height)
         do {
             // A fresh request per attempt: one that failed to compile its compute pipeline cannot be reused.
             let observations: [VNRecognizedTextObservation] = try await withRetry {
-                let request = makeRequest()
+                let request = makeRequest(hints: hints)
                 return try await withTaskCancellationHandler {
                     try Task.checkCancellation()
                     let handler = VNImageRequestHandler(cgImage: image, options: [:])

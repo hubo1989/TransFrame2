@@ -109,6 +109,8 @@ public actor DocumentSessionStore: SessionManaging {
     private struct Entry {
         var session: DocumentSession
         var baseFingerprint: ContentHash?
+        var lastHashedImage: CGImage?
+        var lastFingerprint: ContentHash?
         var analysisRevision = 0
         var undo: [EditTransaction] = []
         var redo: [EditTransaction] = []
@@ -163,10 +165,17 @@ public actor DocumentSessionStore: SessionManaging {
 
     /// Only the immutable, whole base image has a reusable digest. A crop or a rendered privacy mask always hashes its own pixels.
     func inputFingerprint(_ image: PixelImage, in id: SessionID) async -> ContentHash {
-        if let entry = entries[id], entry.session.baseImage.cgImage === image.cgImage, let digest = entry.baseFingerprint { return digest }
+        if let entry = entries[id] {
+            if entry.session.baseImage.cgImage === image.cgImage, let digest = entry.baseFingerprint { return digest }
+            if entry.lastHashedImage === image.cgImage, let digest = entry.lastFingerprint { return digest }
+        }
         let isBase = entries[id]?.session.baseImage.cgImage === image.cgImage
         let digest = await Self.hashPixels(image, recent: isBase ? recentFingerprints : nil)
-        if entries[id]?.session.baseImage.cgImage === image.cgImage, !digest.sha256.isEmpty { entries[id]?.baseFingerprint = digest }
+        if !digest.sha256.isEmpty, entries[id] != nil {
+            if entries[id]?.session.baseImage.cgImage === image.cgImage { entries[id]?.baseFingerprint = digest }
+            entries[id]?.lastHashedImage = image.cgImage
+            entries[id]?.lastFingerprint = digest
+        }
         return digest
     }
 
@@ -377,6 +386,13 @@ public actor DocumentSessionStore: SessionManaging {
     func analysisSnapshot(of id: SessionID) throws(AppError) -> (session: DocumentSession, revision: Int) {
         guard let entry = entries[id] else { throw .cancelled }
         return (entry.session, entry.analysisRevision)
+    }
+
+    func updateAnalysisStyles(_ styled: AnalysisResult, in id: SessionID) {
+        guard var entry = entries[id], entry.session.analysis?.id == styled.id else { return }
+        entry.session.analysis = styled
+        entries[id] = entry
+        broadcast(id)
     }
 
     public func writeTranslation(
