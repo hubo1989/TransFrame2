@@ -35,6 +35,8 @@ typedef struct {
     size_t count;
 } CONNXOCRRecResult;
 
+int connx_ocr_load_runtime(const char *dylib_path, char **error_out);
+
 CONNXOCRSession *connx_ocr_create(
     const char *det_model_path,
     const char *rec_model_path,

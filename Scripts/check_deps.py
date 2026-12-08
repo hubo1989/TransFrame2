@@ -34,8 +34,7 @@ EDGES = {
     "TFDesignSystem": {"TFLocalization"},
     "TFWorkspaceUI": {"TFDomain", "TFDesignSystem", "TFLocalization"},
     "TFDomainTestSupport": {"TFDomain"},
-    "CONNXOCR": {"onnxruntime"},
-    "onnxruntime": set(),
+    "CONNXOCR": set(),
 }
 EDGES.update({m: {"TFDomain", "TFNetworkInfra"} for m in INFRA})
 EDGES["TFRecognitionInfra"] |= {"CONNXOCR"}

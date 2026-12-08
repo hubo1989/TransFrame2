@@ -403,6 +403,13 @@ public actor ONNXPaddleRuntime {
         self.session = nil
         self.loadedPaths = nil
         self.isWarmedUp = false
+        var loadErrPtr: UnsafeMutablePointer<CChar>?
+        let loadStatus = connx_ocr_load_runtime(paths.runtimeLibraryPath, &loadErrPtr)
+        defer { if let loadErrPtr { connx_ocr_free_string(loadErrPtr) } }
+        guard loadStatus == 0 else {
+            let msg = loadErrPtr.map { String(cString: $0) } ?? "failed to load ONNX Runtime"
+            throw .engine(.invalidResponse(.paddleLocal, detail: msg))
+        }
         var errPtr: UnsafeMutablePointer<CChar>?
         let threads = Int32(intraThreads)
         let created = connx_ocr_create(paths.detModelPath, paths.recModelPath, paths.keysPath, threads, &errPtr)
