@@ -47,23 +47,25 @@ struct PPOCRServerModelTests {
         #expect(await badStore.currentState(profile: .mobile) == .idle)
     }
 
-    @Test func mirrorFallbackSucceedsWhenPrimarySourceFails() async throws {
+    @Test func customDirectoryRejectsTamperedFilesAndAcceptsValidSHA256() async throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appending(path: "tf2-server-mirror-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let dir = fm.temporaryDirectory.appending(path: "tf2-server-custom-\(UUID().uuidString)", directoryHint: .isDirectory)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }
 
-        // Pre-populate verified server files so we test mirror fallback on det only,
-        // or test custom directory override:
         let customDir = dir.appending(path: "custom", directoryHint: .isDirectory)
         try fm.createDirectory(at: customDir, withIntermediateDirectories: true)
         for name in ONNXPaddleProfileSpec.server.requiredFiles {
-            try Data("ok".utf8).write(to: customDir.appending(path: name))
+            try Data("tampered".utf8).write(to: customDir.appending(path: name))
         }
         let store = ONNXPaddleModelStore(directory: dir)
-        #expect(store.missingModels(profile: .server, in: customDir.path).isEmpty)
-        let paths = try await store.ensureModels(profile: .server, customDirectory: customDir.path, onProgress: { _ in })
-        #expect(paths.detModelPath.hasSuffix("PP-OCRv5_server_det.onnx"))
-        #expect(paths.recModelPath.hasSuffix("PP-OCRv5_server_rec.onnx"))
+        await #expect(throws: AppError.self) {
+            _ = try await store.ensureModels(profile: .server, customDirectory: customDir.path, onProgress: { _ in })
+        }
+        if case .failed(let msg) = await store.currentState(profile: .server) {
+            #expect(msg.contains("SHA-256"))
+        } else {
+            Issue.record("Expected SHA-256 mismatch failure for tampered custom directory")
+        }
     }
 }

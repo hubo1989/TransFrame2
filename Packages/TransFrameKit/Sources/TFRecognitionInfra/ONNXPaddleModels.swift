@@ -157,16 +157,22 @@ public actor ONNXPaddleModelStore {
         onProgress: @escaping @Sendable (PaddleDownloadState) -> Void
     ) async throws(AppError) -> ONNXPaddleModelPaths {
         let spec = ONNXPaddleProfileSpec.spec(for: profile)
-        if let customDirectory, !customDirectory.isEmpty, missingModels(profile: profile, in: customDirectory).isEmpty {
+        if let customDirectory, !customDirectory.isEmpty {
             let dir = URL(fileURLWithPath: customDirectory, isDirectory: true)
-            return ONNXPaddleModelPaths(
-                detModelPath: dir.appending(path: spec.detFileName).path,
-                recModelPath: dir.appending(path: spec.recFileName).path,
-                keysPath: dir.appending(path: spec.keysFileName).path
-            )
+            if let verified = verifiedPaths(in: dir, spec: spec) {
+                states[profile] = .idle
+                onProgress(.idle)
+                return verified
+            }
+            let existingAny = spec.requiredFiles.contains { FileManager.default.fileExists(atPath: dir.appending(path: $0).path) }
+            if existingAny {
+                let err = AppError.engine(.invalidResponse(.paddleLocal, detail: "SHA-256 mismatch in custom model directory"))
+                publish(.failed(String(describing: err)), profile: profile)
+                throw err
+            }
         }
 
-        if let existing = verifiedDefaultPaths(spec: spec) {
+        if let existing = verifiedPaths(in: directory, spec: spec) {
             states[profile] = .idle
             onProgress(.idle)
             return existing
@@ -210,10 +216,10 @@ public actor ONNXPaddleModelStore {
         return directory
     }
 
-    private func verifiedDefaultPaths(spec: ONNXPaddleProfileSpec) -> ONNXPaddleModelPaths? {
-        let detURL = directory.appending(path: spec.detFileName)
-        let recURL = directory.appending(path: spec.recFileName)
-        let keysURL = directory.appending(path: spec.keysFileName)
+    private func verifiedPaths(in dir: URL, spec: ONNXPaddleProfileSpec) -> ONNXPaddleModelPaths? {
+        let detURL = dir.appending(path: spec.detFileName)
+        let recURL = dir.appending(path: spec.recFileName)
+        let keysURL = dir.appending(path: spec.keysFileName)
         guard Self.verifyFile(detURL, expectedSHA256: spec.detSHA256),
               Self.verifyFile(recURL, expectedSHA256: spec.recSHA256),
               Self.verifyFile(keysURL, expectedSHA256: spec.keysSHA256) else {
