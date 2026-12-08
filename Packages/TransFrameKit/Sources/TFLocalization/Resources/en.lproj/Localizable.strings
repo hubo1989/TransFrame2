@@ -438,6 +438,8 @@
 "results.correctPlaceholder" = "Correct translation";
 "results.correctRemember" = "Remember";
 "results.display" = "Display";
+"results.duration.ms" = "Recognized in %d ms";
+"results.duration.seconds" = "Recognized in %@ s";
 "results.emptyMessage" = "Recognize or translate to see results here.";
 "results.emptyTitle" = "No Results Yet";
 "results.excluded" = "%d filtered items";
@@ -471,6 +473,9 @@
 "settings.annotations.fontSize" = "Text size";
 "settings.annotations.lineWidth" = "Line width";
 "settings.annotations.mosaic" = "Mosaic block size";
+"settings.general.autoCopy" = "Auto-Copy";
+"settings.general.autoCopyRecognition" = "Auto-copy recognition results";
+"settings.general.autoCopyTranslation" = "Auto-copy translation results";
 "settings.general.capture" = "Capture";
 "settings.general.choose" = "Choose…";
 "settings.general.detectWindows" = "Detect windows automatically";

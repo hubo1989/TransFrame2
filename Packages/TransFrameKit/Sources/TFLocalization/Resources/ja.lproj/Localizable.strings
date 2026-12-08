@@ -438,6 +438,8 @@
 "results.correctPlaceholder" = "正しい翻訳";
 "results.correctRemember" = "記憶";
 "results.display" = "表示";
+"results.duration.ms" = "認識 %d ms";
+"results.duration.seconds" = "認識 %@ s";
 "results.emptyMessage" = "文字認識または翻訳を実行すると、ここに結果が表示されます。";
 "results.emptyTitle" = "まだ結果がありません";
 "results.excluded" = "%d 件をフィルタリング済み";
@@ -471,6 +473,9 @@
 "settings.annotations.fontSize" = "テキストサイズ";
 "settings.annotations.lineWidth" = "線の太さ";
 "settings.annotations.mosaic" = "モザイクのブロックサイズ";
+"settings.general.autoCopy" = "自動コピー";
+"settings.general.autoCopyRecognition" = "認識結果を自動的にクリップボードにコピー";
+"settings.general.autoCopyTranslation" = "翻訳結果を自動的にクリップボードにコピー";
 "settings.general.capture" = "キャプチャ";
 "settings.general.choose" = "選択…";
 "settings.general.detectWindows" = "ウインドウを自動認識";

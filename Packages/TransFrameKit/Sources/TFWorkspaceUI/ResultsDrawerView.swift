@@ -41,6 +41,7 @@ public struct ResultsDrawerView: View {
         .padding(DS.Space.s3)
         .frame(minWidth: 320, idealWidth: 380, minHeight: 240)
         .chrome(.floating, shape: .rounded(DS.Radius.l))
+        .hoverHintScope()
         .onExitCommand { onClose?() }
     }
 
@@ -73,7 +74,7 @@ public struct ResultsDrawerView: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help(l10n[.resultsCopy])
+            .hoverHint(l10n[.resultsCopy])
             if let onClose { IconButton(l10n[.actionClose], systemImage: "xmark", action: onClose) }
         }
     }
@@ -201,7 +202,7 @@ private struct TargetMenu: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help(l10n[.resultsTarget])
+        .hoverHint(l10n[.resultsTarget])
         Menu {
             Toggle(l10n[.resultsShowOnImage], isOn: Binding(get: { model.showsOverlay }, set: { model.setShowsOverlay($0) }))
             Picker(
@@ -216,7 +217,7 @@ private struct TargetMenu: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help(l10n[.resultsDisplay])
+        .hoverHint(l10n[.resultsDisplay])
     }
 }
 
@@ -270,7 +271,7 @@ private struct SmartActionsRow: View {
 }
 
 /// Engine, cache and outbound information (N-15, ADR-0010 §11).
-private struct ProvenanceFooter: View {
+struct ProvenanceFooter: View {
     let model: ResultsModel
     @Environment(Localizer.self) private var l10n
 
@@ -299,6 +300,18 @@ private struct ProvenanceFooter: View {
         if let engine = model.session?.translation?.effective, engine != p.engine {
             parts.append("→ " + EngineNames.name(engine, localizer: l10n, instances: model.services.settings.engines.compatibleInstances))
         }
+        if let duration = model.recognitionDuration {
+            parts.append(Self.formatDuration(duration, localizer: l10n))
+        }
         return parts.joined(separator: " · ")
+    }
+
+    static func formatDuration(_ duration: Duration, localizer l10n: Localizer) -> String {
+        let totalMs = max(0, Int((Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15).rounded()))
+        if totalMs < 1000 {
+            return l10n.string(.resultsDurationMs, totalMs)
+        }
+        let seconds = String(format: "%.2f", Double(totalMs) / 1000.0)
+        return l10n.string(.resultsDurationSeconds, seconds)
     }
 }

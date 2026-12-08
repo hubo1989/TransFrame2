@@ -438,6 +438,8 @@
 "results.correctPlaceholder" = "Правильный перевод";
 "results.correctRemember" = "Запомнить";
 "results.display" = "Отображение";
+"results.duration.ms" = "Распознано за %d мс";
+"results.duration.seconds" = "Распознано за %@ с";
 "results.emptyMessage" = "Выполните распознавание или перевод, чтобы увидеть результаты здесь.";
 "results.emptyTitle" = "Результатов пока нет";
 "results.excluded" = "Отфильтровано элементов: %d";
@@ -471,6 +473,9 @@
 "settings.annotations.fontSize" = "Размер текста";
 "settings.annotations.lineWidth" = "Толщина линии";
 "settings.annotations.mosaic" = "Размер блока мозаики";
+"settings.general.autoCopy" = "Автокопирование";
+"settings.general.autoCopyRecognition" = "Автоматически копировать результаты распознавания";
+"settings.general.autoCopyTranslation" = "Автоматически копировать результаты перевода";
 "settings.general.capture" = "Снимок экрана";
 "settings.general.choose" = "Выбрать…";
 "settings.general.detectWindows" = "Автоматически распознавать окна";

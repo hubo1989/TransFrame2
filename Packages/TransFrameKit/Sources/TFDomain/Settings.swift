@@ -228,6 +228,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
     public var analysisConfigs: [AnalysisProvider: ModelEndpointConfig] = RecognitionSettings.defaultAnalysisConfigs
     public var markdownEngine: MarkdownExportEngineKind = .localServer
     public var markdownVLMProvider: AnalysisProvider = .openAI
+    public var autoCopyRecognition = true
+    public var autoCopyTranslation = true
 
     public init() {}
 
@@ -245,7 +247,7 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, ocrEngine, paddle, analysisProvider, analysisConfigs, markdownEngine, markdownVLMProvider
+        case schemaVersion, ocrEngine, paddle, analysisProvider, analysisConfigs, markdownEngine, markdownVLMProvider, autoCopyRecognition, autoCopyTranslation
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -260,6 +262,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         analysisConfigs = configs
         markdownEngine = c.value(.markdownEngine, default: d.markdownEngine)
         markdownVLMProvider = c.value(.markdownVLMProvider, default: d.markdownVLMProvider)
+        autoCopyRecognition = c.value(.autoCopyRecognition, default: d.autoCopyRecognition)
+        autoCopyTranslation = c.value(.autoCopyTranslation, default: d.autoCopyTranslation)
     }
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -270,6 +274,8 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         try c.encode(Dictionary(uniqueKeysWithValues: analysisConfigs.map { ($0.key.rawValue, $0.value) }), forKey: .analysisConfigs)
         try c.encode(markdownEngine, forKey: .markdownEngine)
         try c.encode(markdownVLMProvider, forKey: .markdownVLMProvider)
+        try c.encode(autoCopyRecognition, forKey: .autoCopyRecognition)
+        try c.encode(autoCopyTranslation, forKey: .autoCopyTranslation)
     }
 }
 

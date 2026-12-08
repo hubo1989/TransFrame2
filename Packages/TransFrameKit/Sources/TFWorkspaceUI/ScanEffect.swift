@@ -6,17 +6,17 @@ import TFDesignSystem
 /// faint wash; when it finishes each found area lights up in turn and fades. Pure Core Animation (the main thread only
 /// sets it up); with Reduce Motion the sweep becomes a gentle pulse and found areas fade without scaling.
 @MainActor
-final class ScanEffectView: NSView {
+public final class ScanEffectView: NSView {
     static let sweepDuration: CFTimeInterval = 1.1
     static let highlightDuration: CFTimeInterval = 1.3
     static let stagger: CFTimeInterval = 0.06
 
     private var scan: CALayer?
-    private(set) var isScanning = false
+    public private(set) var isScanning = false
     /// Highlight layers still on screen (for tests and cleanup).
     private(set) var highlights: [CALayer] = []
 
-    override init(frame: NSRect) {
+    public override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = false
@@ -25,10 +25,10 @@ final class ScanEffectView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    public override var isFlipped: Bool { true }
+    public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func beginScanning(in content: CGRect, reduceMotion: Bool) {
+    public func beginScanning(in content: CGRect, reduceMotion: Bool) {
         removeScan()
         guard let root = layer, content.width > 1, content.height > 1 else { return }
         isScanning = true
@@ -76,7 +76,7 @@ final class ScanEffectView: NSView {
     }
 
     /// Ends the sweep and lights up each found area (view coordinates), staggered.
-    func finishScanning(found rects: [CGRect], reduceMotion: Bool) {
+    public func finishScanning(found rects: [CGRect], reduceMotion: Bool) {
         isScanning = false
         if let scan {
             self.scan = nil

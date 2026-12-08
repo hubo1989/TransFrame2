@@ -438,6 +438,8 @@
 "results.correctPlaceholder" = "正确译文";
 "results.correctRemember" = "记住";
 "results.display" = "显示方式";
+"results.duration.ms" = "识别耗时 %d ms";
+"results.duration.seconds" = "识别耗时 %@ s";
 "results.emptyMessage" = "识别或翻译后，结果会显示在这里。";
 "results.emptyTitle" = "尚无结果";
 "results.excluded" = "%d 条已过滤";
@@ -471,6 +473,9 @@
 "settings.annotations.fontSize" = "文字字号";
 "settings.annotations.lineWidth" = "线宽";
 "settings.annotations.mosaic" = "马赛克块大小";
+"settings.general.autoCopy" = "自动复制";
+"settings.general.autoCopyRecognition" = "识别完成后自动复制到剪贴板";
+"settings.general.autoCopyTranslation" = "翻译完成后自动复制到剪贴板";
 "settings.general.capture" = "截图";
 "settings.general.choose" = "选择…";
 "settings.general.detectWindows" = "自动识别窗口";
