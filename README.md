@@ -29,31 +29,33 @@ Builds are signed with a Developer ID and notarized. Updates arrive through Spar
 ## What it does
 
 ### Capture
-- **Region** (⌘⇧4), **full screen of the display under the pointer** (⌘⇧3), **region then translate** (⌘⇧T) and **scrolling
-  capture**. Every display freezes at the shortcut, so videos and menus hold still.
+- **Region** (⌘⇧4), **full screen of the display under the pointer** (⌘⇧3), **region then translate** (⌘⇧T), **delayed capture** (3 / 5 / 10 s, cancellable) and **scrolling capture**. Every display freezes at the shortcut, so videos and menus hold still; optionally hide Finder desktop icons while capturing.
 - **Window detection** — hover to highlight the top window, click to select it, and double-click to copy the image to the clipboard. Click outside the selection or press Esc to exit capture.
   Tab cycles overlapping windows, Space switches to a free selection. Can be turned off in Settings › General › Capture.
+- **Precision helpers** — fixed aspect ratios (`1:1`, `4:3`, `16:9`, `9:16`), on-screen pixel ruler, and a post-capture **Quick Access** floating preview bar that lets you drag a PNG straight into other apps.
 - Arrow keys move the selection (Shift = 10 pt, Option resizes), `C` copies the HEX color under the pointer, `Enter` or ⌘C copies
-  and closes, ⌘S saves, `P` pins, `T` translates, `Esc` steps back.
+  and closes, ⌘S saves, `P` pins, `T` translates, `M` exports Markdown, `Esc` steps back.
 
 ### Annotate
-- Eleven tools: rectangle, ellipse, line, arrow, freehand, highlight, mosaic, text, numbered labels, privacy redaction and callouts —
+- Thirteen tools: rectangle, ellipse, line, arrow, freehand, highlight, mosaic, text, numbered labels, privacy redaction, callouts, **spotlight**, and **2× magnifier** (preserving privacy redactions) —
   directly on the frozen screen or in the editor. Letter keys pick tools, digits 1–9 follow the toolbar order, ⌘ keeps squares,
   circles and 45° lines.
-- **Every button explains itself**: hover for its name, shortcut and a one-line how-to — also over the full-screen capture overlay.
+- **Retouch on the image** — local **object erase** (edge-pixel inpainting for solid/gradient backgrounds) and **click-to-edit text** powered by on-device Apple Vision, both undoable and exported cleanly.
+- **Every button explains itself**: hover for its name, shortcut and a one-line how-to — also over the full-screen capture overlay and results drawer.
 - **Style bar** for the current tool or selection: palette, screen color picker, system colors, line width, text size, mosaic
   strength, fill and fill color. A new annotation stays selected, so you can adjust it straight away; changing a style touches only
   that property, and one slider drag is one undo step.
 - Move, resize and re-aim (callout pointers too), nudge with the arrow keys, delete with ⌫, 50-step undo.
-- **Beautify** frames the image with rounded corners and a soft shadow inside a transparent margin.
+- **Beautify & stitch** — frame images with rounded corners, soft shadows, gradient or dot-grid backgrounds, and social canvas presets (`1080×1080`, `1080×1350`, `1080×1920`), or stitch multiple images horizontally, vertically, or in a grid.
 - **Smart mosaic** scans the image on this Mac, lights up what it found, pixelates it in one undoable step and tells you how many
   areas it covered — or that nothing private was found.
 
-### Recognize and translate
-- Recognition with Apple Vision, PaddleOCR (local or cloud) or a vision model (OpenAI-compatible, Claude, Gemini or local).
-- Translation with Apple Translation, MTranServer, OpenAI-compatible engines (several instances), Claude, Gemini, Google, DeepL
+### Recognize, translate & export Markdown
+- **Fast on-device OCR** — **Apple Vision** (default) with silent on-device pre-run after selection settles so clicking Recognize feels instant, and built-in in-process **ONNX Runtime PaddleOCR (`PP-OCRv5_mobile`)** with on-demand SHA-256 verified downloads (no Python setup needed), plus Paddle Cloud and vision models (OpenAI-compatible, Claude, Gemini or local).
+- **Background Markdown export** — press `M` from the capture toolbar or results drawer to run high-accuracy Markdown conversion in the background via local `PP-OCRv5_server` ONNX (reconstructing multi-column reading order, headings, lists, code blocks, and tables) or a Cloud VLM (with local privacy redaction), without blocking your workflow.
+- **Translation** with Apple Translation, MTranServer, OpenAI-compatible engines (several instances), Claude, Gemini, Google, DeepL
   or Baidu — as a fallback chain of up to five engines, or 2–4 engines side by side without re-translating.
-- Results in a drawer next to the selection, or drawn on the image below or in place of the original (automatic by default).
+- **1:1 side-by-side results drawer** matching your selection height alongside the capture, with a sweeping scan light while running, recognition timing in the footer, and optional **auto-copy** to the clipboard (Settings › General › Auto-Copy) — or draw translations directly on the image below or in place of the original.
 - Lines already in the target language are left alone: they are not sent to any engine and no duplicate "translation" is drawn.
 
 ### Text anywhere
@@ -64,7 +66,7 @@ Builds are signed with a Developer ID and notarized. Updates arrive through Spar
 - Non-destructive crop, PNG / JPEG / HEIC export, upload to PicGo, Aliyun OSS, Tencent COS or Qiniu Kodo.
 - Pins float above other windows with scroll zoom (25–400 %), ⌥-scroll opacity, click-through and keep-on-top.
 - Searchable translation history with favorites, JSON / CSV / Markdown export and optional on-device semantic search; a separate
-  color history (⌃⌘C picks a color anywhere).
+  color history (⌃⌘C picks a color anywhere) supporting HEX, RGB, SwiftUI, and CSS OKLCH copy formats.
 
 ### AI, optional
 - Structure-preserving recognition (tables, formulas, code), smart actions (copy a table as Markdown/CSV, open links, add events),
