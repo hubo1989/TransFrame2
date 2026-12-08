@@ -1,0 +1,66 @@
+{
+  "machine": "arm64",
+  "os": "27.2.1",
+  "issue": "HUBO-23",
+  "benchmarks": {
+    "1080p_main_fresh": {
+      "n": 30,
+      "result_p50_ms": 100.75,
+      "result_p95_ms": 117.37,
+      "engine_p50_ms": 92.62,
+      "engine_p95_ms": 107.84,
+      "outer_overhead_p50_ms": 7.86
+    },
+    "1080p_pr_fresh": {
+      "n": 30,
+      "result_p50_ms": 83.73,
+      "result_p95_ms": 92.84,
+      "engine_p50_ms": 79.19,
+      "engine_p95_ms": 88.19,
+      "outer_overhead_p50_ms": 4.41
+    },
+    "1080p_pr_prerun_300ms": {
+      "n": 15,
+      "result_p50_ms": 1.4,
+      "result_p95_ms": 2.38,
+      "engine_p50_ms": 0.0,
+      "engine_p95_ms": 0.01,
+      "outer_overhead_p50_ms": 1.4,
+      "prerun_completed_before_click": 15
+    },
+    "1080p_pr_inflight_50ms": {
+      "n": 15,
+      "result_p50_ms": 36.35,
+      "result_p95_ms": 41.82,
+      "engine_p50_ms": 35.22,
+      "engine_p95_ms": 40.47,
+      "outer_overhead_p50_ms": 1.21,
+      "prerun_completed_before_click": 0
+    },
+    "4k_main_fresh": {
+      "n": 30,
+      "result_p50_ms": 236.43,
+      "result_p95_ms": 304.87,
+      "engine_p50_ms": 203.5,
+      "engine_p95_ms": 268.81,
+      "outer_overhead_p50_ms": 34.45
+    },
+    "4k_pr_fresh": {
+      "n": 30,
+      "result_p50_ms": 180.4,
+      "result_p95_ms": 220.0,
+      "engine_p50_ms": 159.97,
+      "engine_p95_ms": 195.9,
+      "outer_overhead_p50_ms": 20.69
+    },
+    "4k_pr_prerun_300ms": {
+      "n": 15,
+      "result_p50_ms": 2.38,
+      "result_p95_ms": 4.08,
+      "engine_p50_ms": 0.0,
+      "engine_p95_ms": 0.01,
+      "outer_overhead_p50_ms": 2.38,
+      "prerun_completed_before_click": 15
+    }
+  }
+}

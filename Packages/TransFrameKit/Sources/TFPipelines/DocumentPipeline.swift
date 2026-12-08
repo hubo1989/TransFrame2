@@ -32,6 +32,30 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
         self.preferredLanguages = preferredLanguages
     }
 
+    public func preRunRecognition(_ id: SessionID, settings: SettingsSnapshot) async {
+        guard recognition.isOnDevice(settings.recognition.ocrEngine, settings: settings),
+              let (_, revision) = try? await sessions.analysisSnapshot(of: id)
+        else { return }
+        let request = AnalysisRequest(
+            operation: OperationID(), session: id, inputRevision: revision, engine: settings.recognition.ocrEngine,
+            languageHints: settings.languages.capture.source.map { [$0] } ?? [], detail: .lines, cache: .normal
+        )
+        _ = try? await recognition.recognize(request, settings: settings, provider: nil, overridePrivacy: false, sampleStyle: false)
+    }
+
+    public func prepareOverlayStyles(_ id: SessionID) async {
+        guard let (session, _) = try? await sessions.analysisSnapshot(of: id),
+              let analysis = session.analysis,
+              Self.needsOverlayStyleSampling(analysis),
+              let styled = await recognition.annotateOverlayStyles(analysis, in: id, settings: SettingsSnapshot())
+        else { return }
+        await sessions.updateAnalysisStyles(styled, in: id)
+    }
+
+    private static func needsOverlayStyleSampling(_ analysis: AnalysisResult) -> Bool {
+        analysis.segments.contains { $0.style?.background == nil || $0.style?.foreground == nil }
+    }
+
     // MARK: Recognize
 
     public func recognize(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error> {
@@ -42,7 +66,8 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
                 operation: operation, session: id, inputRevision: revision, engine: settings.recognition.ocrEngine,
                 languageHints: settings.languages.capture.source.map { [$0] } ?? [], detail: .lines, cache: options.cache
             )
-            let outcome = try await recognition.recognize(request, settings: settings, provider: nil, overridePrivacy: options.overridePrivacyGuard)
+            let outcome = try await recognition.recognize(
+                request, settings: settings, provider: nil, overridePrivacy: options.overridePrivacyGuard, sampleStyle: false)
             try await sessions.writeAnalysis(outcome.result, kind: .recognition, operation: operation)
             if let privacy = outcome.privacy { emit(.privacy(privacy)) }
             emit(.recognized(outcome.result))
@@ -57,6 +82,7 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             var (session, analysisRevision) = try await sessions.analysisSnapshot(of: id)
             var analysisInput: PixelImage?
             var privacy: PrivacyReport?
+            let needsOverlayStyles = settings.presentation.defaultDisplay == .inPlace || session.presentation.showsTranslationOverlay
             if session.analysis == nil || options.cache == .forceRefresh {
                 emit(.stage(.recognizing))
                 let provider = settings.recognition.analysisProvider
@@ -65,12 +91,17 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
                     operation: operation, session: id, inputRevision: revision, engine: provider.engineID,
                     languageHints: settings.languages.capture.source.map { [$0] } ?? [], detail: structured ? .structured : .lines, cache: options.cache
                 )
-                let outcome = try await recognition.recognize(request, settings: settings, provider: provider, overridePrivacy: options.overridePrivacyGuard)
+                let outcome = try await recognition.recognize(
+                    request, settings: settings, provider: provider, overridePrivacy: options.overridePrivacyGuard, sampleStyle: needsOverlayStyles)
                 try await sessions.writeAnalysis(outcome.result, kind: .translation, operation: operation)
                 analysisInput = outcome.input
                 privacy = outcome.privacy
                 if let privacy { emit(.privacy(privacy)) }
                 emit(.recognized(outcome.result))
+                (session, analysisRevision) = try await sessions.analysisSnapshot(of: id)
+            } else if needsOverlayStyles, let existing = session.analysis, Self.needsOverlayStyleSampling(existing),
+                      let styled = await recognition.annotateOverlayStyles(existing, in: id, settings: settings) {
+                await sessions.updateAnalysisStyles(styled, in: id)
                 (session, analysisRevision) = try await sessions.analysisSnapshot(of: id)
             }
             guard let analysis = session.analysis else { throw AppError.cancelled }

@@ -34,7 +34,11 @@ public struct RecognitionService: RecognitionWorkflow {
     }
 
     public func recognize(_ request: AnalysisRequest, settings: SettingsSnapshot) async throws(AppError) -> AnalysisResult {
-        try await recognize(request, settings: settings, provider: nil, overridePrivacy: false).result
+        try await recognize(request, settings: settings, provider: nil, overridePrivacy: false, sampleStyle: true).result
+    }
+
+    func isOnDevice(_ engine: EngineID, settings: SettingsSnapshot) -> Bool {
+        engines.engine(engine, settings: settings)?.descriptor.locality == .onDevice
     }
 
     struct Outcome: Sendable {
@@ -43,7 +47,10 @@ public struct RecognitionService: RecognitionWorkflow {
         let input: PixelImage
     }
 
-    func recognize(_ request: AnalysisRequest, settings: SettingsSnapshot, provider: AnalysisProvider?, overridePrivacy: Bool) async throws(AppError)
+    func recognize(
+        _ request: AnalysisRequest, settings: SettingsSnapshot, provider: AnalysisProvider?, overridePrivacy: Bool,
+        sampleStyle: Bool = true
+    ) async throws(AppError)
         -> Outcome
     {
         let workflowStart = ContinuousClock.now
@@ -123,10 +130,12 @@ public struct RecognitionService: RecognitionWorkflow {
                     provenance: provenance)
             }
             try Task.checkCancellation()
-            // With a guard mask, two different originals can have the same outbound fingerprint. Their colours stay request-local.
-            let reuseColors = unmasked.cgImage === frozenInput.cgImage && result.provenance.fallbackFrom == nil
-            result = StyleSampler.annotate(result, image: unmasked.cgImage, origin: DocumentPoint(x: region.minX, y: region.minY),
-                appBundleID: session.context?.appBundleID, colorCache: reuseColors ? cached.colors : nil)
+            if sampleStyle {
+                // With a guard mask, two different originals can have the same outbound fingerprint. Their colours stay request-local.
+                let reuseColors = unmasked.cgImage === frozenInput.cgImage && result.provenance.fallbackFrom == nil
+                result = StyleSampler.annotate(result, image: unmasked.cgImage, origin: DocumentPoint(x: region.minX, y: region.minY),
+                    appBundleID: session.context?.appBundleID, colorCache: reuseColors ? cached.colors : nil)
+            }
             if result.provenance.fromCache {
                 performance.record(PerformanceSample(budget: Budget.cacheHit, operation: request.operation.shortDescription,
                     duration: .now - workflowStart, engine: descriptor.id.raw, fromCache: true))
@@ -135,6 +144,23 @@ public struct RecognitionService: RecognitionWorkflow {
         } catch {
             throw AppError.from(error)
         }
+    }
+
+    func annotateOverlayStyles(_ analysis: AnalysisResult, in sessionID: SessionID, settings: SettingsSnapshot) async -> AnalysisResult? {
+        guard !analysis.segments.isEmpty, let session = try? await sessions.snapshot(of: sessionID) else { return nil }
+        let policy: AnalysisInputPolicy = analysis.provenance.locality == .onDevice ? .safe : .safe
+        guard var unmasked = try? await render.image(of: session, purpose: .analysisInput(policy)) else { return nil }
+        let visible = session.visibleRect
+        let region = analysis.region
+        if region != visible {
+            let crop = CGRect(x: region.minX - visible.minX, y: region.minY - visible.minY, width: region.width, height: region.height)
+            guard let cropped = unmasked.cgImage.cropping(to: crop) else { return nil }
+            unmasked = PixelImage(cgImage: cropped, scale: unmasked.scale)
+        }
+        return StyleSampler.annotate(
+            analysis, image: unmasked.cgImage, origin: DocumentPoint(x: region.minX, y: region.minY),
+            appBundleID: session.context?.appBundleID, colorCache: nil
+        )
     }
 
     /// Large inputs to size-limited engines are split into tiles with overlap and merged (OCR-10).

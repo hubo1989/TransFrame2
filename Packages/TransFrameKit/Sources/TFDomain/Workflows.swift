@@ -102,6 +102,15 @@ public protocol DocumentPipelineWorkflow: Sendable {
     func smartMosaic(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> Int
     /// Restores an excluded segment (OCR-13).
     func restoreExcluded(_ segment: SegmentID, in id: SessionID) async throws(AppError)
+    /// Silently pre-runs on-device recognition into the shared result cache without mutating session state.
+    func preRunRecognition(_ id: SessionID, settings: SettingsSnapshot) async
+    /// Lazily samples foreground/background colors when switching to in-place translation overlay.
+    func prepareOverlayStyles(_ id: SessionID) async
+}
+
+public extension DocumentPipelineWorkflow {
+    func preRunRecognition(_ id: SessionID, settings: SettingsSnapshot) async {}
+    func prepareOverlayStyles(_ id: SessionID) async {}
 }
 
 // MARK: Text translation (SPEC §03 §9)

@@ -1,12 +1,14 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import os
 import TFDomain
 
 /// Vision can compile its text models on the first request for a new app build. Exercise the actual
 /// accurate recognizer at launch with synthetic text; a blank bitmap only exercises the text detector.
 public actor VisionTextPreparation {
     private var ready = false
+    private let readyFastPath = OSAllocatedUnfairLock(initialState: false)
     private var waiters: [UUID: AsyncStream<Void>.Continuation]?
 
     public init() {}
@@ -31,16 +33,23 @@ public actor VisionTextPreparation {
         defer { releaseWaiters() }
         try await work()
         ready = true
+        readyFastPath.withLock { $0 = true }
     }
 
     /// A real request that arrives first initializes Vision with its own image. Other callers wait
     /// just for this first successful request. Subsequent recognition can run concurrently.
-    func recognize<Line: Sendable>(_ work: @Sendable () async throws(AppError) -> [Line]) async throws(AppError) -> [Line] {
+    nonisolated func recognize<Line: Sendable>(_ work: @Sendable () async throws(AppError) -> [Line]) async throws(AppError) -> [Line] {
+        if readyFastPath.withLock({ $0 }) { return try await work() }
+        return try await serializedRecognize(work)
+    }
+
+    private func serializedRecognize<Line: Sendable>(_ work: @Sendable () async throws(AppError) -> [Line]) async throws(AppError) -> [Line] {
         guard try await claimInitialization() else { return try await work() }
         defer { releaseWaiters() }
         let lines = try await work()
         // A blank first selection can finish after text detection, before the recognizer has loaded.
         ready = !lines.isEmpty
+        if ready { readyFastPath.withLock { $0 = true } }
         return lines
     }
 
