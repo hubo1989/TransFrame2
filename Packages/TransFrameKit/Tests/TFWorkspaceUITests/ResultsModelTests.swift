@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import TFDesignSystem
 import TFDomain
@@ -88,7 +89,12 @@ struct ResultsModelTests {
         func smartMosaic(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> Int { 0 }
     }
 
-    private func makeServices(settings: FakeSettings, pasteboard: FakePasteboard, cached: Bool = false) async -> (WorkspaceServices, SessionID) {
+    private func makeServices(
+        settings: FakeSettings,
+        pasteboard: FakePasteboard,
+        cached: Bool = false,
+        markdownExport: (any BackgroundMarkdownExportWorkflow)? = nil
+    ) async -> (WorkspaceServices, SessionID) {
         let store = DocumentSessionStore(composer: FakeFrameComposer())
         let id = await store.create(importing: TestImages.solid(width: 300, height: 200), name: "test")
         let renderer = CoreGraphicsRenderer()
@@ -100,7 +106,8 @@ struct ResultsModelTests {
         let services = WorkspaceServices(
             sessions: store, render: render, export: UnusedExport(), pipeline: pipeline, glossary: nil,
             colorPick: UnusedColorPick(), pasteboard: pasteboard, settings: settings, localizer: l10n,
-            errors: errors, router: router, performance: FakePerformanceRecorder()
+            errors: errors, router: router, performance: FakePerformanceRecorder(),
+            markdownExport: markdownExport
         )
         return (services, id)
     }
@@ -172,6 +179,34 @@ struct ResultsModelTests {
         #expect(ProvenanceFooter.formatDuration(.milliseconds(68), localizer: l10n) == "Recognized in 68 ms")
         #expect(ProvenanceFooter.formatDuration(.milliseconds(1240), localizer: l10n) == "Recognized in 1.24 s")
     }
+
+    @Test func translationDrawerFitsWithinMinimumDrawerWidth() async throws {
+        for locale in ["zh-Hans", "en"] {
+            let settings = FakeSettings()
+            let pasteboard = FakePasteboard()
+            let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard, markdownExport: StubMarkdownExport())
+            let model = ResultsModel(services: services, sessionID: id)
+            let session = try await services.sessions.snapshot(of: id)
+            model.update(session)
+            model.tab = .translation
+            #expect(model.canExportMarkdown)
+            let l10n = Localizer(preference: locale)
+            let controller = NSHostingController(rootView: ResultsDrawerView(model: model, onClose: {}).localized(l10n))
+            let fitted = controller.sizeThatFits(in: CGSize(width: 360, height: 280))
+            #expect(fitted.width <= 360, "Locale \(locale) fitted width \(fitted.width) exceeds 360 pt")
+        }
+    }
+}
+
+private struct StubMarkdownExport: BackgroundMarkdownExportWorkflow {
+    func enqueue(image: PixelImage, settings: SettingsSnapshot) async -> UUID { UUID() }
+    func cancelCurrent() async {}
+    func cancelAll() async {}
+    func dismissCompletion() async {}
+    func snapshot() async -> BackgroundExportQueueSnapshot { BackgroundExportQueueSnapshot() }
+    func updates() async -> AsyncStream<BackgroundExportQueueSnapshot> { AsyncStream { $0.finish() } }
+    func copyMarkdown(_ markdown: String) async throws(AppError) {}
+    func saveMarkdown(_ item: CompletedMarkdownExport, settings: SettingsSnapshot) async throws(AppError) -> SaveReceipt { throw .cancelled }
 }
 
 private struct UnusedExport: ExportWorkflow {

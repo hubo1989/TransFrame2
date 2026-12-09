@@ -495,7 +495,7 @@ extension CaptureController {
         panel.setFrame(QuartzConversion.cocoaRect(fromQuartz: quartz, primaryHeight: primaryHeight), display: true)
         panel.orderFrontRegardless()
         if let drawer = drawerPanel {
-            let drawerQuartz = DrawerLayout.frame(selection: rect, displayFrame: display.frame)
+            let drawerQuartz = DrawerLayout.frame(selection: rect, displayFrame: display.frame, avoiding: quartz)
             drawer.setFrame(QuartzConversion.cocoaRect(fromQuartz: drawerQuartz, primaryHeight: primaryHeight), display: true)
         }
     }
