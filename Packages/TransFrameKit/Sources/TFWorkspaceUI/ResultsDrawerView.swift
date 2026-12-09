@@ -39,7 +39,7 @@ public struct ResultsDrawerView: View {
             ProvenanceFooter(model: model)
         }
         .padding(DS.Space.s3)
-        .frame(minWidth: 320, idealWidth: 380, minHeight: 240)
+        .frame(minWidth: 320, idealWidth: 380, maxWidth: .infinity, minHeight: 240, maxHeight: .infinity, alignment: .topLeading)
         .chrome(.floating, shape: .rounded(DS.Radius.l))
         .hoverHintScope()
         .onExitCommand { onClose?() }
@@ -53,29 +53,31 @@ public struct ResultsDrawerView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 220)
-            Spacer()
-            if model.tab == .translation { TargetMenu(model: model) }
-            if model.canExportMarkdown {
-                IconButton(l10n[.actionExportMarkdown], systemImage: "doc.richtext", detail: l10n[.actionExportMarkdownHint]) {
-                    model.exportMarkdown()
+            .frame(maxWidth: 160)
+            Spacer(minLength: 0)
+            HStack(spacing: DS.Space.s1) {
+                if model.tab == .translation { TargetMenu(model: model) }
+                if model.canExportMarkdown {
+                    IconButton(l10n[.actionExportMarkdown], systemImage: "doc.richtext", detail: l10n[.actionExportMarkdownHint]) {
+                        model.exportMarkdown()
+                    }
                 }
+                IconButton(l10n[.resultsRerun], systemImage: "arrow.clockwise") {
+                    model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
+                }
+                .disabled(model.isRunning)
+                Menu {
+                    Button(l10n[.resultsCopyAll]) { model.copy(.all) }
+                    Button(l10n[.resultsCopySource]) { model.copy(.source) }
+                    Button(l10n[.resultsCopyTranslation]) { model.copy(.translation) }.disabled(model.session?.translation == nil)
+                } label: {
+                    Label(l10n[.resultsCopy], systemImage: "doc.on.doc").labelStyle(.iconOnly)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .hoverHint(l10n[.resultsCopy])
+                if let onClose { IconButton(l10n[.actionClose], systemImage: "xmark", action: onClose) }
             }
-            IconButton(l10n[.resultsRerun], systemImage: "arrow.clockwise") {
-                model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
-            }
-            .disabled(model.isRunning)
-            Menu {
-                Button(l10n[.resultsCopyAll]) { model.copy(.all) }
-                Button(l10n[.resultsCopySource]) { model.copy(.source) }
-                Button(l10n[.resultsCopyTranslation]) { model.copy(.translation) }.disabled(model.session?.translation == nil)
-            } label: {
-                Label(l10n[.resultsCopy], systemImage: "doc.on.doc").labelStyle(.iconOnly)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .hoverHint(l10n[.resultsCopy])
-            if let onClose { IconButton(l10n[.actionClose], systemImage: "xmark", action: onClose) }
         }
     }
 
@@ -198,7 +200,7 @@ private struct TargetMenu: View {
                 Button(l10n.languageName(code.bcp47)) { model.translate(target: code) }
             }
         } label: {
-            Label(l10n[.resultsTarget], systemImage: "globe").labelStyle(.titleAndIcon)
+            Label(l10n[.resultsTarget], systemImage: "globe").labelStyle(.iconOnly)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -280,7 +282,7 @@ struct ProvenanceFooter: View {
             HStack(spacing: DS.Space.s2) {
                 Image(systemName: provenance.locality == .cloud ? "icloud" : "desktopcomputer").accessibilityHidden(true)
                 Text(text(provenance)).lineLimit(2)
-                Spacer()
+                Spacer(minLength: 0)
                 if let privacy = model.session?.translation?.privacy ?? provenance.privacy, privacy.applied, !privacy.overriddenByUser {
                     Button(l10n[.privacyUndoAndResend]) { model.translate(force: true, overridePrivacy: true) }.controlSize(.small)
                 }
