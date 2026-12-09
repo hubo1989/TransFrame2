@@ -37,16 +37,6 @@ targets:
     dependencies:
       - package: TransFrameKit
         product: TransFrameKit
-    postBuildScripts:
-      - name: Sanitize Embedded onnxruntime.framework
-        basedOnDependencyAnalysis: false
-        script: |
-          ORT="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/onnxruntime.framework"
-          if [ -d "$ORT" ]; then
-            rm -f "$ORT/Versions/A/A" "$ORT/Versions/A/Resources/Resources"
-            find -L "$ORT" -type l -delete 2>/dev/null || true
-            /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none "$ORT"
-          fi
     settings:
       base:
         ENABLE_USER_SCRIPT_SANDBOXING: NO

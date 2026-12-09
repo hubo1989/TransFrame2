@@ -7,11 +7,84 @@ public struct ONNXPaddleModelPaths: Sendable, Equatable {
     public let detModelPath: String
     public let recModelPath: String
     public let keysPath: String
+    public let runtimeLibraryPath: String
 
-    public init(detModelPath: String, recModelPath: String, keysPath: String) {
+    public init(detModelPath: String, recModelPath: String, keysPath: String, runtimeLibraryPath: String = "") {
         self.detModelPath = detModelPath
         self.recModelPath = recModelPath
         self.keysPath = keysPath
+        self.runtimeLibraryPath = runtimeLibraryPath
+    }
+}
+
+public enum ONNXRuntimeArch: String, Sendable, Equatable {
+    case arm64
+    case x8664
+
+    public var directoryName: String {
+        switch self {
+        case .arm64: "arm64"
+        case .x8664: "x86_64"
+        }
+    }
+
+    public static var current: ONNXRuntimeArch {
+        #if arch(arm64)
+        .arm64
+        #elseif arch(x86_64)
+        .x8664
+        #else
+        .arm64
+        #endif
+    }
+}
+
+public struct ONNXRuntimeSpec: Sendable, Equatable {
+    public static let version = "1.31.0"
+    public static let dylibFileName = "libonnxruntime.dylib"
+
+    public let arch: ONNXRuntimeArch
+    public let urls: [URL]
+    public let archiveSHA256: String
+    public let dylibSHA256: String
+    public let archiveDylibEntryPath: String
+
+    public static let arm64 = ONNXRuntimeSpec(
+        arch: .arm64,
+        urls: [
+            URL(string: "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-osx-arm64-1.31.0.zip")!,
+            URL(string: "https://gh-proxy.com/https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-osx-arm64-1.31.0.zip")!,
+        ],
+        archiveSHA256: "60a558189937147849ffc90240f57444198d3f57d7c7cf290e07b2dabd5d90a0",
+        dylibSHA256: "e049ab62da046799ff51ad41c4f882212df2943a1a05a280d0e50e4ad01a6e44",
+        archiveDylibEntryPath: "onnxruntime-osx-arm64-1.31.0/lib/libonnxruntime.dylib"
+    )
+
+    public static let x8664 = ONNXRuntimeSpec(
+        arch: .x8664,
+        urls: [
+            URL(string: "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-osx-x86_64-1.31.0.zip")!,
+            URL(string: "https://gh-proxy.com/https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-osx-x86_64-1.31.0.zip")!,
+        ],
+        archiveSHA256: "759b64ee4124b347c41b17e7f89e029b42ef6d5ca881f8d008832daba21cc4d2",
+        dylibSHA256: "81bf3141d6112eb52fe3f0e5c1e2a2fbe7c7f68b57023404d99ace48fd90ef9a",
+        archiveDylibEntryPath: "onnxruntime-osx-x86_64-1.31.0/lib/libonnxruntime.dylib"
+    )
+
+    public static func spec(for arch: ONNXRuntimeArch = .current) -> ONNXRuntimeSpec {
+        switch arch {
+        case .arm64: .arm64
+        case .x8664: .x8664
+        }
+    }
+
+    public static func defaultDirectory(
+        arch: ONNXRuntimeArch = .current,
+        fileManager: FileManager = .default
+    ) -> URL {
+        let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser.appending(path: "Library/Application Support", directoryHint: .isDirectory)
+        return appSupport.appending(path: "TransFrame2/Runtime/onnxruntime-\(version)/\(arch.directoryName)", directoryHint: .isDirectory)
     }
 }
 
@@ -111,13 +184,46 @@ public actor ONNXPaddleModelStore {
     public typealias FileFetcher = @Sendable (URL) async throws -> URL
 
     public nonisolated let directory: URL
+    public nonisolated let runtimeDirectory: URL
+    private let runtimeArch: ONNXRuntimeArch
+    private let runtimeSpecOverride: ONNXRuntimeSpec?
     private let fetcher: FileFetcher
     private var states: [ONNXPaddleModelProfile: PaddleDownloadState] = [:]
     private var inFlightTasks: [ONNXPaddleModelProfile: Task<ONNXPaddleModelPaths, any Error>] = [:]
     private var progressListeners: [ONNXPaddleModelProfile: [UUID: @Sendable (PaddleDownloadState) -> Void]] = [:]
 
-    public init(directory: URL? = nil, fetcher: FileFetcher? = nil) {
+    public init(
+        directory: URL? = nil,
+        runtimeDirectory: URL? = nil,
+        runtimeArch: ONNXRuntimeArch = .current,
+        fetcher: FileFetcher? = nil
+    ) {
+        self.init(
+            directory: directory,
+            runtimeDirectory: runtimeDirectory,
+            runtimeArch: runtimeArch,
+            runtimeSpecOverride: nil,
+            fetcher: fetcher
+        )
+    }
+
+    init(
+        directory: URL? = nil,
+        runtimeDirectory: URL? = nil,
+        runtimeArch: ONNXRuntimeArch = .current,
+        runtimeSpecOverride: ONNXRuntimeSpec?,
+        fetcher: FileFetcher? = nil
+    ) {
         self.directory = directory ?? ONNXPaddleModelSpec.defaultDirectory()
+        self.runtimeArch = runtimeArch
+        self.runtimeSpecOverride = runtimeSpecOverride
+        if let runtimeDirectory {
+            self.runtimeDirectory = runtimeDirectory
+        } else if let directory {
+            self.runtimeDirectory = directory.appending(path: "Runtime/\(runtimeArch.directoryName)", directoryHint: .isDirectory)
+        } else {
+            self.runtimeDirectory = ONNXRuntimeSpec.defaultDirectory(arch: runtimeArch)
+        }
         self.fetcher = fetcher ?? { url in
             var request = URLRequest(url: url)
             request.timeoutInterval = 30
@@ -127,6 +233,20 @@ public actor ONNXPaddleModelStore {
             }
             return tempURL
         }
+    }
+
+    public nonisolated func runtimeLibraryURL() -> URL {
+        runtimeDirectory.appending(path: ONNXRuntimeSpec.dylibFileName)
+    }
+
+    public nonisolated func isRuntimeInstalled(fileManager: FileManager = .default) -> Bool {
+        let path = runtimeLibraryURL().path
+        guard fileManager.fileExists(atPath: path),
+              let attrs = try? fileManager.attributesOfItem(atPath: path),
+              let size = attrs[.size] as? NSNumber else {
+            return false
+        }
+        return size.int64Value > 0
     }
 
     public func currentState(profile: ONNXPaddleModelProfile = .mobile) -> PaddleDownloadState {
@@ -157,22 +277,35 @@ public actor ONNXPaddleModelStore {
         onProgress: @escaping @Sendable (PaddleDownloadState) -> Void
     ) async throws(AppError) -> ONNXPaddleModelPaths {
         let spec = ONNXPaddleProfileSpec.spec(for: profile)
+        let runtimeSpec = runtimeSpecOverride ?? ONNXRuntimeSpec.spec(for: runtimeArch)
+        var customVerified: ONNXPaddleModelPaths?
         if let customDirectory, !customDirectory.isEmpty {
             let dir = URL(fileURLWithPath: customDirectory, isDirectory: true)
-            if let verified = verifiedPaths(in: dir, spec: spec) {
-                states[profile] = .idle
-                onProgress(.idle)
-                return verified
-            }
-            let existingAny = spec.requiredFiles.contains { FileManager.default.fileExists(atPath: dir.appending(path: $0).path) }
-            if existingAny {
-                let err = AppError.engine(.invalidResponse(.paddleLocal, detail: "SHA-256 mismatch in custom model directory"))
-                publish(.failed(String(describing: err)), profile: profile)
-                throw err
+            if let verified = verifiedPaths(in: dir, spec: spec, runtimePath: "") {
+                if let runtimePath = verifiedRuntimePath(spec: runtimeSpec) {
+                    states[profile] = .idle
+                    onProgress(.idle)
+                    return ONNXPaddleModelPaths(
+                        detModelPath: verified.detModelPath,
+                        recModelPath: verified.recModelPath,
+                        keysPath: verified.keysPath,
+                        runtimeLibraryPath: runtimePath
+                    )
+                }
+                customVerified = verified
+            } else {
+                let existingAny = spec.requiredFiles.contains { FileManager.default.fileExists(atPath: dir.appending(path: $0).path) }
+                if existingAny {
+                    let err = AppError.engine(.invalidResponse(.paddleLocal, detail: "SHA-256 mismatch in custom model directory"))
+                    publish(.failed(String(describing: err)), profile: profile)
+                    throw err
+                }
             }
         }
 
-        if let existing = verifiedPaths(in: directory, spec: spec) {
+        if customVerified == nil,
+           let runtimePath = verifiedRuntimePath(spec: runtimeSpec),
+           let existing = verifiedPaths(in: directory, spec: spec, runtimePath: runtimePath) {
             states[profile] = .idle
             onProgress(.idle)
             return existing
@@ -194,7 +327,9 @@ public actor ONNXPaddleModelStore {
         if let current = inFlightTasks[profile] {
             task = current
         } else {
-            let created = Task { try await self.downloadAllModels(spec: spec) }
+            let created = Task {
+                try await self.downloadAllModels(spec: spec, runtimeSpec: runtimeSpec, preverifiedModels: customVerified)
+            }
             inFlightTasks[profile] = created
             task = created
         }
@@ -216,7 +351,13 @@ public actor ONNXPaddleModelStore {
         return directory
     }
 
-    private func verifiedPaths(in dir: URL, spec: ONNXPaddleProfileSpec) -> ONNXPaddleModelPaths? {
+    private func verifiedRuntimePath(spec: ONNXRuntimeSpec) -> String? {
+        let dylibURL = runtimeLibraryURL()
+        guard Self.verifyFile(dylibURL, expectedSHA256: spec.dylibSHA256) else { return nil }
+        return dylibURL.path
+    }
+
+    private func verifiedPaths(in dir: URL, spec: ONNXPaddleProfileSpec, runtimePath: String) -> ONNXPaddleModelPaths? {
         let detURL = dir.appending(path: spec.detFileName)
         let recURL = dir.appending(path: spec.recFileName)
         let keysURL = dir.appending(path: spec.keysFileName)
@@ -225,7 +366,12 @@ public actor ONNXPaddleModelStore {
               Self.verifyFile(keysURL, expectedSHA256: spec.keysSHA256) else {
             return nil
         }
-        return ONNXPaddleModelPaths(detModelPath: detURL.path, recModelPath: recURL.path, keysPath: keysURL.path)
+        return ONNXPaddleModelPaths(
+            detModelPath: detURL.path,
+            recModelPath: recURL.path,
+            keysPath: keysURL.path,
+            runtimeLibraryPath: runtimePath
+        )
     }
 
     private func publish(_ newState: PaddleDownloadState, profile: ONNXPaddleModelProfile) {
@@ -250,15 +396,70 @@ public actor ONNXPaddleModelStore {
         throw lastError ?? AppError.engine(.unreachable(.paddleLocal))
     }
 
-    private func downloadAllModels(spec: ONNXPaddleProfileSpec) async throws -> ONNXPaddleModelPaths {
+    private func ensureRuntime(spec: ONNXRuntimeSpec, profile: ONNXPaddleModelProfile) async throws -> String {
+        let fileManager = FileManager.default
+        let dylibURL = runtimeLibraryURL()
+        if Self.verifyFile(dylibURL, expectedSHA256: spec.dylibSHA256) {
+            return dylibURL.path
+        }
+
+        try fileManager.createDirectory(at: runtimeDirectory, withIntermediateDirectories: true)
+        publish(.downloading(progress: 0.02, file: ONNXRuntimeSpec.dylibFileName), profile: profile)
+        let tmpArchive = try await fetchWithMirrors(spec.urls)
+        defer { try? fileManager.removeItem(at: tmpArchive) }
+
+        guard Self.verifyFile(tmpArchive, expectedSHA256: spec.archiveSHA256) else {
+            throw AppError.engine(.invalidResponse(.paddleLocal, detail: "SHA-256 mismatch for \(ONNXRuntimeSpec.dylibFileName) archive"))
+        }
+
+        let extractDir = runtimeDirectory.appending(path: ".extract-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? fileManager.removeItem(at: extractDir) }
+        try fileManager.createDirectory(at: extractDir, withIntermediateDirectories: true)
+
+        let unzipResult = try await ProcessRunner.run(
+            "/usr/bin/ditto",
+            ["-xk", tmpArchive.path, extractDir.path],
+            timeout: .seconds(30)
+        )
+        guard unzipResult.status == 0 else {
+            throw AppError.engine(.invalidResponse(.paddleLocal, detail: "Failed to extract \(ONNXRuntimeSpec.dylibFileName)"))
+        }
+
+        let extractedDylib = extractDir.appending(path: spec.archiveDylibEntryPath)
+        guard Self.verifyFile(extractedDylib, expectedSHA256: spec.dylibSHA256) else {
+            throw AppError.engine(.invalidResponse(.paddleLocal, detail: "SHA-256 mismatch for \(ONNXRuntimeSpec.dylibFileName)"))
+        }
+
+        try Self.replaceFile(at: dylibURL, with: extractedDylib, fileManager: fileManager)
+        return dylibURL.path
+    }
+
+    private func downloadAllModels(
+        spec: ONNXPaddleProfileSpec,
+        runtimeSpec: ONNXRuntimeSpec,
+        preverifiedModels: ONNXPaddleModelPaths?
+    ) async throws -> ONNXPaddleModelPaths {
         let fileManager = FileManager.default
         let profile = spec.profile
         do {
+            let runtimePath = try await ensureRuntime(spec: runtimeSpec, profile: profile)
+            try Task.checkCancellation()
+
+            if let preverifiedModels {
+                publish(.idle, profile: profile)
+                return ONNXPaddleModelPaths(
+                    detModelPath: preverifiedModels.detModelPath,
+                    recModelPath: preverifiedModels.recModelPath,
+                    keysPath: preverifiedModels.keysPath,
+                    runtimeLibraryPath: runtimePath
+                )
+            }
+
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 
             let detURL = directory.appending(path: spec.detFileName)
             if !Self.verifyFile(detURL, expectedSHA256: spec.detSHA256) {
-                publish(.downloading(progress: 0.05, file: spec.detFileName), profile: profile)
+                publish(.downloading(progress: 0.10, file: spec.detFileName), profile: profile)
                 let tmp = try await fetchWithMirrors(spec.detURLs)
                 defer { try? fileManager.removeItem(at: tmp) }
                 guard Self.verifyFile(tmp, expectedSHA256: spec.detSHA256) else {
@@ -301,7 +502,12 @@ public actor ONNXPaddleModelStore {
             }
 
             publish(.idle, profile: profile)
-            return ONNXPaddleModelPaths(detModelPath: detURL.path, recModelPath: recURL.path, keysPath: keysURL.path)
+            return ONNXPaddleModelPaths(
+                detModelPath: detURL.path,
+                recModelPath: recURL.path,
+                keysPath: keysURL.path,
+                runtimeLibraryPath: runtimePath
+            )
         } catch is CancellationError {
             publish(.idle, profile: profile)
             throw AppError.cancelled

@@ -74,7 +74,7 @@ final class CompositionRoot {
     func preparePaddleOCR(atLaunch: Bool = false) async {
         guard settings.recognition.ocrEngine == .paddleLocal || settings.recognition.analysisProvider == .paddle else { return }
         let customDir = settings.recognition.paddle.modelDirectory
-        guard paddleModelStore.missingModels(in: customDir).isEmpty else { return }
+        guard paddleModelStore.missingModels(in: customDir).isEmpty, paddleModelStore.isRuntimeInstalled() else { return }
         let start = ContinuousClock.now
         do {
             let paths = try await paddleModelStore.ensureModels(customDirectory: customDir, onProgress: { _ in })

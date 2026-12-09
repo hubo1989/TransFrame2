@@ -80,15 +80,9 @@ let package = Package(
             dependencies: [domain, "TFDesignSystem", "TFLocalization"],
             swiftSettings: mainActorUI
         ),
-        // C++ ONNX Runtime bridge for PaddleOCR
-        .binaryTarget(
-            name: "onnxruntime",
-            url: "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.31.0/onnxruntime-macos-shared-xcframework-1.31.0.xcframework.zip",
-            checksum: "0f365f871b44db064a64df55bc3a931e8ab32b232f8581cf6aa73bd3a00fec1f"
-        ),
+        // C++ ONNX Runtime bridge for PaddleOCR (headers vendored; libonnxruntime.dylib loaded via dlopen)
         .target(
             name: "CONNXOCR",
-            dependencies: ["onnxruntime"],
             path: "Sources/CONNXOCR",
             publicHeadersPath: "include"
         ),

@@ -141,7 +141,6 @@
 				9D6D6CEE1097013DD1107F28 /* Sources */,
 				7D68C55415C39DDD74A73C95 /* Resources */,
 				F281379528B9BDB02FF33ADC /* Frameworks */,
-				F17F2501BBF440F613DBA3AC /* Sanitize Embedded onnxruntime.framework */,
 			);
 			buildRules = (
 			);
@@ -207,28 +206,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		F17F2501BBF440F613DBA3AC /* Sanitize Embedded onnxruntime.framework */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Sanitize Embedded onnxruntime.framework";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "ORT=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/onnxruntime.framework\"\nif [ -d \"$ORT\" ]; then\n  rm -f \"$ORT/Versions/A/A\" \"$ORT/Versions/A/Resources/Resources\"\n  find -L \"$ORT\" -type l -delete 2>/dev/null || true\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$ORT\"\nfi\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		75A7CA0D653443854E013236 /* Sources */ = {

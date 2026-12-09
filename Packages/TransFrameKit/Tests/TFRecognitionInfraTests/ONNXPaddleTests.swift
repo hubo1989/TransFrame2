@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import CryptoKit
 import Darwin
 import Foundation
 import Testing
@@ -87,13 +88,16 @@ struct ONNXPaddleTests {
         #expect(extracted == "一\n!\n'\n\"\n")
     }
 
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/tmp/tf2-onnx-check/PP-OCRv5_mobile_det.onnx")))
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/tmp/tf2-onnx-check/PP-OCRv5_mobile_det.onnx")
+        && ONNXPaddleTests.existingRuntimeLibraryPath() != nil))
     func realONNXModelsRecognizeMixedChineseEnglishAndCode() async throws {
         let modelDir = URL(fileURLWithPath: "/tmp/tf2-onnx-check", isDirectory: true)
+        let runtimePath = try #require(Self.existingRuntimeLibraryPath())
         let paths = ONNXPaddleModelPaths(
             detModelPath: modelDir.appending(path: "PP-OCRv5_mobile_det.onnx").path,
             recModelPath: modelDir.appending(path: "PP-OCRv5_mobile_rec.onnx").path,
-            keysPath: modelDir.appending(path: "ppocr_keys_v5.txt").path
+            keysPath: modelDir.appending(path: "ppocr_keys_v5.txt").path,
+            runtimeLibraryPath: runtimePath
         )
         let runtime = ONNXPaddleRuntime()
 
@@ -177,6 +181,7 @@ struct ONNXPaddleTests {
         let store = ONNXPaddleModelStore()
         let initialMissing = store.missingModels()
         #expect(initialMissing == ONNXPaddleModelSpec.requiredFiles)
+        #expect(store.isRuntimeInstalled() == false)
 
         let runtime = ONNXPaddleRuntime()
         let factory = RecognitionEngineFactory(
@@ -222,6 +227,7 @@ struct ONNXPaddleTests {
         let firstTotal = ContinuousClock.now - downloadStart
 
         #expect(store.missingModels().isEmpty)
+        #expect(store.isRuntimeInstalled())
 
         let tmpBefore = Set((try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [])
         let secondStart = ContinuousClock.now
@@ -234,6 +240,7 @@ struct ONNXPaddleTests {
 
         var log = "=== Default Cache On-Demand Download & Warm Cache Evidence ===\n"
         log += "Default cache dir: \(store.directory.path)\n"
+        log += "Runtime dylib path: \(store.runtimeLibraryURL().path)\n"
         log += "Initial missing: \(initialMissing)\n"
         log += "Post-download missing: \(store.missingModels())\n"
         let ms1 = Double(firstTotal.components.attoseconds) / 1e15 + Double(firstTotal.components.seconds) * 1000
@@ -408,13 +415,16 @@ struct ONNXPaddleTests {
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["TF_CAPTURE_STAGE3_EVIDENCE"] == "1"
-        && FileManager.default.fileExists(atPath: "/tmp/tf2-onnx-check/PP-OCRv5_mobile_det.onnx")))
+        && FileManager.default.fileExists(atPath: "/tmp/tf2-onnx-check/PP-OCRv5_mobile_det.onnx")
+        && ONNXPaddleTests.existingRuntimeLibraryPath() != nil))
     func realCPUNEONWarmupAndIdleReleaseEvidence() async throws {
         let modelDir = URL(fileURLWithPath: "/tmp/tf2-onnx-check", isDirectory: true)
+        let runtimePath = try #require(Self.existingRuntimeLibraryPath())
         let paths = ONNXPaddleModelPaths(
             detModelPath: modelDir.appending(path: "PP-OCRv5_mobile_det.onnx").path,
             recModelPath: modelDir.appending(path: "PP-OCRv5_mobile_rec.onnx").path,
-            keysPath: modelDir.appending(path: "ppocr_keys_v5.txt").path
+            keysPath: modelDir.appending(path: "ppocr_keys_v5.txt").path,
+            runtimeLibraryPath: runtimePath
         )
 
         let image = try Self.makeSampleImage()
@@ -475,6 +485,16 @@ struct ONNXPaddleTests {
         )
         report += "Texts: \(reloadRes.observations.map(\.text).joined(separator: " | "))\n"
         try report.write(toFile: "/tmp/tf2-stage3-evidence.txt", atomically: true, encoding: .utf8)
+    }
+
+    private static func existingRuntimeLibraryPath() -> String? {
+        let fm = FileManager.default
+        let candidates = [
+            ProcessInfo.processInfo.environment["TF_ONNX_RUNTIME_PATH"],
+            ONNXRuntimeSpec.defaultDirectory().appending(path: ONNXRuntimeSpec.dylibFileName).path,
+            "/tmp/tf2-onnx-check/libonnxruntime.dylib",
+        ].compactMap { $0 }
+        return candidates.first { fm.fileExists(atPath: $0) }
     }
 
     private static func makeTinyImage() throws -> CGImage {

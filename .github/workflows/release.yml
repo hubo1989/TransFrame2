@@ -94,7 +94,6 @@ jobs:
           codesign -f -s "$ID" -o runtime --timestamp "$SPARKLE/Versions/B/Autoupdate"
           codesign -f -s "$ID" -o runtime --timestamp "$SPARKLE/Versions/B/Updater.app"
           codesign -f -s "$ID" -o runtime --timestamp "$SPARKLE"
-          codesign -f -s "$ID" -o runtime --timestamp "$APP/Contents/Frameworks/onnxruntime.framework"
           codesign -f -s "$ID" -o runtime --timestamp --entitlements App/TransFrame2.entitlements "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           # Every Mach-O: Developer ID of the app's team, secure timestamp, hardened runtime; and no get-task-allow.

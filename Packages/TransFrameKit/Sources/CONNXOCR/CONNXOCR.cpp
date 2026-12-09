@@ -1,6 +1,9 @@
 #include "CONNXOCR.h"
 
-#include <onnxruntime/onnxruntime_cxx_api.h>
+#define ORT_API_MANUAL_INIT
+#include "vendor/onnxruntime/onnxruntime_cxx_api.h"
+
+#include <dlfcn.h>
 
 #include <algorithm>
 #include <array>
@@ -10,6 +13,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <queue>
 #include <string>
 #include <utility>
@@ -186,6 +190,55 @@ std::vector<std::string> load_keys(const char *path) {
 
 } // namespace
 
+namespace {
+
+std::mutex g_ort_mutex;
+void *g_ort_handle = nullptr;
+bool g_ort_loaded = false;
+
+} // namespace
+
+int connx_ocr_load_runtime(const char *dylib_path, char **error_out) {
+    if (!dylib_path || dylib_path[0] == '\0') {
+        set_error(error_out, "ONNX Runtime library path is empty");
+        return -1;
+    }
+    std::lock_guard<std::mutex> lock(g_ort_mutex);
+    if (g_ort_loaded) {
+        return 0;
+    }
+    void *handle = dlopen(dylib_path, RTLD_NOW | RTLD_LOCAL);
+    if (!handle) {
+        const char *err = dlerror();
+        set_error(error_out, err ? err : "dlopen failed for libonnxruntime.dylib");
+        return -1;
+    }
+    using GetApiBaseFn = const OrtApiBase *(*)(void);
+    auto get_api_base = reinterpret_cast<GetApiBaseFn>(dlsym(handle, "OrtGetApiBase"));
+    if (!get_api_base) {
+        const char *err = dlerror();
+        set_error(error_out, err ? err : "OrtGetApiBase symbol not found");
+        dlclose(handle);
+        return -1;
+    }
+    const OrtApiBase *api_base = get_api_base();
+    if (!api_base) {
+        set_error(error_out, "OrtGetApiBase returned null");
+        dlclose(handle);
+        return -1;
+    }
+    const OrtApi *api = api_base->GetApi(ORT_API_VERSION);
+    if (!api) {
+        set_error(error_out, "Incompatible ONNX Runtime API version (expected " + std::to_string(ORT_API_VERSION) + ")");
+        dlclose(handle);
+        return -1;
+    }
+    Ort::InitApi(api);
+    g_ort_handle = handle;
+    g_ort_loaded = true;
+    return 0;
+}
+
 CONNXOCRSession *connx_ocr_create(
     const char *det_model_path,
     const char *rec_model_path,
@@ -196,6 +249,13 @@ CONNXOCRSession *connx_ocr_create(
     if (!det_model_path || !rec_model_path || !keys_path) {
         set_error(error_out, "Model or keys path is null");
         return nullptr;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_ort_mutex);
+        if (!g_ort_loaded) {
+            set_error(error_out, "ONNX Runtime library is not loaded");
+            return nullptr;
+        }
     }
 
     try {

@@ -178,6 +178,6 @@ public struct MarkdownExportEngineFactory: MarkdownExportEngineProviding {
     }
 
     public func isLocalServerModelAvailable(customDirectory: String?) -> Bool {
-        modelStore.missingModels(profile: .server, in: customDirectory).isEmpty
+        modelStore.missingModels(profile: .server, in: customDirectory).isEmpty && modelStore.isRuntimeInstalled()
     }
 }
