@@ -11,6 +11,8 @@ import TFWorkspaceUI
 final class ToolbarModel {
     var editor: AnnotationEditor?
     var observer: DocumentObserver?
+    var results: ResultsModel?
+    var showsDrawer = false
     var beautify = false
     /// Smart mosaic is scanning (its button stays highlighted).
     var scanning = false
@@ -21,6 +23,8 @@ final class ToolbarModel {
     var scrollRunning = false
     var scrollHeight = 0
     var onFinishScroll: (() -> Void)?
+    var onCloseResults: (() -> Void)?
+    var onToggleDrawer: (() -> Void)?
     /// The toolbar's size changed (the style bar opened or closed): the panel is re-laid out.
     @ObservationIgnored var onResize: ((NSSize) -> Void)?
 }
@@ -53,6 +57,16 @@ struct InPlaceToolbarView: View {
             }
             if !model.scrollRunning, let editor = model.editor, editor.showsStyleBar {
                 FloatingToolbar { AnnotationStyleBar(editor: editor) }
+            }
+            if !model.scrollRunning, let results = model.results {
+                FloatingToolbar {
+                    InPlaceResultsBar(
+                        model: results,
+                        showsDrawer: model.showsDrawer,
+                        onToggleDrawer: { model.onToggleDrawer?() },
+                        onClose: { model.onCloseResults?() }
+                    )
+                }
             }
         }
         .padding(DS.Space.s1)
@@ -88,8 +102,14 @@ struct InPlaceToolbarView: View {
                 l10n[.actionSmartMosaic], systemImage: "eye.trianglebadge.exclamationmark", detail: l10n[.actionSmartMosaicHint],
                 isActive: model.scanning
             ) { perform(.smartMosaic) }
-            IconButton(l10n[.actionRecognize], systemImage: "text.viewfinder", detail: l10n[.actionRecognizeHint]) { perform(.recognize) }
-            IconButton(l10n[.actionTranslate], systemImage: "character.bubble", shortcutHint: "T", detail: l10n[.actionTranslateHint]) {
+            IconButton(
+                l10n[.actionRecognize], systemImage: "text.viewfinder", detail: l10n[.actionRecognizeHint],
+                isActive: model.results?.tab == .recognition
+            ) { perform(.recognize) }
+            IconButton(
+                l10n[.actionTranslate], glyph: "T", shortcutHint: "T", detail: l10n[.actionTranslateHint],
+                isActive: model.results?.tab == .translation
+            ) {
                 perform(.translate)
             }
         }

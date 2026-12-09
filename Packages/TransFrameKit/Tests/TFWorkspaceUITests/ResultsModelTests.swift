@@ -196,6 +196,75 @@ struct ResultsModelTests {
             #expect(fitted.width <= 360, "Locale \(locale) fitted width \(fitted.width) exceeds 360 pt")
         }
     }
+
+    @Test func scanEffectRespectsMinimumDurationAndCancelsImmediately() async throws {
+        let scan = ScanEffectView(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
+        scan.beginScanning(in: scan.bounds, reduceMotion: false)
+        #expect(scan.isScanning)
+        scan.finishScanning(found: [CGRect(x: 10, y: 10, width: 80, height: 20)], reduceMotion: false, minimumDuration: 0.15)
+        // Still scanning immediately after an early finish call.
+        #expect(scan.isScanning)
+        for _ in 0..<40 where scan.isScanning { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(!scan.isScanning)
+
+        scan.beginScanning(in: scan.bounds, reduceMotion: true)
+        #expect(scan.isScanning)
+        scan.cancelScanning()
+        #expect(!scan.isScanning)
+    }
+
+    @Test func inPlaceCanvasSelectsAndCopiesRecognizedAndTranslatedText() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let model = ResultsModel(services: services, sessionID: id)
+        model.translate()
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        let session = try await services.sessions.snapshot(of: id)
+
+        let canvas = DocumentCanvasView(render: services.render, sessionID: id, editor: services.makeEditor(for: id))
+        canvas.frame = CGRect(x: 0, y: 0, width: 300, height: 200)
+        canvas.update(session)
+        var copied: [String] = []
+        canvas.onCopyText = { copied.append($0) }
+        canvas.inPlaceTextMode = .recognition
+
+        let selectAll = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: 0, context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
+        )!
+        #expect(canvas.handleInPlaceKeyDown(selectAll))
+        #expect(canvas.selectedSegmentIDs.count == 1)
+        #expect(canvas.copySelectedInPlaceText())
+        #expect(copied == ["Hello"])
+
+        canvas.inPlaceTextMode = .translation
+        #expect(canvas.copySelectedInPlaceText())
+        #expect(copied == ["Hello", "你好"])
+
+        let escape = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: 0, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        )!
+        #expect(canvas.handleInPlaceKeyDown(escape))
+        #expect(canvas.selectedSegmentIDs.isEmpty)
+    }
+
+    @Test func resultsModelSelectTabNotifiesAndTogglesOverlay() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let model = ResultsModel(services: services, sessionID: id)
+        var tabs: [ResultsTab] = []
+        model.onTabChanged = { tabs.append($0) }
+
+        model.selectTab(.translation)
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(tabs.contains(.translation))
+
+        model.selectTab(.recognition)
+        #expect(tabs.last == .recognition)
+    }
 }
 
 private struct StubMarkdownExport: BackgroundMarkdownExportWorkflow {

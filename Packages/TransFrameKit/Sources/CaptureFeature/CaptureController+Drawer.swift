@@ -108,16 +108,33 @@ extension CaptureController {
     // MARK: Drawer (INP-05, INP-06, INP-11, INP-12)
 
     func openDrawer(_ start: @escaping (ResultsModel) -> Void) {
-        Task {
-            guard let id = await ensureSession(), services.pipeline != nil else { return }
-            let model = results ?? ResultsModel(services: services, sessionID: id)
+        Task { [weak self] in
+            guard let self, let id = await self.ensureSession(), self.services.pipeline != nil else { return }
+            let model = self.results ?? ResultsModel(services: self.services, sessionID: id)
             model.onRunningChanged = { [weak self] running in
                 self?.updateScanning(running)
             }
-            if let session = observer?.session { model.update(session) }
-            results = model
+            model.onTabChanged = { [weak self] _ in
+                self?.syncInPlaceTextMode()
+            }
+            if let session = self.observer?.session { model.update(session) }
+            self.results = model
+            self.toolbarModel.results = model
+            self.toolbarModel.onCloseResults = { [weak self] in self?.closeResults() }
+            self.toolbarModel.onToggleDrawer = { [weak self] in self?.toggleDrawer() }
+            for canvas in self.canvases {
+                canvas.inPlaceLocalizer = self.l10n
+                canvas.onCopyText = { [weak model] text in model?.copyText(text) }
+                canvas.onRequestTranslate = { [weak self] in self?.perform(.translate) }
+            }
             start(model)
-            showDrawerPanel(model)
+            self.syncInPlaceTextMode()
+            if self.services.settings.presentation.defaultDisplay == .textDrawer || self.drawerPanel != nil {
+                self.showDrawerPanel(model)
+            } else {
+                self.toolbarPlacement = nil
+                self.layoutToolbar()
+            }
         }
     }
 
@@ -127,9 +144,27 @@ extension CaptureController {
         hosting.sizingOptions = []
         panel.contentView = hosting
         drawerPanel = panel
+        toolbarModel.showsDrawer = true
         toolbarPlacement = nil
         layoutToolbar()
         panel.orderFrontRegardless()
+    }
+
+    func toggleDrawer() {
+        if drawerPanel != nil {
+            closeDrawer()
+        } else if let model = results {
+            showDrawerPanel(model)
+        }
+    }
+
+    func syncInPlaceTextMode() {
+        let mode: InPlaceTextMode = switch results?.tab {
+        case .recognition?: .recognition
+        case .translation?: .translation
+        case nil: .off
+        }
+        for canvas in canvases { canvas.inPlaceTextMode = mode }
     }
 
     /// `C` copies the HEX color of the frozen pixel under the pointer (CAP-12).
@@ -152,14 +187,38 @@ extension CaptureController {
     }
 
     func closeDrawer() {
-        updateScanning(false)
         drawerPanel?.orderOut(nil)
         drawerPanel = nil
+        toolbarModel.showsDrawer = false
         toolbarPlacement = nil
+        layoutToolbar()
         windows.first?.makeKey()
     }
 
+    func closeResults() {
+        results?.cancel()
+        if results?.showsOverlay == true { results?.setShowsOverlay(false) }
+        results = nil
+        toolbarModel.results = nil
+        for canvas in canvases {
+            canvas.cancelScanning()
+            canvas.inPlaceTextMode = .off
+        }
+        closeDrawer()
+    }
+
     func updateScanning(_ active: Bool) {
+        if !canvases.isEmpty {
+            let found = results?.analyzedSegmentBoxes ?? []
+            for canvas in canvases {
+                if active {
+                    canvas.beginScanning()
+                } else {
+                    canvas.finishScanning(found: found, minimumDuration: ScanEffectView.defaultMinimumDuration)
+                }
+            }
+            return
+        }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for overlay in overlays {
             overlay.setScanning(active, selection: selection.rect, reduceMotion: reduceMotion)

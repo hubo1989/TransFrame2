@@ -60,3 +60,28 @@ final class CanvasOverlayView: NSView {
         canvas?.overlayDidDraw()
     }
 }
+
+extension CanvasCursor {
+    @MainActor
+    var nsCursor: NSCursor {
+        switch self {
+        case .arrow: .arrow
+        case .crosshair: .crosshair
+        case .iBeam: .iBeam
+        case .move: .openHand
+        case .moving: .closedHand
+        case .resize(let handle):
+            switch handle {
+            case .topLeft: .frameResize(position: .topLeft, directions: .all)
+            case .top: .frameResize(position: .top, directions: .all)
+            case .topRight: .frameResize(position: .topRight, directions: .all)
+            case .right: .frameResize(position: .right, directions: .all)
+            case .bottomRight: .frameResize(position: .bottomRight, directions: .all)
+            case .bottom: .frameResize(position: .bottom, directions: .all)
+            case .bottomLeft: .frameResize(position: .bottomLeft, directions: .all)
+            case .left: .frameResize(position: .left, directions: .all)
+            case .start, .end, .pointer: .crosshair
+            }
+        }
+    }
+}

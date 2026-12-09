@@ -22,7 +22,7 @@ final class CaptureController: OverlayViewDelegate {
     var drawerPanel: NSPanel?
     private(set) var sessionID: SessionID?
     /// The primary canvas first, then mirrors on the other displays the selection touches.
-    private var canvases: [DocumentCanvasView] = []
+    var canvases: [DocumentCanvasView] = []
     private var canvas: DocumentCanvasView? { canvases.first }
     private(set) var editor: AnnotationEditor?
     var observer: DocumentObserver?
@@ -211,7 +211,9 @@ final class CaptureController: OverlayViewDelegate {
     private func handleCommandKey(_ key: String, shifted: Bool) -> Bool {
         switch key {
         case "s": perform(.save)
-        case "c": perform(.copy)
+        case "c":
+            if canvas?.copySelectedInPlaceText() == true { return true }
+            perform(.copy)
         case "z":
             if shifted { observer?.redo() } else { observer?.undo() }
         default: return false
@@ -233,6 +235,9 @@ final class CaptureController: OverlayViewDelegate {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         switch event.keyCode {
         case 53: // Esc
+            if let canvas, !canvas.selectedSegmentIDs.isEmpty { canvas.clearInPlaceSelection(); return true }
+            if drawerPanel != nil { closeDrawer(); return true }
+            if toolbarModel.results != nil { closeResults(); return true }
             cancel(); return true
         case 36, 76: // Enter
             if selection.rect != nil { perform(.copy) }
@@ -377,6 +382,7 @@ extension CaptureController {
         results = nil
         toolbarModel.editor = nil
         toolbarModel.observer = nil
+        toolbarModel.results = nil
         closeDrawer()
         sessionID = nil
         let sessions = services.sessions, owner = owner

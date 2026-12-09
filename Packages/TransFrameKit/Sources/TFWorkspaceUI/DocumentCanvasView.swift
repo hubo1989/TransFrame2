@@ -24,6 +24,8 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private lazy var overlayView = CanvasOverlayView(canvas: self)
     /// Smart mosaic scan and found-area animation, above the overlay.
     let scanView = ScanEffectView(frame: .zero)
+    /// Interactive in-place recognition & translation overlay state.
+    let inPlaceText = InPlaceTextState()
     private var textField: NSTextField?
     /// Called after each committed render (pins and previews resize from it).
     public var onRender: ((RenderPlan) -> Void)?
@@ -65,15 +67,15 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     override public var isFlipped: Bool { true }
     override public var acceptsFirstResponder: Bool { editor != nil }
     override public func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
     public func update(_ session: DocumentSession) {
         let annotationsChanged = self.session?.annotations != session.annotations
+        let analysisChanged = self.session?.analysis?.id != session.analysis?.id
         self.session = session
         editor?.update(session)
         scheduleRender()
+        if analysisChanged && isInPlaceTextInteractive { invalidateOverlay(all: true) }
         if annotationsChanged { updateAccessibility() }
     }
-
     override public func layout() {
         super.layout()
         CATransaction.begin()
@@ -85,7 +87,6 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         overlayCoverage = .null
         overlayView.needsDisplay = true
     }
-
     override public func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         overlayView.needsDisplay = true
@@ -106,6 +107,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         let translation: OperationID?
         let engine: EngineID?
         let overlay: Bool
+        let overlayMode: OverlayMode
         let beautify: Bool
     }
 
@@ -118,7 +120,8 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         RenderKey(
             revision: session.editRevision, excluded: editor?.renderExclusions(at: session.editRevision) ?? [],
             translation: session.translation?.operation, engine: session.translation?.effective,
-            overlay: session.presentation.showsTranslationOverlay, beautify: session.presentation.beautify)
+            overlay: session.presentation.showsTranslationOverlay, overlayMode: session.presentation.overlayMode,
+            beautify: session.presentation.beautify)
     }
 
     /// One render at a time; a request made meanwhile runs when it finishes (latest wins, nothing is drawn twice in parallel).
@@ -219,8 +222,13 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     }
 
     /// Ends the sweep; each found area (document pixels) lights up in turn.
-    public func finishScanning(found: [DocumentRect]) {
-        scanView.finishScanning(found: found.map(viewRect(for:)), reduceMotion: reduceMotion)
+    public func finishScanning(found: [DocumentRect], minimumDuration: CFTimeInterval = 0) {
+        scanView.finishScanning(found: found.map(viewRect(for:)), reduceMotion: reduceMotion, minimumDuration: minimumDuration)
+    }
+
+    /// Stops any active scan immediately without highlighting found areas.
+    public func cancelScanning() {
+        scanView.cancelScanning()
     }
 
     public var isScanning: Bool { scanView.isScanning }
@@ -298,11 +306,11 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private func currentCoverage() -> CGRect {
         var rect = overlayAnnotations.reduce(CGRect.null) { $0.union(coverage(of: $1)) }
         if let target = editor?.chromeTarget { rect = rect.union(chromeCoverage(target)) }
-        if editor?.imageTextSegments.isEmpty == false { rect = rect.union(overlayView.bounds) }
+        if editor?.imageTextSegments.isEmpty == false || isInPlaceTextInteractive { rect = rect.union(overlayView.bounds) }
         return rect
     }
 
-    private func invalidateOverlay(all: Bool = false) {
+    func invalidateOverlay(all: Bool = false) {
         guard plan != nil else { return }
         let draft = editor?.draft
         defer { lastDraft = draft }
@@ -377,6 +385,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
             }
             context.restoreGState()
         }
+        drawInPlaceTextOverlay(in: context)
         if let target = editor.chromeTarget { drawSelection(target, in: context) }
     }
 
@@ -432,6 +441,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     override public func mouseDown(with event: NSEvent) {
         guard let editor else { return super.mouseDown(with: event) }
         let point = documentPoint(for: convert(event.locationInWindow, from: nil))
+        if handleInPlaceMouseDown(event, at: point) { return }
         if mouseDownHandler?(event, point) == true { return }
         window?.makeFirstResponder(self)
         editor.mouseDown(at: point, clickCount: event.clickCount, constrain: event.modifierFlags.contains(.command))
@@ -440,12 +450,15 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
 
     override public func mouseDragged(with event: NSEvent) {
         guard let editor else { return super.mouseDragged(with: event) }
-        editor.mouseDragged(to: documentPoint(for: convert(event.locationInWindow, from: nil)), constrain: event.modifierFlags.contains(.command))
+        let point = documentPoint(for: convert(event.locationInWindow, from: nil))
+        if handleInPlaceMouseDragged(to: point) { return }
+        editor.mouseDragged(to: point, constrain: event.modifierFlags.contains(.command))
     }
 
     override public func mouseUp(with event: NSEvent) {
         guard let editor else { return super.mouseUp(with: event) }
         let point = documentPoint(for: convert(event.locationInWindow, from: nil))
+        if handleInPlaceMouseUp(at: point) { return }
         editor.mouseUp(at: point)
         updateCursor(at: point)
     }
@@ -453,7 +466,13 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     /// Handles and annotations under the pointer get resize and move cursors (ANN-14).
     override public func mouseMoved(with event: NSEvent) {
         guard editor != nil else { return super.mouseMoved(with: event) }
-        updateCursor(at: documentPoint(for: convert(event.locationInWindow, from: nil)))
+        let point = documentPoint(for: convert(event.locationInWindow, from: nil))
+        if handleInPlaceMouseMoved(at: point) { currentCursor = nil; return }
+        updateCursor(at: point)
+    }
+
+    override public func menu(for event: NSEvent) -> NSMenu? {
+        inPlaceContextMenu(for: event) ?? super.menu(for: event)
     }
 
     override public func cursorUpdate(with event: NSEvent) {
@@ -478,30 +497,11 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         Self.nsCursor(cursor).set()
     }
 
-    static func nsCursor(_ cursor: CanvasCursor) -> NSCursor {
-        switch cursor {
-        case .arrow: .arrow
-        case .crosshair: .crosshair
-        case .iBeam: .iBeam
-        case .move: .openHand
-        case .moving: .closedHand
-        case .resize(let handle):
-            switch handle {
-            case .topLeft: .frameResize(position: .topLeft, directions: .all)
-            case .top: .frameResize(position: .top, directions: .all)
-            case .topRight: .frameResize(position: .topRight, directions: .all)
-            case .right: .frameResize(position: .right, directions: .all)
-            case .bottomRight: .frameResize(position: .bottomRight, directions: .all)
-            case .bottom: .frameResize(position: .bottom, directions: .all)
-            case .bottomLeft: .frameResize(position: .bottomLeft, directions: .all)
-            case .left: .frameResize(position: .left, directions: .all)
-            case .start, .end, .pointer: .crosshair
-            }
-        }
-    }
+    static func nsCursor(_ cursor: CanvasCursor) -> NSCursor { cursor.nsCursor }
 
     override public func keyDown(with event: NSEvent) {
         guard let editor else { return super.keyDown(with: event) }
+        if editor.textEditing == nil, handleInPlaceKeyDown(event) { return }
         if editor.textEditing == nil, keyHandler?(event) == true { return }
         if event.keyCode == 53 {
             if !editor.cancelStep() { onEscapeUnhandled?() }

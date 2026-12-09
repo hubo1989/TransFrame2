@@ -99,7 +99,11 @@ public enum ResultsTab: String, CaseIterable, Sendable { case recognition, trans
 @MainActor
 @Observable
 public final class ResultsModel {
-    public var tab: ResultsTab = .recognition
+    public var tab: ResultsTab = .recognition {
+        didSet {
+            if oldValue != tab { onTabChanged?(tab) }
+        }
+    }
     public private(set) var stage: DocumentPipelineStage? {
         didSet {
             let wasRunning = oldValue != nil
@@ -116,6 +120,7 @@ public final class ResultsModel {
     @ObservationIgnored public let services: WorkspaceServices
     @ObservationIgnored public let sessionID: SessionID
     @ObservationIgnored public var onRunningChanged: ((Bool) -> Void)?
+    @ObservationIgnored public var onTabChanged: ((ResultsTab) -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -126,6 +131,25 @@ public final class ResultsModel {
 
     public var isRunning: Bool { stage != nil }
     public var l10n: Localizer { services.localizer }
+    public var analyzedSegmentBoxes: [DocumentRect] { session?.analysis?.segments.map(\.box) ?? [] }
+
+    public func dismissError() { error = nil }
+
+    /// Switches between in-place recognition and translation modes cleanly.
+    public func selectTab(_ newTab: ResultsTab) {
+        tab = newTab
+        switch newTab {
+        case .recognition:
+            if showsOverlay { setShowsOverlay(false) }
+            if session?.analysis == nil && !isRunning { recognize() }
+        case .translation:
+            if session?.translation == nil && !isRunning {
+                translate()
+            } else if !showsOverlay, services.settings.presentation.defaultDisplay == .inPlace {
+                setShowsOverlay(true)
+            }
+        }
+    }
 
     public func update(_ session: DocumentSession) {
         let analysisChanged = self.session?.analysis?.id != session.analysis?.id
