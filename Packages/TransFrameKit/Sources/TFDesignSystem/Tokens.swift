@@ -57,6 +57,8 @@ public enum DS {
         public static let monoCaption = Font.caption.monospaced()
         /// Large symbol illustrations (onboarding, empty states).
         public static let illustration = Font.system(size: 56, weight: .regular)
+        /// Single-letter toolbar icon glyphs (e.g. "T" for translate), sized to match SF Symbols.
+        public static let iconGlyph = Font.system(size: 13.5, weight: .semibold, design: .rounded)
     }
 
     /// Semantic colors. Status colors are for icons and dots only, never body text.

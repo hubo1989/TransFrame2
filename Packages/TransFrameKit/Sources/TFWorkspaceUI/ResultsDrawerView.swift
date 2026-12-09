@@ -22,7 +22,7 @@ public struct ResultsDrawerView: View {
                 let text = LocalizedErrorText(error, localizer: l10n)
                 BannerView(title: text.title, message: text.suggestion, actionTitle: l10n[.actionRetry], action: {
                     model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
-                }, dismissTitle: l10n[.actionClose], onDismiss: {})
+                }, dismissTitle: l10n[.actionClose], onDismiss: { model.dismissError() })
             }
             if let stage = model.stage {
                 HStack(spacing: DS.Space.s2) {
@@ -243,7 +243,7 @@ private struct ExcludedSection: View {
     }
 }
 
-private struct SmartActionsRow: View {
+struct SmartActionsRow: View {
     let model: ResultsModel
     @Environment(Localizer.self) private var l10n
 

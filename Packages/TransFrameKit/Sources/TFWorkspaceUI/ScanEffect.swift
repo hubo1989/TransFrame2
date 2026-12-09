@@ -10,8 +10,11 @@ public final class ScanEffectView: NSView {
     static let sweepDuration: CFTimeInterval = 1.1
     static let highlightDuration: CFTimeInterval = 1.3
     static let stagger: CFTimeInterval = 0.06
+    public static let defaultMinimumDuration: CFTimeInterval = 0.65
 
     private var scan: CALayer?
+    private var scanStartedAt: CFTimeInterval = 0
+    private var pendingFinish: Task<Void, Never>?
     public private(set) var isScanning = false
     /// Highlight layers still on screen (for tests and cleanup).
     private(set) var highlights: [CALayer] = []
@@ -32,6 +35,7 @@ public final class ScanEffectView: NSView {
         removeScan()
         guard let root = layer, content.width > 1, content.height > 1 else { return }
         isScanning = true
+        scanStartedAt = CACurrentMediaTime()
         let accent = DS.Overlay.accent
         let container = CALayer()
         container.frame = content
@@ -76,7 +80,29 @@ public final class ScanEffectView: NSView {
     }
 
     /// Ends the sweep and lights up each found area (view coordinates), staggered.
-    public func finishScanning(found rects: [CGRect], reduceMotion: Bool) {
+    /// Keeps the sweep visible for at least `minimumDuration` so fast on-device OCR or cache hits still read as a scan.
+    public func finishScanning(found rects: [CGRect], reduceMotion: Bool, minimumDuration: CFTimeInterval = 0) {
+        pendingFinish?.cancel()
+        pendingFinish = nil
+        let remaining = isScanning ? minimumDuration - (CACurrentMediaTime() - scanStartedAt) : 0
+        if remaining > 0.02 {
+            pendingFinish = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(Int(remaining * 1000)))
+                guard let self, !Task.isCancelled else { return }
+                self.pendingFinish = nil
+                self.completeScan(found: rects, reduceMotion: reduceMotion)
+            }
+            return
+        }
+        completeScan(found: rects, reduceMotion: reduceMotion)
+    }
+
+    /// Stops any active or delayed scan immediately without highlighting found areas.
+    public func cancelScanning() {
+        removeScan()
+    }
+
+    private func completeScan(found rects: [CGRect], reduceMotion: Bool) {
         isScanning = false
         if let scan {
             self.scan = nil
@@ -131,6 +157,8 @@ public final class ScanEffectView: NSView {
     }
 
     private func removeScan() {
+        pendingFinish?.cancel()
+        pendingFinish = nil
         scan?.removeFromSuperlayer()
         scan = nil
         isScanning = false

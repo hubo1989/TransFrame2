@@ -85,6 +85,7 @@ final class EditorModel {
     let results: ResultsModel
     @ObservationIgnored private let makeSocialCanvas: (SocialCanvasPreset) async throws -> Void
     var showsResults = false
+    var showsInPlaceResults = false
     var isCropping = false
     var cropRect: DocumentRect?
     var busy = false
@@ -133,8 +134,28 @@ final class EditorModel {
         }
     }
 
-    func recognize() { showsResults = true; results.recognize() }
-    func translate() { showsResults = true; results.translate() }
+    func recognize() {
+        showsInPlaceResults = true
+        if services.settings.presentation.defaultDisplay == .textDrawer { showsResults = true }
+        canvas?.inPlaceTextMode = .recognition
+        results.recognize()
+    }
+
+    func translate() {
+        showsInPlaceResults = true
+        if services.settings.presentation.defaultDisplay == .textDrawer { showsResults = true }
+        canvas?.inPlaceTextMode = .translation
+        results.translate()
+    }
+
+    func closeResults() {
+        results.cancel()
+        if results.showsOverlay { results.setShowsOverlay(false) }
+        showsInPlaceResults = false
+        showsResults = false
+        canvas?.cancelScanning()
+        canvas?.inPlaceTextMode = .off
+    }
 
     func toggleBeautify() {
         guard let session = observer.session else { return }
@@ -249,6 +270,23 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         let root = EditorRootView(model: model, canvas: canvas, close: { [weak self] in self?.window.close() }).localized(services.localizer)
         window.contentView = NSHostingView(rootView: root)
         model.canvas = canvas
+        canvas.inPlaceLocalizer = services.localizer
+        canvas.onCopyText = { [weak model] text in model?.results.copyText(text) }
+        canvas.onRequestTranslate = { [weak model] in model?.translate() }
+        model.results.onRunningChanged = { [weak canvas, weak model] running in
+            guard let canvas else { return }
+            if running {
+                canvas.beginScanning()
+            } else {
+                canvas.finishScanning(
+                    found: model?.results.analyzedSegmentBoxes ?? [],
+                    minimumDuration: ScanEffectView.defaultMinimumDuration
+                )
+            }
+        }
+        model.results.onTabChanged = { [weak canvas] tab in
+            canvas?.inPlaceTextMode = tab == .translation ? .translation : .recognition
+        }
         canvas.onEscapeUnhandled = { [weak self] in self?.escape() }
         canvas.onRender = { [weak self] plan in self?.sizeToFit(plan) }
         canvas.mouseDownHandler = { [weak self] event, point in
@@ -292,8 +330,10 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     }
 
     private func escape() {
+        if !canvas.selectedSegmentIDs.isEmpty { canvas.clearInPlaceSelection(); return }
         if model.isCropping { model.cancelCrop(); return }
         if model.showsResults { model.showsResults = false; return }
+        if model.showsInPlaceResults { model.closeResults(); return }
         window.close()
     }
 
@@ -304,7 +344,9 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         if model.editor.textEditing != nil { return false }
         if flags.contains(.command) {
             switch key {
-            case "c": model.copyAndClose { [weak self] in self?.window.close() }; return true
+            case "c":
+                if canvas.copySelectedInPlaceText() { return true }
+                model.copyAndClose { [weak self] in self?.window.close() }; return true
             case "s": model.save(); return true
             case "z":
                 if flags.contains(.shift) { model.observer.redo() } else { model.observer.undo() }
@@ -377,8 +419,14 @@ struct EditorRootView: View {
                         l10n[.actionSmartMosaic], systemImage: "eye.trianglebadge.exclamationmark", detail: l10n[.actionSmartMosaicHint],
                         isActive: model.scanning
                     ) { model.smartMosaic() }
-                    IconButton(l10n[.actionRecognize], systemImage: "text.viewfinder", detail: l10n[.actionRecognizeHint]) { model.recognize() }
-                    IconButton(l10n[.actionTranslate], systemImage: "character.bubble", detail: l10n[.actionTranslateHint]) { model.translate() }
+                    IconButton(
+                        l10n[.actionRecognize], systemImage: "text.viewfinder", detail: l10n[.actionRecognizeHint],
+                        isActive: model.showsInPlaceResults && model.results.tab == .recognition
+                    ) { model.recognize() }
+                    IconButton(
+                        l10n[.actionTranslate], glyph: "T", detail: l10n[.actionTranslateHint],
+                        isActive: model.showsInPlaceResults && model.results.tab == .translation
+                    ) { model.translate() }
                 }
                 IconButton(l10n[.actionPin], systemImage: "pin", shortcutHint: "P", detail: l10n[.actionPinHint]) { model.pin() }
                 IconButton(l10n[.actionSave], systemImage: "square.and.arrow.down", shortcutHint: "⌘S", detail: l10n[.actionSaveHint]) { model.save() }
@@ -392,6 +440,19 @@ struct EditorRootView: View {
             if model.editor.showsStyleBar {
                 HStack(spacing: 0) {
                     AnnotationStyleBar(editor: model.editor)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, DS.Space.s3)
+                .padding(.bottom, DS.Space.s2)
+            }
+            if model.showsInPlaceResults {
+                HStack(spacing: 0) {
+                    InPlaceResultsBar(
+                        model: model.results,
+                        showsDrawer: model.showsResults,
+                        onToggleDrawer: { model.showsResults.toggle() },
+                        onClose: { model.closeResults() }
+                    )
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, DS.Space.s3)

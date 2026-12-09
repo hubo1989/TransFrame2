@@ -4,8 +4,13 @@ import SwiftUI
 /// Icon-only button with a mandatory text label (visually hidden) and a hover hint (SPEC §05 §3): name, shortcut
 /// key caps and an optional one-line explanation.
 public struct IconButton: View {
+    private enum Symbol {
+        case systemImage(String)
+        case glyph(String)
+    }
+
     let title: String
-    let systemImage: String
+    private let symbol: Symbol
     let keys: [String]
     let detail: String?
     let isActive: Bool
@@ -17,7 +22,20 @@ public struct IconButton: View {
         isActive: Bool = false, role: ButtonRole? = nil, action: @escaping () -> Void
     ) {
         self.title = title
-        self.systemImage = systemImage
+        symbol = .systemImage(systemImage)
+        keys = shortcutKeys + (shortcutHint.map { [$0] } ?? [])
+        self.detail = detail
+        self.isActive = isActive
+        self.role = role
+        self.action = action
+    }
+
+    public init(
+        _ title: String, glyph: String, shortcutHint: String? = nil, shortcutKeys: [String] = [], detail: String? = nil,
+        isActive: Bool = false, role: ButtonRole? = nil, action: @escaping () -> Void
+    ) {
+        self.title = title
+        symbol = .glyph(glyph)
         keys = shortcutKeys + (shortcutHint.map { [$0] } ?? [])
         self.detail = detail
         self.isActive = isActive
@@ -27,10 +45,16 @@ public struct IconButton: View {
 
     public var body: some View {
         Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: DS.Size.iconButton - DS.Space.s2, minHeight: DS.Size.iconButton - DS.Space.s2)
-                .contentShape(.rect)
+            Group {
+                switch symbol {
+                case .systemImage(let name):
+                    Label(title, systemImage: name).labelStyle(.iconOnly)
+                case .glyph(let text):
+                    Text(text).font(DS.Typography.iconGlyph)
+                }
+            }
+            .frame(minWidth: DS.Size.iconButton - DS.Space.s2, minHeight: DS.Size.iconButton - DS.Space.s2)
+            .contentShape(.rect)
         }
         .buttonStyle(IconButtonStyle(isActive: isActive))
         .hoverHint(HoverHintContent(title, keys: keys, detail: detail))
