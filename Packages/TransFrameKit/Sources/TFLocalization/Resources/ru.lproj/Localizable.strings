@@ -445,6 +445,8 @@
 "results.excluded" = "Отфильтровано элементов: %d";
 "results.noTextMessage" = "В этой области текст не найден.";
 "results.noTextTitle" = "Текст не найден";
+"results.overflowHint" = "%d плотных";
+"results.overflowTooltip" = "Часть плотного текста свёрнута — наведите на изображение или откройте боковую панель";
 "results.overlayMode" = "Режим поверх изображения";
 "results.recognition" = "Текст";
 "results.rerun" = "Запустить снова";

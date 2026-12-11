@@ -6,7 +6,11 @@ import TFDomain
 public struct FakeTextMeasurer: TextMeasuring {
     public init() {}
     public func measure(_ text: String, fontSize: Double, maxWidth: Double) -> TextMetrics {
-        let charWidth = fontSize * 0.5
+        measure(text, fontSize: fontSize, maxWidth: maxWidth, monospaced: false, condensed: false)
+    }
+
+    public func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool, condensed: Bool) -> TextMetrics {
+        let charWidth = fontSize * (condensed && !monospaced ? 0.42 : 0.5)
         let natural = Double(text.count) * charWidth
         guard maxWidth.isFinite, maxWidth > 0, natural > maxWidth else {
             return TextMetrics(width: natural, height: fontSize * 1.2, lineCount: 1)

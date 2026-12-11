@@ -115,6 +115,7 @@ public final class ResultsModel {
     public private(set) var actions: [SmartAction] = []
     public private(set) var session: DocumentSession?
     public private(set) var recognitionDuration: Duration?
+    public private(set) var overflowCount: Int = 0
     public var correcting: SegmentID?
 
     @ObservationIgnored public let services: WorkspaceServices
@@ -154,7 +155,14 @@ public final class ResultsModel {
     public func update(_ session: DocumentSession) {
         let analysisChanged = self.session?.analysis?.id != session.analysis?.id
         self.session = session
+        if !session.presentation.showsTranslationOverlay || session.translation == nil {
+            overflowCount = 0
+        }
         if analysisChanged { refreshActions() }
+    }
+
+    public func updateRenderPlan(_ plan: RenderPlan) {
+        overflowCount = plan.translationLayer?.overflowed.count ?? 0
     }
 
     // MARK: Running

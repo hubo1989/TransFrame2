@@ -445,6 +445,8 @@
 "results.excluded" = "%d itens filtrados";
 "results.noTextMessage" = "Nenhum texto foi encontrado nesta área.";
 "results.noTextTitle" = "Nenhum texto encontrado";
+"results.overflowHint" = "%d densos";
+"results.overflowTooltip" = "Parte do texto denso foi recolhida — passe o cursor na imagem para ler ou abra o painel lateral";
 "results.overlayMode" = "Modo sobre a imagem";
 "results.recognition" = "Texto";
 "results.rerun" = "Executar novamente";

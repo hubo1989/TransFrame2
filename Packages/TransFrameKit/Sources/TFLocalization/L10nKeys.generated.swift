@@ -448,6 +448,8 @@ public extension L10nKey {
     static let resultsExcluded = L10nKey("results.excluded")
     static let resultsNoTextMessage = L10nKey("results.noTextMessage")
     static let resultsNoTextTitle = L10nKey("results.noTextTitle")
+    static let resultsOverflowHint = L10nKey("results.overflowHint")
+    static let resultsOverflowTooltip = L10nKey("results.overflowTooltip")
     static let resultsOverlayMode = L10nKey("results.overlayMode")
     static let resultsRecognition = L10nKey("results.recognition")
     static let resultsRerun = L10nKey("results.rerun")

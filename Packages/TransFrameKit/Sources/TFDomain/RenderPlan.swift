@@ -16,10 +16,12 @@ public enum Backdrop: Sendable, Equatable, Hashable {
     case sampled(RGBA)
 }
 
-public enum FitDecision: String, Sendable, Equatable, Hashable { case fits, shrunk, wrapped, omitted }
+public enum FitDecision: String, Sendable, Equatable, Hashable { case fits, shrunk, wrapped, truncated, omitted }
 
 public struct TranslationPlacement: Sendable, Equatable, Hashable {
     public let segment: SegmentID
+    /// All segments covered by this placement when a paragraph block is reflowed into one region.
+    public let coveredSegments: [SegmentID]
     public let text: String
     public let frame: CanvasRect
     /// Canvas pixels.
@@ -32,13 +34,17 @@ public struct TranslationPlacement: Sendable, Equatable, Hashable {
     public let fit: FitDecision
     public let isRightToLeft: Bool
     public let monospaced: Bool
+    public let condensed: Bool
+
+    public var allSegments: [SegmentID] { coveredSegments.isEmpty ? [segment] : coveredSegments }
 
     public init(
         segment: SegmentID, text: String, frame: CanvasRect, fontSize: Double, color: RGBA, backdrop: Backdrop,
         backdropFrame: CanvasRect? = nil, alignment: RenderTextAlignment = .leading, fit: FitDecision,
-        isRightToLeft: Bool = false, monospaced: Bool = false
+        isRightToLeft: Bool = false, monospaced: Bool = false, condensed: Bool = false, coveredSegments: [SegmentID] = []
     ) {
         self.segment = segment
+        self.coveredSegments = coveredSegments
         self.text = text
         self.frame = frame
         self.fontSize = fontSize
@@ -49,6 +55,7 @@ public struct TranslationPlacement: Sendable, Equatable, Hashable {
         self.fit = fit
         self.isRightToLeft = isRightToLeft
         self.monospaced = monospaced
+        self.condensed = condensed
     }
 }
 
@@ -60,6 +67,11 @@ public struct TranslationLayer: Sendable, Equatable, Hashable {
         self.placements = placements
     }
     public var omitted: [TranslationPlacement] { placements.filter { $0.fit == .omitted } }
+    public var truncated: [TranslationPlacement] { placements.filter { $0.fit == .truncated } }
+    public var overflowed: [TranslationPlacement] { placements.filter { $0.fit == .omitted || $0.fit == .truncated } }
+    public func placement(for segment: SegmentID) -> TranslationPlacement? {
+        placements.first { $0.segment == segment || $0.coveredSegments.contains(segment) }
+    }
 }
 
 /// An annotation in document coordinates plus the document → canvas translation.
