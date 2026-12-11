@@ -484,7 +484,8 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         super.updateTrackingAreas()
         guard editor != nil else { return }
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeAlways, .inVisibleRect], owner: self))
+        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways, .inVisibleRect]
+        addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
     }
 
     private var currentCursor: CanvasCursor?

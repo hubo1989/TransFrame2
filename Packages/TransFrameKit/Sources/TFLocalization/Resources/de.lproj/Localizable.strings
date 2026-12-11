@@ -445,6 +445,8 @@
 "results.excluded" = "%d gefilterte Elemente";
 "results.noTextMessage" = "In diesem Bereich wurde kein Text gefunden.";
 "results.noTextTitle" = "Kein Text gefunden";
+"results.overflowHint" = "%d dicht";
+"results.overflowTooltip" = "Einiger dichter Text wurde gekürzt — zum Lesen über das Bild fahren oder Seitenleiste öffnen";
 "results.overlayMode" = "Modus auf dem Bild";
 "results.recognition" = "Text";
 "results.rerun" = "Erneut ausführen";

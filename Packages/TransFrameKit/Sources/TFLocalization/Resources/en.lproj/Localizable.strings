@@ -445,6 +445,8 @@
 "results.excluded" = "%d filtered items";
 "results.noTextMessage" = "No text was found in this area.";
 "results.noTextTitle" = "No Text Found";
+"results.overflowHint" = "%d dense";
+"results.overflowTooltip" = "Some dense text was folded — hover on image to read or open side panel";
 "results.overlayMode" = "On-Image Mode";
 "results.recognition" = "Text";
 "results.rerun" = "Run Again";

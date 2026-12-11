@@ -193,7 +193,8 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
         }
         TextDrawing.draw(
             placement.text, in: placement.frame.raw, fontSize: placement.fontSize, color: placement.color,
-            alignment: placement.alignment, rightToLeft: placement.isRightToLeft, monospaced: placement.monospaced, context: context
+            alignment: placement.alignment, rightToLeft: placement.isRightToLeft, monospaced: placement.monospaced,
+            condensed: placement.condensed, context: context
         )
     }
 
@@ -254,6 +255,10 @@ public final class CoreGraphicsRenderer: RenderPlanExecuting, TextMeasuring {
     }
 
     // MARK: TextMeasuring (same attributes as drawing)
+
+    public func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool, condensed: Bool) -> TextMetrics {
+        TextDrawing.measure(text, fontSize: fontSize, maxWidth: maxWidth, monospaced: monospaced, condensed: condensed)
+    }
 
     public func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool) -> TextMetrics {
         TextDrawing.measure(text, fontSize: fontSize, maxWidth: maxWidth, monospaced: monospaced)

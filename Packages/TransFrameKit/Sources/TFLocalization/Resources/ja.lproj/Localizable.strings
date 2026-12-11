@@ -445,6 +445,8 @@
 "results.excluded" = "%d 件をフィルタリング済み";
 "results.noTextMessage" = "この領域に文字が見つかりませんでした。";
 "results.noTextTitle" = "文字が見つかりません";
+"results.overflowHint" = "%d 件密集";
+"results.overflowTooltip" = "密集したテキストの一部を省略しました。画像にホバーするかサイドパネルで全文を確認できます";
 "results.overlayMode" = "画像上表示モード";
 "results.recognition" = "文字認識";
 "results.rerun" = "再実行";

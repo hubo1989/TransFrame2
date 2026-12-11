@@ -9,13 +9,15 @@ import TFDomain
 enum TextDrawing {
     static func attributes(
         fontSize: Double, color: RGBA, alignment: RenderTextAlignment, rightToLeft: Bool, fontName: String? = nil, bold: Bool = false,
-        monospaced: Bool = false
+        monospaced: Bool = false, condensed: Bool = false
     ) -> [NSAttributedString.Key: Any] {
         let font: CTFont
         if let fontName, let custom = NSFont(name: fontName, size: fontSize) {
             font = custom as CTFont
         } else if monospaced {
             font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: bold ? .bold : .regular) as CTFont
+        } else if condensed {
+            font = NSFont.systemFont(ofSize: fontSize, weight: bold ? .bold : .regular, width: .condensed) as CTFont
         } else {
             font = (bold ? NSFont.boldSystemFont(ofSize: fontSize) : NSFont.systemFont(ofSize: fontSize)) as CTFont
         }
@@ -27,14 +29,23 @@ enum TextDrawing {
         case .center: .center
         case .trailing: rightToLeft ? .left : .right
         }
-        paragraph.lineHeightMultiple = 1.08
-        return [.font: font, .foregroundColor: color.cgColor, .paragraphStyle: paragraph]
+        paragraph.lineHeightMultiple = condensed ? 1.04 : 1.08
+        var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.cgColor, .paragraphStyle: paragraph]
+        if condensed && !monospaced {
+            attrs[.kern] = -fontSize * 0.025
+        }
+        return attrs
     }
 
-    static func measure(_ text: String, fontSize: Double, maxWidth: Double, fontName: String? = nil, monospaced: Bool = false) -> TextMetrics {
+    static func measure(
+        _ text: String, fontSize: Double, maxWidth: Double, fontName: String? = nil, monospaced: Bool = false, condensed: Bool = false
+    ) -> TextMetrics {
         let string = NSAttributedString(
             string: text,
-            attributes: attributes(fontSize: fontSize, color: .black, alignment: .leading, rightToLeft: false, fontName: fontName, monospaced: monospaced))
+            attributes: attributes(
+                fontSize: fontSize, color: .black, alignment: .leading, rightToLeft: false,
+                fontName: fontName, monospaced: monospaced, condensed: condensed
+            ))
         let framesetter = CTFramesetterCreateWithAttributedString(string)
         let constraint = CGSize(width: maxWidth.isFinite ? maxWidth : CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         let size = CTFramesetterSuggestFrameSizeWithConstraints(framesetter, CFRange(location: 0, length: 0), nil, constraint, nil)
@@ -49,13 +60,14 @@ enum TextDrawing {
     /// Draws wrapped text into `rect` of a y-down context.
     static func draw(
         _ text: String, in rect: CGRect, fontSize: Double, color: RGBA, alignment: RenderTextAlignment, rightToLeft: Bool,
-        fontName: String? = nil, bold: Bool = false, monospaced: Bool = false, context: CGContext
+        fontName: String? = nil, bold: Bool = false, monospaced: Bool = false, condensed: Bool = false, context: CGContext
     ) {
         guard rect.width > 0, rect.height > 0 else { return }
         let string = NSAttributedString(
             string: text,
             attributes: attributes(
-                fontSize: fontSize, color: color, alignment: alignment, rightToLeft: rightToLeft, fontName: fontName, bold: bold, monospaced: monospaced
+                fontSize: fontSize, color: color, alignment: alignment, rightToLeft: rightToLeft,
+                fontName: fontName, bold: bold, monospaced: monospaced, condensed: condensed
             ))
         let framesetter = CTFramesetterCreateWithAttributedString(string)
         let height = rect.height + 2

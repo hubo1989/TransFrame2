@@ -445,6 +445,8 @@
 "results.excluded" = "%d 条已过滤";
 "results.noTextMessage" = "此区域没有找到文字。";
 "results.noTextTitle" = "未找到文字";
+"results.overflowHint" = "%d 处过密";
+"results.overflowTooltip" = "部分过密文字已折叠，悬停画布查看完整译文或展开侧栏";
 "results.overlayMode" = "图上显示方式";
 "results.recognition" = "识别";
 "results.rerun" = "重新运行";

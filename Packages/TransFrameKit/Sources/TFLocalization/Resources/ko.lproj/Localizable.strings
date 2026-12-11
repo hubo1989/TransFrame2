@@ -445,6 +445,8 @@
 "results.excluded" = "%d개 항목 필터링됨";
 "results.noTextMessage" = "이 영역에서 텍스트를 찾을 수 없습니다.";
 "results.noTextTitle" = "텍스트를 찾을 수 없음";
+"results.overflowHint" = "%d개 밀집";
+"results.overflowTooltip" = "밀집된 텍스트 일부가 접혔습니다. 이미지에 마우스를 올리거나 측면 패널을 열어 확인하세요";
 "results.overlayMode" = "이미지 위 표시 방식";
 "results.recognition" = "텍스트";
 "results.rerun" = "다시 실행";

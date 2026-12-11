@@ -341,13 +341,14 @@ extension CaptureController {
                 return true
             }
             let selectionFrame = canvas.frame
-            canvas.onRender = { [weak canvas] plan in
+            canvas.onRender = { [weak self, weak canvas] plan in
                 // Padding (beautify) extends outside the selection so the content stays aligned with the frozen pixels.
                 let scale = plan.scale
                 canvas?.frame = CGRect(
                     x: selectionFrame.minX - plan.contentFrame.minX / scale, y: selectionFrame.minY - plan.contentFrame.minY / scale,
                     width: Double(plan.canvas.width) / scale, height: Double(plan.canvas.height) / scale
                 )
+                self?.results?.updateRenderPlan(plan)
             }
             overlay.addSubview(canvas)
             return canvas
