@@ -28,6 +28,7 @@ final class AppCoordinator: AppRouting {
     // MARK: Launch
 
     func start(launchedAt: ContinuousClock.Instant) {
+        applyActivationPolicy()
         features.menuBar.install()
         services.logger.log(.info, category: "launch", "menu ready in \(ContinuousClock.now - launchedAt)")
         if environment.isSmokeTest {
@@ -44,6 +45,7 @@ final class AppCoordinator: AppRouting {
         let failed = await registerHotkeys()
         observeShortcuts()
         observeLanguage()
+        observeActivationPolicy()
         await checkCoexistence(failedActions: failed)
         if await services.credentials.hasAnySecret() {
             _ = await services.unlocker.unlock(reason: services.localizer[.unlockReason])
@@ -94,6 +96,27 @@ final class AppCoordinator: AppRouting {
                 guard let self else { return }
                 services.localizer.setPreference(services.settings.general.interfaceLanguage)
                 observeLanguage()
+            }
+        }
+    }
+
+    private func applyActivationPolicy() {
+        let policy: NSApplication.ActivationPolicy = services.settings.general.showInDock ? .regular : .accessory
+        if NSApp.activationPolicy() != policy {
+            NSApp.setActivationPolicy(policy)
+        }
+    }
+
+    private func observeActivationPolicy() {
+        let settings = services.settings
+        withObservationTracking {
+            let showInDock = settings.general.showInDock
+            _ = showInDock
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                applyActivationPolicy()
+                observeActivationPolicy()
             }
         }
     }

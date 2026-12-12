@@ -38,6 +38,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            root?.coordinator.route(.openSettings(nil))
+        } else {
+            NSApp.activate()
+        }
+        return true
+    }
+
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     /// Key equivalents for windows of this accessory app: ⌘, settings, ⌘O open image, ⌘W close, ⌘Q quit, editing commands (APP-02, APP-09).
