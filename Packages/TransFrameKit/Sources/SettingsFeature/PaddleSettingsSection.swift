@@ -22,13 +22,21 @@ struct PaddleSettingsSection: View {
                 Text(l10n[.enginesPaddleFast]).tag(PaddleMode.fast)
                 Text(l10n[.enginesPaddleAccurate]).tag(PaddleMode.accurate)
             }
-            TextField(
-                l10n[.enginesPaddleModels],
-                text: Binding(
-                    get: { current.recognition.paddle.modelDirectory ?? "" },
-                    set: { model.settings.recognition.paddle.modelDirectory = $0.isEmpty ? nil : $0 })
-            )
-            .textFieldStyle(.roundedBorder)
+            HStack(spacing: DS.Space.s2) {
+                TextField(
+                    l10n[.enginesPaddleModels],
+                    text: Binding(
+                        get: { current.recognition.paddle.modelDirectory ?? "" },
+                        set: { model.settings.recognition.paddle.modelDirectory = $0.isEmpty ? nil : $0 })
+                )
+                .textFieldStyle(.roundedBorder)
+                Button(l10n[.enginesPaddleBrowse]) { model.choosePaddleModelDirectory() }
+                if let directory = current.recognition.paddle.modelDirectory, !directory.isEmpty {
+                    IconButton(l10n[.settingsGeneralResetLocation], systemImage: "arrow.counterclockwise") {
+                        model.resetPaddleModelDirectory()
+                    }
+                }
+            }
             TextField(l10n[.enginesPaddleCloud], text: s.recognition.paddle.cloudEndpoint).textFieldStyle(.roundedBorder)
             HStack {
                 SecretField(
