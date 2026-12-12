@@ -5,6 +5,7 @@ import TFDomain
 /// URLSession transport (SPEC §01 §3.2). Maps network failures to `AppError`; cancellation propagates to the request.
 public final class URLSessionTransport: HTTPTransport {
     private let session: URLSession
+    private let updateFeedSession: URLSession
     private let logger = Logger(subsystem: "com.transframe.v2", category: "network")
 
     public init(configuration: URLSessionConfiguration = .ephemeral) {
@@ -12,6 +13,11 @@ public final class URLSessionTransport: HTTPTransport {
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         session = URLSession(configuration: configuration, delegate: OriginBoundRedirects(), delegateQueue: nil)
+        updateFeedSession = URLSession(
+            configuration: configuration,
+            delegate: OriginBoundRedirects(allowCrossOriginHTTPS: true),
+            delegateQueue: nil
+        )
     }
 
     public func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse {
@@ -24,8 +30,9 @@ public final class URLSessionTransport: HTTPTransport {
         urlRequest.timeoutInterval = max(seconds, 1)
         for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
         let start = ContinuousClock.now
+        let activeSession = engine == .updateFeed ? updateFeedSession : session
         do {
-            let (data, response) = try await session.data(for: urlRequest)
+            let (data, response) = try await activeSession.data(for: urlRequest)
             let http = response as? HTTPURLResponse
             let headers = (http?.allHeaderFields ?? [:]).reduce(into: [String: String]()) { result, pair in
                 if let key = pair.key as? String { result[key] = "\(pair.value)" }
@@ -48,18 +55,55 @@ public final class URLSessionTransport: HTTPTransport {
 }
 
 final class OriginBoundRedirects: NSObject, URLSessionTaskDelegate {
+    private let allowCrossOriginHTTPS: Bool
+
+    init(allowCrossOriginHTTPS: Bool = false) {
+        self.allowCrossOriginHTTPS = allowCrossOriginHTTPS
+    }
+
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        let allowed = Self.allowsRedirect(from: task.originalRequest?.url, to: request.url)
-        completionHandler(allowed ? request : nil)
+        let redirected = Self.redirectRequest(
+            from: task.originalRequest?.url,
+            to: request,
+            allowCrossOriginHTTPS: allowCrossOriginHTTPS
+        )
+        completionHandler(redirected)
     }
 
-    static func allowsRedirect(from original: URL?, to destination: URL?) -> Bool {
-        guard let origin = original.flatMap(Endpoint.origin) else { return false }
-        return origin == destination.flatMap(Endpoint.origin)
+    static func allowsRedirect(from original: URL?, to destination: URL?, allowCrossOriginHTTPS: Bool = false) -> Bool {
+        guard let origin = original.flatMap(Endpoint.origin),
+              let destination,
+              let destOrigin = Endpoint.origin(destination)
+        else { return false }
+        if origin == destOrigin { return true }
+        guard allowCrossOriginHTTPS else { return false }
+        return original?.scheme?.lowercased() == "https" && destination.scheme?.lowercased() == "https"
     }
+
+    static func redirectRequest(from original: URL?, to request: URLRequest, allowCrossOriginHTTPS: Bool = false) -> URLRequest? {
+        guard allowsRedirect(from: original, to: request.url, allowCrossOriginHTTPS: allowCrossOriginHTTPS) else { return nil }
+        guard let originalOrigin = original.flatMap(Endpoint.origin),
+              let destOrigin = request.url.flatMap(Endpoint.origin),
+              originalOrigin != destOrigin
+        else { return request }
+        var sanitized = request
+        for header in sensitiveHeaders {
+            sanitized.setValue(nil, forHTTPHeaderField: header)
+        }
+        return sanitized
+    }
+
+    private static let sensitiveHeaders = [
+        "Authorization",
+        "Cookie",
+        "Proxy-Authorization",
+        "x-api-key",
+        "api-key",
+        "x-goog-api-key",
+    ]
 }
 
 /// Shared HTTP status mapping (401/403 → auth, 429 → rate limit, 5xx → unreachable, other → invalid response).
