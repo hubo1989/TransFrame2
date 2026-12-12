@@ -23,6 +23,8 @@ struct MenuModelTests {
         ])
         #expect(items.first { $0.route == .capture(.region) }?.shortcut == HotkeyAction.selection.defaultShortcut)
         #expect(items.first { $0.route == .translateSelectedText }?.shortcut == HotkeyAction.textSelectionTranslation.defaultShortcut)
+        let polishMenu = MenuBuilder.build(shortcuts: ShortcutSettings(), pinCount: 0, localizer: l10n, polishEnabled: true)
+        #expect(polishMenu.first { $0.route == .polishSelection }?.shortcut == HotkeyAction.polishSelection.defaultShortcut)
         #expect(items.first { $0.route == .openImage(nil) }?.keyEquivalent?.key == "o")
         #expect(items.first { $0.route == .openHistory(nil) }?.keyEquivalent?.modifiers == [.command, .shift])
         #expect(items.first { $0.route == .quit }?.keyEquivalent?.key == "q")

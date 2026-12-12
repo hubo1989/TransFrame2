@@ -8,8 +8,12 @@ struct SettingsCompatibilityTests {
     @Test func desktopIconSettingDefaultsToVisibleAndRoundTrips() throws {
         var settings = try JSONDecoder().decode(GeneralSettings.self, from: Data("{}".utf8))
         #expect(!settings.hidesDesktopIcons)
+        #expect(settings.showInDock)
         settings.hidesDesktopIcons = true
-        #expect(try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(settings)).hidesDesktopIcons)
+        settings.showInDock = false
+        let roundTripped = try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(settings))
+        #expect(roundTripped.hidesDesktopIcons)
+        #expect(!roundTripped.showInDock)
     }
 
     @Test func builtinDefaultsAndInstanceOverridesKeepLocalityAndIdentitySeparate() throws {
@@ -80,7 +84,10 @@ struct SettingsCompatibilityTests {
         #expect(restored[.selection].displayString == "⌥⇧C")
         #expect(restored[.selection].keyEquivalent == "c")
         #expect(restored[.fullScreen] == HotkeyAction.fullScreen.defaultShortcut)
+        #expect(restored[.polishSelection] == GlobalShortcut(keyCode: 0x23, modifiers: [.command, .shift]))
+        #expect(restored[.polishSelection].displayString == "⇧⌘P")
         #expect(ShortcutValidation.validate(override, for: .fullScreen, in: restored) == .conflict(.selection))
+        #expect(ShortcutValidation.validate(restored[.polishSelection], for: .translateAndInsert, in: restored) == .conflict(.polishSelection))
     }
 
     @Test @MainActor func frozenWorkflowSettingsSurviveEditsAndProviderFieldsDoNotBleed() {
