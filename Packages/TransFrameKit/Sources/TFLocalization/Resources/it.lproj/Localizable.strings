@@ -148,6 +148,7 @@
 "engines.moveUp" = "Sposta su";
 "engines.ocrEngine" = "Motore per «Riconosci testo»";
 "engines.paddleAccurate" = "Accurato";
+"engines.paddleBrowse" = "Sfoglia…";
 "engines.paddleCloud" = "Endpoint cloud PaddleOCR";
 "engines.paddleDownload" = "Scarica modelli";
 "engines.paddleDownloadFailed" = "Download dei modelli non riuscito";
@@ -318,6 +319,7 @@
 "history.unfavorite" = "Rimuovi dai preferiti";
 "hotkey.fullScreen" = "Cattura Schermo Intero";
 "hotkey.pickColor" = "Preleva colore";
+"hotkey.polishSelection" = "Migliora e sostituisci la selezione";
 "hotkey.selection" = "Cattura area";
 "hotkey.textSelectionTranslation" = "Traduci testo selezionato";
 "hotkey.translateAndInsert" = "Traduci e Inserisci";
@@ -501,6 +503,7 @@
 "settings.general.reveal" = "Mostra nel Finder";
 "settings.general.saveLocation" = "Posizione di salvataggio";
 "settings.general.saving" = "Salvataggio";
+"settings.general.showInDock" = "Mostra nel Dock e in ⌘⇥";
 "settings.general.sound" = "Riproduci suono quando copi, salvi o fissi";
 "settings.languages.capture" = "Traduzione Screenshot";
 "settings.languages.insert" = "Traduci e Inserisci";

@@ -148,6 +148,7 @@
 "engines.moveUp" = "위로 이동";
 "engines.ocrEngine" = "텍스트 인식 엔진";
 "engines.paddleAccurate" = "정확";
+"engines.paddleBrowse" = "찾아보기…";
 "engines.paddleCloud" = "PaddleOCR 클라우드 엔드포인트";
 "engines.paddleDownload" = "모델 다운로드";
 "engines.paddleDownloadFailed" = "모델 다운로드 실패";
@@ -318,6 +319,7 @@
 "history.unfavorite" = "즐겨찾기에서 제거";
 "hotkey.fullScreen" = "전체 화면 캡처";
 "hotkey.pickColor" = "색상 추출";
+"hotkey.polishSelection" = "선택한 텍스트 다듬어 바꾸기";
 "hotkey.selection" = "영역 캡처";
 "hotkey.textSelectionTranslation" = "선택한 텍스트 번역";
 "hotkey.translateAndInsert" = "번역하고 삽입";
@@ -501,6 +503,7 @@
 "settings.general.reveal" = "Finder에서 표시";
 "settings.general.saveLocation" = "저장 위치";
 "settings.general.saving" = "저장";
+"settings.general.showInDock" = "Dock 및 ⌘⇥에 표시";
 "settings.general.sound" = "복사, 저장 또는 고정 시 사운드 재생";
 "settings.languages.capture" = "스크린샷 번역";
 "settings.languages.insert" = "번역하고 삽입";

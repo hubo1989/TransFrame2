@@ -148,6 +148,7 @@
 "engines.moveUp" = "Переместить вверх";
 "engines.ocrEngine" = "Движок для «Распознать текст»";
 "engines.paddleAccurate" = "Точный";
+"engines.paddleBrowse" = "Обзор…";
 "engines.paddleCloud" = "Облачный эндпоинт PaddleOCR";
 "engines.paddleDownload" = "Скачать модели";
 "engines.paddleDownloadFailed" = "Ошибка загрузки моделей";
@@ -318,6 +319,7 @@
 "history.unfavorite" = "Удалить из избранного";
 "hotkey.fullScreen" = "Захватить весь экран";
 "hotkey.pickColor" = "Выбрать цвет";
+"hotkey.polishSelection" = "Улучшить и заменить выделенный текст";
 "hotkey.selection" = "Снимок области";
 "hotkey.textSelectionTranslation" = "Перевести выделенный текст";
 "hotkey.translateAndInsert" = "Перевести и вставить";
@@ -501,6 +503,7 @@
 "settings.general.reveal" = "Показать в Finder";
 "settings.general.saveLocation" = "Место сохранения";
 "settings.general.saving" = "Сохранение";
+"settings.general.showInDock" = "Показывать в Dock и ⌘⇥";
 "settings.general.sound" = "Воспроизводить звук при копировании, сохранении или закреплении";
 "settings.languages.capture" = "Перевод скриншотов";
 "settings.languages.insert" = "Перевести и вставить";
