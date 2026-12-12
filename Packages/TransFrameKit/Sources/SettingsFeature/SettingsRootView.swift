@@ -113,6 +113,7 @@ struct GeneralPage: View {
                 Toggle(l10n[.settingsGeneralHideDesktopIcons], isOn: settings.general.hidesDesktopIcons)
             }
             Section(l10n[.settingsGeneralInterface]) {
+                Toggle(l10n[.settingsGeneralShowInDock], isOn: settings.general.showInDock)
                 Picker(l10n[.settingsGeneralLanguage], selection: Binding(
                     get: { model.settings.general.interfaceLanguage ?? "" },
                     set: { model.setInterfaceLanguage($0.isEmpty ? nil : $0) }

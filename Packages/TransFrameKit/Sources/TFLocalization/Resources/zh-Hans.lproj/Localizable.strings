@@ -148,6 +148,7 @@
 "engines.moveUp" = "上移";
 "engines.ocrEngine" = "“识别”使用的引擎";
 "engines.paddleAccurate" = "精确";
+"engines.paddleBrowse" = "浏览…";
 "engines.paddleCloud" = "PaddleOCR 云端接口";
 "engines.paddleDownload" = "下载模型";
 "engines.paddleDownloadFailed" = "模型下载失败";
@@ -318,6 +319,7 @@
 "history.unfavorite" = "取消收藏";
 "hotkey.fullScreen" = "全屏截图";
 "hotkey.pickColor" = "屏幕取色";
+"hotkey.polishSelection" = "润色并替换选中文本";
 "hotkey.selection" = "区域截图";
 "hotkey.textSelectionTranslation" = "划词翻译";
 "hotkey.translateAndInsert" = "翻译并插入";
@@ -501,6 +503,7 @@
 "settings.general.reveal" = "在访达中显示";
 "settings.general.saveLocation" = "保存位置";
 "settings.general.saving" = "保存";
+"settings.general.showInDock" = "在程序坞与 ⌘⇥ 中显示";
 "settings.general.sound" = "复制、保存或钉图时播放提示音";
 "settings.languages.capture" = "截图翻译";
 "settings.languages.insert" = "翻译并插入";

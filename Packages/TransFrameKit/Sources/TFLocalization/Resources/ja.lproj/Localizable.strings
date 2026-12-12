@@ -148,6 +148,7 @@
 "engines.moveUp" = "上に移動";
 "engines.ocrEngine" = "「テキスト認識」エンジン";
 "engines.paddleAccurate" = "高精度";
+"engines.paddleBrowse" = "参照…";
 "engines.paddleCloud" = "PaddleOCR クラウドエンドポイント";
 "engines.paddleDownload" = "モデルをダウンロード";
 "engines.paddleDownloadFailed" = "モデルのダウンロードに失敗しました";
@@ -318,6 +319,7 @@
 "history.unfavorite" = "お気に入りから削除";
 "hotkey.fullScreen" = "フルスクリーンキャプチャ";
 "hotkey.pickColor" = "カラーを取得";
+"hotkey.polishSelection" = "選択したテキストを推敲して置き換える";
 "hotkey.selection" = "選択範囲をキャプチャ";
 "hotkey.textSelectionTranslation" = "選択したテキストを翻訳";
 "hotkey.translateAndInsert" = "翻訳して挿入";
@@ -501,6 +503,7 @@
 "settings.general.reveal" = "Finder で表示";
 "settings.general.saveLocation" = "保存先";
 "settings.general.saving" = "保存";
+"settings.general.showInDock" = "Dock と ⌘⇥ に表示";
 "settings.general.sound" = "コピー、保存、ピン留め時にサウンドを再生";
 "settings.languages.capture" = "スクリーンショット翻訳";
 "settings.languages.insert" = "翻訳して挿入";
