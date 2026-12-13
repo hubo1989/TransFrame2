@@ -2,6 +2,13 @@
 
 All notable changes to TransFrame 2.
 
+## 0.0.006 — 2026-12-13
+
+- Always show TransFrame 2 in Command+Tab (`⌘⇥`) and the Dock, and open Settings when reopening the app with no visible windows.
+- Fix "Check for Updates" falsely reporting unavailable by allowing cross-origin HTTPS redirects for the Sparkle update feed while stripping sensitive headers across origins.
+- Add Browse and Reset buttons for the local Paddle model directory in Settings, automatically refreshing Paddle model status on change.
+- Add a configurable global shortcut (`⌘⇧P` by default) for "Polish & Replace Selection" and display it in the menu bar.
+
 ## 0.0.005 — 2026-12-08
 
 ### Capture & Quick Access
