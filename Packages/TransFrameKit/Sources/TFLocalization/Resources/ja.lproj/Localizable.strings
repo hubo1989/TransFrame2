@@ -157,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR モード";
 "engines.paddleModels" = "ローカルモデルフォルダ（高精度モード）";
 "engines.paddleModelsMissing" = "未ダウンロードのモデル: %@";
+"engines.paddleResetDirectory" = "デフォルトのディレクトリに戻す";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "プリセット";
 "engines.presetCustom" = "カスタム";
@@ -503,7 +504,6 @@
 "settings.general.reveal" = "Finder で表示";
 "settings.general.saveLocation" = "保存先";
 "settings.general.saving" = "保存";
-"settings.general.showInDock" = "Dock と ⌘⇥ に表示";
 "settings.general.sound" = "コピー、保存、ピン留め時にサウンドを再生";
 "settings.languages.capture" = "スクリーンショット翻訳";
 "settings.languages.insert" = "翻訳して挿入";

@@ -32,7 +32,7 @@ struct PaddleSettingsSection: View {
                 .textFieldStyle(.roundedBorder)
                 Button(l10n[.enginesPaddleBrowse]) { model.choosePaddleModelDirectory() }
                 if let directory = current.recognition.paddle.modelDirectory, !directory.isEmpty {
-                    IconButton(l10n[.settingsGeneralResetLocation], systemImage: "arrow.counterclockwise") {
+                    IconButton(l10n[.enginesPaddleResetDirectory], systemImage: "arrow.counterclockwise") {
                         model.resetPaddleModelDirectory()
                     }
                 }

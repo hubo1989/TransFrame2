@@ -8,12 +8,8 @@ struct SettingsCompatibilityTests {
     @Test func desktopIconSettingDefaultsToVisibleAndRoundTrips() throws {
         var settings = try JSONDecoder().decode(GeneralSettings.self, from: Data("{}".utf8))
         #expect(!settings.hidesDesktopIcons)
-        #expect(settings.showInDock)
         settings.hidesDesktopIcons = true
-        settings.showInDock = false
-        let roundTripped = try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(settings))
-        #expect(roundTripped.hidesDesktopIcons)
-        #expect(!roundTripped.showInDock)
+        #expect(try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(settings)).hidesDesktopIcons)
     }
 
     @Test func builtinDefaultsAndInstanceOverridesKeepLocalityAndIdentitySeparate() throws {

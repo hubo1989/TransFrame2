@@ -157,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR 模式";
 "engines.paddleModels" = "本地模型目录（精确模式）";
 "engines.paddleModelsMissing" = "尚未下载模型：%@";
+"engines.paddleResetDirectory" = "恢复默认目录";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "预设";
 "engines.presetCustom" = "自定义";
@@ -503,7 +504,6 @@
 "settings.general.reveal" = "在访达中显示";
 "settings.general.saveLocation" = "保存位置";
 "settings.general.saving" = "保存";
-"settings.general.showInDock" = "在程序坞与 ⌘⇥ 中显示";
 "settings.general.sound" = "复制、保存或钉图时播放提示音";
 "settings.languages.capture" = "截图翻译";
 "settings.languages.insert" = "翻译并插入";

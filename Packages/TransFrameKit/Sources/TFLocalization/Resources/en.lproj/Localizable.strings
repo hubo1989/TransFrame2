@@ -157,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR mode";
 "engines.paddleModels" = "Local model folder (accurate mode)";
 "engines.paddleModelsMissing" = "Models not downloaded: %@";
+"engines.paddleResetDirectory" = "Reset to Default Directory";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Preset";
 "engines.presetCustom" = "Custom";
@@ -503,7 +504,6 @@
 "settings.general.reveal" = "Show in Finder";
 "settings.general.saveLocation" = "Save location";
 "settings.general.saving" = "Saving";
-"settings.general.showInDock" = "Show in Dock & ⌘⇥";
 "settings.general.sound" = "Play sound when copying, saving or pinning";
 "settings.languages.capture" = "Screenshot Translation";
 "settings.languages.insert" = "Translate and Insert";

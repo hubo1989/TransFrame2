@@ -157,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR 모드";
 "engines.paddleModels" = "로컬 모델 폴더(정확 모드)";
 "engines.paddleModelsMissing" = "다운로드되지 않은 모델: %@";
+"engines.paddleResetDirectory" = "기본 디렉터리로 재설정";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "프리셋";
 "engines.presetCustom" = "사용자 지정";
@@ -503,7 +504,6 @@
 "settings.general.reveal" = "Finder에서 표시";
 "settings.general.saveLocation" = "저장 위치";
 "settings.general.saving" = "저장";
-"settings.general.showInDock" = "Dock 및 ⌘⇥에 표시";
 "settings.general.sound" = "복사, 저장 또는 고정 시 사운드 재생";
 "settings.languages.capture" = "스크린샷 번역";
 "settings.languages.insert" = "번역하고 삽입";
