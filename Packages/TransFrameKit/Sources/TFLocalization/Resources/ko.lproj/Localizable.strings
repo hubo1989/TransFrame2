@@ -148,6 +148,7 @@
 "engines.moveUp" = "위로 이동";
 "engines.ocrEngine" = "텍스트 인식 엔진";
 "engines.paddleAccurate" = "정확";
+"engines.paddleBrowse" = "찾아보기…";
 "engines.paddleCloud" = "PaddleOCR 클라우드 엔드포인트";
 "engines.paddleDownload" = "모델 다운로드";
 "engines.paddleDownloadFailed" = "모델 다운로드 실패";
@@ -156,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR 모드";
 "engines.paddleModels" = "로컬 모델 폴더(정확 모드)";
 "engines.paddleModelsMissing" = "다운로드되지 않은 모델: %@";
+"engines.paddleResetDirectory" = "기본 디렉터리로 재설정";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "프리셋";
 "engines.presetCustom" = "사용자 지정";
@@ -318,6 +320,7 @@
 "history.unfavorite" = "즐겨찾기에서 제거";
 "hotkey.fullScreen" = "전체 화면 캡처";
 "hotkey.pickColor" = "색상 추출";
+"hotkey.polishSelection" = "선택한 텍스트 다듬어 바꾸기";
 "hotkey.selection" = "영역 캡처";
 "hotkey.textSelectionTranslation" = "선택한 텍스트 번역";
 "hotkey.translateAndInsert" = "번역하고 삽입";

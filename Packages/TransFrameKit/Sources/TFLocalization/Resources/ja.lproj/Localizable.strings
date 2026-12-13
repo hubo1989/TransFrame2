@@ -148,6 +148,7 @@
 "engines.moveUp" = "上に移動";
 "engines.ocrEngine" = "「テキスト認識」エンジン";
 "engines.paddleAccurate" = "高精度";
+"engines.paddleBrowse" = "参照…";
 "engines.paddleCloud" = "PaddleOCR クラウドエンドポイント";
 "engines.paddleDownload" = "モデルをダウンロード";
 "engines.paddleDownloadFailed" = "モデルのダウンロードに失敗しました";
@@ -156,6 +157,7 @@
 "engines.paddleMode" = "PaddleOCR モード";
 "engines.paddleModels" = "ローカルモデルフォルダ（高精度モード）";
 "engines.paddleModelsMissing" = "未ダウンロードのモデル: %@";
+"engines.paddleResetDirectory" = "デフォルトのディレクトリに戻す";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "プリセット";
 "engines.presetCustom" = "カスタム";
@@ -318,6 +320,7 @@
 "history.unfavorite" = "お気に入りから削除";
 "hotkey.fullScreen" = "フルスクリーンキャプチャ";
 "hotkey.pickColor" = "カラーを取得";
+"hotkey.polishSelection" = "選択したテキストを推敲して置き換える";
 "hotkey.selection" = "選択範囲をキャプチャ";
 "hotkey.textSelectionTranslation" = "選択したテキストを翻訳";
 "hotkey.translateAndInsert" = "翻訳して挿入";

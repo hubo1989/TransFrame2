@@ -80,7 +80,10 @@ struct SettingsCompatibilityTests {
         #expect(restored[.selection].displayString == "⌥⇧C")
         #expect(restored[.selection].keyEquivalent == "c")
         #expect(restored[.fullScreen] == HotkeyAction.fullScreen.defaultShortcut)
+        #expect(restored[.polishSelection] == GlobalShortcut(keyCode: 0x23, modifiers: [.command, .shift]))
+        #expect(restored[.polishSelection].displayString == "⇧⌘P")
         #expect(ShortcutValidation.validate(override, for: .fullScreen, in: restored) == .conflict(.selection))
+        #expect(ShortcutValidation.validate(restored[.polishSelection], for: .translateAndInsert, in: restored) == .conflict(.polishSelection))
     }
 
     @Test @MainActor func frozenWorkflowSettingsSurviveEditsAndProviderFieldsDoNotBleed() {

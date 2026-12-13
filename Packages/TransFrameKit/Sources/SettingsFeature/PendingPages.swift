@@ -58,6 +58,24 @@ public final class EnginesModel {
         }
     }
 
+    func choosePaddleModelDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        if let existing = settings.recognition.paddle.modelDirectory, !existing.isEmpty {
+            panel.directoryURL = URL(fileURLWithPath: existing, isDirectory: true)
+        }
+        panel.prompt = l10n[.settingsGeneralChoose]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        settings.recognition.paddle.modelDirectory = url.path
+    }
+
+    func resetPaddleModelDirectory() {
+        settings.recognition.paddle.modelDirectory = nil
+    }
+
     func ensurePaddleModelsIfNeeded() {
         let snapshot = settings.snapshot
         let usesPaddle = snapshot.recognition.ocrEngine == .paddleLocal || snapshot.recognition.analysisProvider == .paddle

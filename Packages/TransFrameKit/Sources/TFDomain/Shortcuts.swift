@@ -61,9 +61,9 @@ public struct GlobalShortcut: Sendable, Codable, Hashable {
 }
 
 public enum HotkeyAction: String, Sendable, Codable, CaseIterable, Hashable {
-    case fullScreen, selection, translationMode, textSelectionTranslation, translateAndInsert, pickColor
+    case fullScreen, selection, translationMode, textSelectionTranslation, translateAndInsert, polishSelection, pickColor
 
-    /// 1.x defaults: ⌘⇧3, ⌘⇧4, ⌘⇧T, ⌘⇧Y, ⌘⇧I, ⌃⌘C (D24).
+    /// 1.x defaults: ⌘⇧3, ⌘⇧4, ⌘⇧T, ⌘⇧Y, ⌘⇧I, ⌃⌘C (D24), plus ⌘⇧P for polishSelection.
     public var defaultShortcut: GlobalShortcut {
         switch self {
         case .fullScreen: GlobalShortcut(keyCode: 0x14, modifiers: [.command, .shift])
@@ -71,6 +71,7 @@ public enum HotkeyAction: String, Sendable, Codable, CaseIterable, Hashable {
         case .translationMode: GlobalShortcut(keyCode: 0x11, modifiers: [.command, .shift])
         case .textSelectionTranslation: GlobalShortcut(keyCode: 0x10, modifiers: [.command, .shift])
         case .translateAndInsert: GlobalShortcut(keyCode: 0x22, modifiers: [.command, .shift])
+        case .polishSelection: GlobalShortcut(keyCode: 0x23, modifiers: [.command, .shift])
         case .pickColor: GlobalShortcut(keyCode: 0x08, modifiers: [.command, .control])
         }
     }
@@ -82,6 +83,7 @@ public enum HotkeyAction: String, Sendable, Codable, CaseIterable, Hashable {
         case .translationMode: .capture(.regionThenTranslate)
         case .textSelectionTranslation: .translateSelectedText
         case .translateAndInsert: .translateAndInsert
+        case .polishSelection: .polishSelection
         case .pickColor: .pickColor
         }
     }

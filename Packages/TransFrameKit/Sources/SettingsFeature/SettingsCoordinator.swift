@@ -90,4 +90,27 @@ public final class SettingsCoordinator: NSObject, SettingsCoordinating, NSWindow
         model = nil
         window = nil
     }
+
+    /// UI-test hook: makes the window very tall and scrolls the detail pane fully down so bottom
+    /// sections (e.g. Paddle) are visible in screenshots. Never runs in production launches.
+    public func scrollDetailToBottomForTesting() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard let self, let window, let content = window.contentView else { return }
+            var frame = window.frame
+            frame.size.height = 2000
+            window.setFrame(frame, display: true)
+            try? await Task.sleep(for: .milliseconds(800))
+            func deepestScrollView(in view: NSView) -> NSScrollView? {
+                for sub in view.subviews {
+                    if let found = deepestScrollView(in: sub) { return found }
+                }
+                return (view as? NSScrollView).flatMap { $0 }
+            }
+            guard let scrollView = deepestScrollView(in: content), let document = scrollView.documentView else { return }
+            let maxY = max(0, document.bounds.height - scrollView.contentView.bounds.height)
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: maxY))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
+    }
 }

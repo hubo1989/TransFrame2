@@ -69,6 +69,27 @@ extension LLMClientTests {
         #expect(OriginBoundRedirects.allowsRedirect(from: base, to: same))
         #expect(!OriginBoundRedirects.allowsRedirect(from: base, to: insecure))
         #expect(!OriginBoundRedirects.allowsRedirect(from: base, to: different))
+
+        #expect(OriginBoundRedirects.allowsRedirect(from: base, to: different, allowCrossOriginHTTPS: true))
+        #expect(!OriginBoundRedirects.allowsRedirect(from: base, to: insecure, allowCrossOriginHTTPS: true))
+
+        var crossRequest = URLRequest(url: different)
+        crossRequest.setValue("Bearer secret", forHTTPHeaderField: "Authorization")
+        crossRequest.setValue("k", forHTTPHeaderField: "x-api-key")
+        crossRequest.setValue("TransFrame2", forHTTPHeaderField: "User-Agent")
+        let sanitized = OriginBoundRedirects.redirectRequest(from: base, to: crossRequest, allowCrossOriginHTTPS: true)
+        #expect(sanitized?.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(sanitized?.value(forHTTPHeaderField: "x-api-key") == nil)
+        #expect(sanitized?.value(forHTTPHeaderField: "User-Agent") == "TransFrame2")
+    }
+
+    @Test func liveUpdateFeedFollowsCrossOriginRedirect() async throws {
+        guard ProcessInfo.processInfo.environment["TF_LIVE_UPDATE_TEST"] == "1" else { return }
+        let url = try #require(URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml"))
+        let response = try await URLSessionTransport().send(HTTPRequest(url: url, timeout: .seconds(15)), engine: .updateFeed)
+        let body = String(bytes: response.body, encoding: .utf8) ?? ""
+        #expect(response.status == 200)
+        #expect(body.contains("<rss") && body.contains("<sparkle:version>"))
     }
 
     @Test func localClientDoesNotLookUpCredentials() async throws {

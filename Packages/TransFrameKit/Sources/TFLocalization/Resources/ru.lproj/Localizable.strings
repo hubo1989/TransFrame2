@@ -148,6 +148,7 @@
 "engines.moveUp" = "Переместить вверх";
 "engines.ocrEngine" = "Движок для «Распознать текст»";
 "engines.paddleAccurate" = "Точный";
+"engines.paddleBrowse" = "Обзор…";
 "engines.paddleCloud" = "Облачный эндпоинт PaddleOCR";
 "engines.paddleDownload" = "Скачать модели";
 "engines.paddleDownloadFailed" = "Ошибка загрузки моделей";
@@ -156,6 +157,7 @@
 "engines.paddleMode" = "Режим PaddleOCR";
 "engines.paddleModels" = "Папка локальных моделей (точный режим)";
 "engines.paddleModelsMissing" = "Модели не загружены: %@";
+"engines.paddleResetDirectory" = "Сбросить каталог по умолчанию";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Пресет";
 "engines.presetCustom" = "Пользовательский";
@@ -318,6 +320,7 @@
 "history.unfavorite" = "Удалить из избранного";
 "hotkey.fullScreen" = "Захватить весь экран";
 "hotkey.pickColor" = "Выбрать цвет";
+"hotkey.polishSelection" = "Улучшить и заменить выделенный текст";
 "hotkey.selection" = "Снимок области";
 "hotkey.textSelectionTranslation" = "Перевести выделенный текст";
 "hotkey.translateAndInsert" = "Перевести и вставить";

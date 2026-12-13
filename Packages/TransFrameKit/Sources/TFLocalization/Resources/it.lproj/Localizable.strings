@@ -148,6 +148,7 @@
 "engines.moveUp" = "Sposta su";
 "engines.ocrEngine" = "Motore per «Riconosci testo»";
 "engines.paddleAccurate" = "Accurato";
+"engines.paddleBrowse" = "Sfoglia…";
 "engines.paddleCloud" = "Endpoint cloud PaddleOCR";
 "engines.paddleDownload" = "Scarica modelli";
 "engines.paddleDownloadFailed" = "Download dei modelli non riuscito";
@@ -156,6 +157,7 @@
 "engines.paddleMode" = "Modalità PaddleOCR";
 "engines.paddleModels" = "Cartella modelli locali (modalità accurata)";
 "engines.paddleModelsMissing" = "Modelli non scaricati: %@";
+"engines.paddleResetDirectory" = "Ripristina cartella predefinita";
 "engines.paddleStatus" = "PaddleOCR";
 "engines.preset" = "Preset";
 "engines.presetCustom" = "Personalizzato";
@@ -318,6 +320,7 @@
 "history.unfavorite" = "Rimuovi dai preferiti";
 "hotkey.fullScreen" = "Cattura Schermo Intero";
 "hotkey.pickColor" = "Preleva colore";
+"hotkey.polishSelection" = "Migliora e sostituisci la selezione";
 "hotkey.selection" = "Cattura area";
 "hotkey.textSelectionTranslation" = "Traduci testo selezionato";
 "hotkey.translateAndInsert" = "Traduci e Inserisci";

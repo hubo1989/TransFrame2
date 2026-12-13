@@ -102,7 +102,13 @@ public enum MenuBuilder {
             MenuItemModel(title: l[.menuQuit], kind: .action(.quit), keyEquivalent: ("q", [.command])),
         ]
         if let polishEnabled, let index = items.firstIndex(where: { $0.route == .translateAndInsert }) {
-            items.insert(MenuItemModel(title: l[.menuPolishSelection], kind: .action(.polishSelection), isEnabled: polishEnabled), at: index + 1)
+            items.insert(
+                MenuItemModel(
+                    title: l[.menuPolishSelection], kind: .action(.polishSelection),
+                    shortcut: shortcuts[.polishSelection], isEnabled: polishEnabled
+                ),
+                at: index + 1
+            )
         }
         if let backgroundExport {
             var prefix: [MenuItemModel] = [MenuItemModel(title: backgroundExport.statusText, kind: .info)]

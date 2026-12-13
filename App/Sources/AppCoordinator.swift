@@ -36,7 +36,18 @@ final class AppCoordinator: AppRouting {
             NSApp.terminate(nil)
             return
         }
-        guard !environment.isUITest else { return }
+        guard !environment.isUITest else {
+            // UI tests can deep-link a settings page: -TFSettingsPage engines
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-TFSettingsPage"),
+               ProcessInfo.processInfo.arguments.indices.contains(index + 1),
+               let page = SettingsPage(rawValue: ProcessInfo.processInfo.arguments[index + 1]) {
+                features.settings.show(page: page)
+                if ProcessInfo.processInfo.arguments.contains("-TFScrollSettingsBottom") {
+                    features.settings.scrollDetailToBottomForTesting()
+                }
+            }
+            return
+        }
         Task { await launchSequence() }
     }
 
