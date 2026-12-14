@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TransFrame 2">
+  <rect width="64" height="64" rx="14" fill="#1c1f26"/>
+  <g fill="none" stroke="#f5c542" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 24V14h10"/>
+    <path d="M40 14h10v10"/>
+    <path d="M50 40v10H40"/>
+    <path d="M24 50H14V40"/>
+  </g>
+  <path d="M25 24h14v4h-5v12h-4V28h-5z" fill="#f2f4f8"/>
+</svg>

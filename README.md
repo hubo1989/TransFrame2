@@ -7,16 +7,20 @@ redact right on the frozen pixels, and recognizes or translates the text in plac
 and installs as a separate app (`com.transframe.v2`) that runs side by side with 1.x; it does not import 1.x settings, keys or
 history.
 
-[简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[简体中文](README.zh-CN.md) · **[Documentation](https://hubo1989.github.io/TransFrame2/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 > **[Download the latest release](https://github.com/hubo1989/TransFrame2/releases/latest).** Please report issues on GitHub.
+>
+> 📖 **Documentation site — <https://hubo1989.github.io/TransFrame2/>**: install and permissions, capture and annotation,
+> OCR and Markdown export, translation and text polish, the full shortcut reference, privacy, FAQ and the changelog, in
+> English and 简体中文.
 
 ## Requirements
 
 - macOS 15 Sequoia or later, Apple Silicon or Intel (universal build).
 - macOS 26 adds Apple Translation, structured document recognition and Apple Foundation Models; everything else works on 15.
-- Permissions: **Screen Recording** (capture) and **Accessibility** (text translation and global shortcuts). The first-run guide
-  walks you through both.
+- Permissions: **Screen Recording** (capture) and **Accessibility** (text translation, text polish and global shortcuts). The
+  first-run guide walks you through both.
 
 ## Install
 
@@ -24,7 +28,33 @@ history.
 2. Open it and drag **TransFrame 2** into **Applications**.
 3. Start it from Applications. A menu-bar icon appears and the guide asks for the two permissions.
 
-Builds are signed with a Developer ID and notarized. Updates arrive through Sparkle (menu bar › About › Check for Updates).
+Builds are signed with a Developer ID and notarized. The disk image is about 11 MB: the ONNX Runtime and the PaddleOCR models
+are **downloaded on demand** the first time you use a local Paddle engine, so nothing bulky ships inside the app.
+
+### First launch: permissions
+
+The first-run guide has three steps — welcome, permissions, done — and you can skip a permission and grant it later in
+**System Settings › Privacy & Security**.
+
+| Permission | Why it is needed |
+| --- | --- |
+| **Screen Recording** | Freezing and capturing the screen. Without it, no capture mode works. |
+| **Accessibility** | Reading the selected text in other apps (`⇧⌘Y`, `⇧⌘I`, `⇧⌘P`), writing the result back, and registering global shortcuts. |
+
+If you add a permission later, quit and reopen the app so macOS applies the new grant.
+
+### Where to find the app
+
+TransFrame 2 is always visible in **Command+Tab (`⌘⇥`)** and in the **Dock**, and it keeps its **menu-bar icon**. All three
+are entry points: the menu bar lists every capture mode, text translation and polish, color picker, history and settings;
+activating the app from the Dock or `⌘⇥` with no visible window opens **Settings**.
+
+### Updates
+
+Updates arrive through Sparkle — **menu bar › About TransFrame 2 › Check for Updates…**. The app reads the signed appcast
+published with every release. Since 0.0.006 the update feed may follow cross-origin HTTPS redirects (the feed is served
+through GitHub's release redirect) while sensitive headers are stripped on an origin change, so a current build no longer
+reports "temporarily unable to check for updates" when you already run the latest version.
 
 ## Feature Showcase
 
@@ -32,21 +62,29 @@ Builds are signed with a Developer ID and notarized. Updates arrive through Spar
 
 ![Instant 1:1 OCR and translation with Apple Vision pre-run](Docs/assets/showcase-ocr-translate.png)
 
-**One-Freeze Annotate, Smart Mosaic & Beautify** — 13 native tools (including spotlight & 2× magnifier), automatic on-device privacy redaction, object erase, in-image text edit, gradient/social canvas presets, and a drag-out Quick Access bar:
+**One-Freeze Annotate, Smart Mosaic & Beautify** — 13 native tools (including spotlight & 2× magnifier), automatic on-device privacy
+redaction, object erase and click-to-edit text on images, gradient/social canvas presets, and a Quick Access preview bar you can
+drag PNGs out of:
 
-![Freeze-screen annotation, smart mosaic, 2x magnifier, and Beautify frame](Docs/assets/showcase-annotate-beautify.png)
+![One-freeze annotate, smart mosaic, magnifier and beautify](Docs/assets/showcase-annotate-beautify.png)
 
-**Zero-Python Native ONNX & Background Markdown Export** — Built-in `PP-OCRv5_mobile` / `PP-OCRv5_server` ONNX Runtime with SHA-256 verified on-demand downloads; press `M` to export multi-column layouts, tables, and code blocks to Markdown in the background:
+**Built-in native ONNX (zero Python) + background high-accuracy Markdown export** — In-process `PP-OCRv5_mobile` /
+`PP-OCRv5_server` ONNX Runtime, downloaded on demand and verified by SHA-256; press `M` to rebuild multi-column layout, tables
+and code blocks in the background without interrupting your work:
 
-![Zero-Python native ONNX PaddleOCR and background Markdown export](Docs/assets/showcase-markdown-onnx.png)
+![Native ONNX and background Markdown export](Docs/assets/showcase-markdown-onnx.png)
 
-## What it does
+## Features
 
 ### Capture
-- **Region** (⌘⇧4), **full screen of the display under the pointer** (⌘⇧3), **region then translate** (⌘⇧T), **delayed capture** (3 / 5 / 10 s, cancellable) and **scrolling capture**. Every display freezes at the shortcut, so videos and menus hold still; optionally hide Finder desktop icons while capturing.
-- **Window detection** — hover to highlight the top window, click to select it, and double-click to copy the image to the clipboard. Click outside the selection or press Esc to exit capture.
-  Tab cycles overlapping windows, Space switches to a free selection. Can be turned off in Settings › General › Capture.
-- **Precision helpers** — fixed aspect ratios (`1:1`, `4:3`, `16:9`, `9:16`), on-screen pixel ruler, and a post-capture **Quick Access** floating preview bar that lets you drag a PNG straight into other apps.
+- **Region** (`⇧⌘4`), **full display under the pointer** (`⇧⌘3`), **capture then translate** (`⇧⌘T`), **delayed capture** (3 / 5 /
+  10 s, cancellable) and **scrolling capture**. Every display freezes the moment you press the shortcut, video and menus included;
+  Finder desktop icons can be hidden during capture.
+- **Window detection**: highlights the topmost window under the pointer, click to select, double-click to copy the image to the
+  clipboard. `Tab` cycles overlapping windows, `Space` switches to a free selection. Click outside the selection or press `Esc`
+  to leave capture. Can be turned off in **Settings › General › Capture**.
+- **Precision helpers**: fixed ratio presets (`1:1`, `4:3`, `16:9`, `9:16`), an on-screen pixel ruler, and a post-capture
+  **Quick Access preview bar** you can drag a PNG out of.
 - Arrow keys move the selection (Shift = 10 pt, Option resizes), `C` copies the HEX color under the pointer, `Enter` or ⌘C copies
   and closes, ⌘S saves, `P` pins, `T` translates, `M` exports Markdown, `Esc` steps back.
 
@@ -65,59 +103,102 @@ Builds are signed with a Developer ID and notarized. Updates arrive through Spar
   areas it covered — or that nothing private was found.
 
 ### Recognize, translate & export Markdown
-- **Fast on-device OCR** — **Apple Vision** (default) with silent on-device pre-run after selection settles so clicking Recognize feels instant, and built-in in-process **ONNX Runtime PaddleOCR (`PP-OCRv5_mobile`)** with on-demand SHA-256 verified downloads (no Python setup needed), plus Paddle Cloud and vision models (OpenAI-compatible, Claude, Gemini or local).
+- **Fast on-device OCR** — **Apple Vision** (default) with silent on-device pre-run after selection settles so clicking Recognize feels instant, **Apple Document Recognition** on macOS 26, and built-in in-process **ONNX Runtime PaddleOCR (`PP-OCRv5_mobile`)** with on-demand SHA-256 verified downloads (no Python setup needed), plus the PaddleOCR cloud endpoint and vision models (OpenAI-compatible, Claude, Gemini or local).
+- **On-demand runtime** — the ONNX Runtime 1.31.0 library and the models are downloaded on first use into
+  `~/Library/Application Support/TransFrame2/` and loaded with `dlopen`, which keeps the app itself at about 11 MB.
+  **Settings › Engines › PaddleOCR** shows the model status, the **Fast / Accurate** mode, and a **Local model folder
+  (accurate mode)** with **Browse…** to point at your own directory and **Reset to Default Directory** to go back; the status
+  refreshes automatically when the folder changes.
+- **In-place OCR & translation** — the results drawer sits next to the selection at the same height, a sweeping scan light plays
+  over the selection while recognition or translation runs, the footer shows the recognition time, and results can be copied
+  automatically (**Settings › General › Auto-Copy**). Recognized lines are also selectable right on the image: hover to
+  highlight, click or drag to select, ⌘C to copy, right-click for *Copy Line* / *Copy All* / *Translate*. Translations can be
+  drawn on the image — below the original, in place of it, or automatically (**Settings › General › Translation on Images**).
 - **Background Markdown export** — press `M` from the capture toolbar or results drawer to run high-accuracy Markdown conversion in the background via local `PP-OCRv5_server` ONNX (reconstructing multi-column reading order, headings, lists, code blocks, and tables) or a Cloud VLM (with local privacy redaction), without blocking your workflow.
 - **Translation** with Apple Translation, MTranServer, OpenAI-compatible engines (several instances), Claude, Gemini, Google, DeepL
   or Baidu — as a fallback chain of up to five engines, or 2–4 engines side by side without re-translating.
-- **1:1 side-by-side results drawer** matching your selection height alongside the capture, with a sweeping scan light while running, recognition timing in the footer, and optional **auto-copy** to the clipboard (Settings › General › Auto-Copy) — or draw translations directly on the image below or in place of the original.
 - Lines already in the target language are left alone: they are not sent to any engine and no duplicate "translation" is drawn.
 
 ### Text anywhere
-- ⌘⇧Y translates the selected text in any app; ⌘⇧I translates it and writes it back, verifying the target first and falling back to
-  paste with the clipboard restored.
+- `⇧⌘Y` translates the selected text in any app; `⇧⌘I` translates it and writes it back, verifying the target first and falling
+  back to paste with the clipboard restored.
+- `⇧⌘P` — **Polish and Replace Selection** — rewrites the selected text in place with the AI engine from **Settings › AI**,
+  without translating it. The action and its current shortcut appear in the menu bar; when no AI engine is available the item is
+  disabled and says why.
+- All three are configurable in **Settings › Shortcuts**.
 
 ### Editor, pins and history
 - Non-destructive crop, PNG / JPEG / HEIC export, upload to PicGo, Aliyun OSS, Tencent COS or Qiniu Kodo.
 - Pins float above other windows with scroll zoom (25–400 %), ⌥-scroll opacity, click-through and keep-on-top.
-- Searchable translation history with favorites, JSON / CSV / Markdown export and optional on-device semantic search; a separate
-  color history (⌃⌘C picks a color anywhere) supporting HEX, RGB, SwiftUI, and CSS OKLCH copy formats.
+- Searchable translation history with favorites, JSON / CSV / Markdown export and optional on-device semantic search; a separate color history (`⌃⌘C` picks a color anywhere) with HEX, RGB, SwiftUI and CSS OKLCH copy formats.
 
-### AI, optional
-- Structure-preserving recognition (tables, formulas, code), smart actions (copy a table as Markdown/CSV, open links, add events),
-  glossary with "correct and remember", tone rewrite and content-aware file names — on-device with Foundation Models where
-  available.
+### AI (all optional)
+- Structure-preserving recognition (tables, formulas, code), smart actions (copy a table as Markdown/CSV, open a link, add a
+  calendar event), a glossary that remembers your corrections, tone rewriting and content-based file naming — on supported
+  systems using the on-device foundation model.
 
 ### Privacy
-- Before anything goes to a cloud engine, sensitive content (keys, card and ID numbers, passwords, …) is detected on this Mac and
-  masked. Your own redactions are always burned in. No telemetry, no accounts.
+- Anything sent to a cloud engine is first checked on this Mac and sensitive content (API keys, private keys, card and ID
+  numbers, passwords, e-mail addresses, phone numbers) is masked; your own redactions are always burned into the image.
+- No telemetry, no account. API keys live in the macOS keychain.
 
 ### Interface
-- Ten languages (English, 简体中文, Deutsch, Español, Français, Italiano, 日本語, 한국어, Português, Русский), switchable instantly.
-  Light and dark appearance, Liquid Glass on macOS 26, VoiceOver labels throughout.
+- Ten interface languages (English, 简体中文, Deutsch, Español, Français, Italiano, 日本語, 한국어, Português, Русский), switchable
+  in **Settings › General › Interface**.
+- Hover hints on every control, VoiceOver labels, Liquid Glass on macOS 26, and a light app icon variant for dark mode.
 
-## Default shortcuts
+## Keyboard shortcuts
 
-| Action | Shortcut |
+| Action | Default |
 |---|---|
-| Capture region | ⌘⇧4 |
-| Capture full screen (display under the pointer) | ⌘⇧3 |
-| Region, then translate | ⌘⇧T |
-| Translate selected text | ⌘⇧Y |
-| Translate and insert | ⌘⇧I |
-| Pick a color | ⌃⌘C |
+| Capture region | `⇧⌘4` |
+| Capture full screen (display under the pointer) | `⇧⌘3` |
+| Capture, then translate | `⇧⌘T` |
+| Translate selected text | `⇧⌘Y` |
+| Translate and insert | `⇧⌘I` |
+| Polish and replace selection | `⇧⌘P` |
+| Pick a color | `⌃⌘C` |
+| Open image | `⌘O` |
+| Translation history | `⇧⌘H` |
+| Settings | `⌘,` |
 
-All of them can be changed in Settings › Shortcuts. If TransFrame 1.x or macOS already uses a shortcut, the app tells you and
-offers to change it.
+All global shortcuts can be changed in **Settings › Shortcuts**; a shortcut already used by another action is rejected.
 
-| While capturing or editing | |
+| While capturing | |
 |---|---|
-| Copy and close | `Enter`, ⌘C |
-| Save | ⌘S |
+| Copy and close | `Enter`, `⌘C` |
+| Save | `⌘S` |
 | Pin | `P` |
-| Translate (capture) / crop (editor) | `T` / `C` |
-| Tools | `R O L A D H M T N X B`, `1`–`9` |
-| Undo / redo | ⌘Z / ⇧⌘Z |
-| Step back (text → selection → tool → close) | `Esc` |
+| Translate (the **T** button) | `T` |
+| Export Markdown | `M` |
+| Copy the HEX color under the pointer | `C` |
+| Cycle windows / free selection | `Tab` / `Space` |
+| Undo / redo | `⌘Z` / `⇧⌘Z` |
+| Step back (text → results → tool → close) | `Esc` |
+
+| While editing | |
+|---|---|
+| Tools | `R O L A D H M T N X B G U E`, `1`–`9` |
+| Crop / pin | `C` / `P` |
+| Apply crop or copy and close | `Enter` |
+| Undo / redo | `⌘Z` / `⇧⌘Z` |
+| Step back | `Esc` |
+
+In the capture overlay `T`, `P`, `C` and `M` are reserved for actions, so the Text and Mosaic tools are picked with `8` and `7`.
+The complete reference — including in-place text, pins and the annotation tool table — is on the
+[documentation site](https://hubo1989.github.io/TransFrame2/guide/shortcuts).
+
+## Documentation
+
+The bilingual documentation site lives in [`docs-site/`](docs-site) (VitePress) and is published to GitHub Pages by
+[`.github/workflows/docs.yml`](.github/workflows/docs.yml) whenever `docs-site/**` or `Docs/assets/**` changes on `main`.
+
+```sh
+cd docs-site
+npm ci
+npm run docs:build     # syncs Docs/assets + CHANGELOG.md, checks image references, builds the static site
+npm run docs:dev       # local preview with hot reload
+```
 
 ## Build from source
 
@@ -138,7 +219,7 @@ Tests and quality gates are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Architecture (CodeGraph)
 
-Indexed with CodeGraph (`201 files`, `7,579 nodes`, `18,621 edges` across `App/` and `Packages/TransFrameKit`). Module dependency directions are enforced in CI by `Scripts/check-deps.sh` (SPEC §01 §2.1).
+Module dependency directions are enforced in CI by `Scripts/check-deps.sh` (SPEC §01 §2.1).
 
 ![TransFrame 2 CodeGraph Architecture](Docs/assets/architecture.svg)
 
@@ -155,7 +236,8 @@ Packages/TransFrameKit/  the app as a local Swift package (25 targets)
   *Feature               capture, editor, pins, text translation, history, settings, onboarding, menu bar, about, color
 AppUITests/              launch smoke
 Scripts/                 build, tests, gates, localization, performance, signing
-Docs/                    parity status and manual walkthroughs
+Docs/                    parity status, manual walkthroughs and shared assets
+docs-site/               the bilingual VitePress documentation site
 SPEC.md                  the architecture and acceptance specification (authoritative)
 ```
 
