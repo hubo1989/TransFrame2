@@ -35,10 +35,15 @@ Detection runs on this Mac. It lowers the risk but cannot catch everything — r
 
 Only what you ask for:
 
-- **Cloud engines you configured** — translation, cloud VLM Markdown export, Paddle Cloud, cloud smart-mosaic detection.
-  Everything above passes the guard first.
-- **Model downloads** — the ONNX Runtime and the PaddleOCR models, fetched from their GitHub releases (with a mirror
-  fallback) the first time you use a local Paddle engine, and verified by SHA-256.
+- **Cloud engines you configured** — translation, cloud VLM Markdown export, the PaddleOCR cloud endpoint, cloud
+  smart-mosaic detection. Everything above passes the guard first.
+- **Model downloads** — the first time you use a local Paddle engine, the app downloads what is missing and verifies
+  every file by SHA-256:
+  - the **ONNX Runtime** 1.31.0 archive from the GitHub releases of `csukuangfj/onnxruntime-libs`
+    (`github.com/csukuangfj/onnxruntime-libs`), with `gh-proxy.com` as fallback;
+  - the **PaddleOCR models** (`PP-OCRv5_mobile` / `PP-OCRv5_server`) from Hugging Face
+    (`huggingface.co/PaddlePaddle/PP-OCRv5_*_onnx`), with `hf-mirror.com` as fallback.
+  Only missing files are fetched — anything that already passes SHA-256 verification in the model folder is reused.
 - **Update checks** — the signed Sparkle appcast published with each release.
 
 ## Permissions

@@ -34,7 +34,10 @@ TransFrame 2 的设计原则是：默认路径完全留在本机。没有遥测�
 只有你主动使用的功能：
 
 - **你配置的云端引擎** —— 翻译、云端 VLM Markdown 导出、PaddleOCR 云端接口、云端智能马赛克检测；以上内容都会先经过隐私守卫。
-- **模型下载** —— 首次使用本地 Paddle 引擎时，从 GitHub Release（带镜像回退）下载 ONNX Runtime 与 PaddleOCR 模型，并校验 SHA-256。
+- **模型下载** —— 首次使用本地 Paddle 引擎时，应用会下载缺失的文件并逐个校验 SHA-256：
+  - **ONNX Runtime** 1.31.0 压缩包来自 GitHub Release（`github.com/csukuangfj/onnxruntime-libs`），回退地址为 `gh-proxy.com`；
+  - **PaddleOCR 模型**（`PP-OCRv5_mobile` / `PP-OCRv5_server`）来自 Hugging Face（`huggingface.co/PaddlePaddle/PP-OCRv5_*_onnx`），回退地址为 `hf-mirror.com`。
+  只下载缺失的文件 —— 模型目录中已存在且通过 SHA-256 校验的文件会直接复用。
 - **更新检查** —— 每次发布随附的签名 Sparkle appcast。
 
 ## 权限
