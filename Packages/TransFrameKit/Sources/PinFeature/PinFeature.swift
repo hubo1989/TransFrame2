@@ -96,6 +96,7 @@ final class PinController: NSObject, NSWindowDelegate {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
+        window.canHide = false
         window.delegate = self
         window.handler = self
         let content = PinContentView(canvas: canvas, state: state, actions: PinActions(

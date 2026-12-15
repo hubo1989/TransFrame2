@@ -43,6 +43,7 @@ final class QuickAccessPreview {
         panel.backgroundColor = .clear
         panel.level = .floating
         panel.hidesOnDeactivate = false
+        panel.canHide = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         let thumbnail = DraggableCapture(image: image, encoder: encoder)
