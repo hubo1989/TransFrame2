@@ -29,8 +29,8 @@ final class ToolbarModel {
     @ObservationIgnored var onResize: ((NSSize) -> Void)?
 }
 
-/// Letters the capture overlay keeps for its own actions (T translates, P pins, C copies a color, M exports Markdown).
-let captureReservedKeys: Set<Character> = ["t", "p", "c", "m"]
+/// Letters the capture overlay keeps for its own actions (T translates, P pins, C copies a color, M exports Markdown, S starts scroll capture).
+let captureReservedKeys: Set<Character> = ["t", "p", "c", "m", "s"]
 
 /// Floating toolbar under the selection (INP-01): tools, undo/redo, beautify, smart mosaic, recognize,
 /// translate, pin, upload, save, copy, cancel; the style bar opens under it for a tool or selection. Every control
@@ -119,7 +119,9 @@ struct InPlaceToolbarView: View {
             }
         }
         if model.scrollEnabled {
-            IconButton(l10n[.actionScrollCapture], systemImage: "arrow.down.doc", detail: l10n[.actionScrollCaptureHint]) { perform(.scroll) }
+            IconButton(l10n[.actionScrollCapture], systemImage: "arrow.down.doc", shortcutHint: "S", detail: l10n[.actionScrollCaptureHint]) {
+                perform(.scroll)
+            }
         }
         IconButton(l10n[.actionPin], systemImage: "pin", shortcutHint: "P", detail: l10n[.actionPinHint]) { perform(.pin) }
         if model.uploadEnabled {

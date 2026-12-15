@@ -324,6 +324,7 @@ public extension L10nKey {
     static let hotkeyFullScreen = L10nKey("hotkey.fullScreen")
     static let hotkeyPickColor = L10nKey("hotkey.pickColor")
     static let hotkeyPolishSelection = L10nKey("hotkey.polishSelection")
+    static let hotkeyScrollCapture = L10nKey("hotkey.scrollCapture")
     static let hotkeySelection = L10nKey("hotkey.selection")
     static let hotkeyTextSelectionTranslation = L10nKey("hotkey.textSelectionTranslation")
     static let hotkeyTranslateAndInsert = L10nKey("hotkey.translateAndInsert")

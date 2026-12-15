@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "전체 화면 캡처";
 "hotkey.pickColor" = "색상 추출";
 "hotkey.polishSelection" = "선택한 텍스트 다듬어 바꾸기";
+"hotkey.scrollCapture" = "스크롤 캡처";
 "hotkey.selection" = "영역 캡처";
 "hotkey.textSelectionTranslation" = "선택한 텍스트 번역";
 "hotkey.translateAndInsert" = "번역하고 삽입";

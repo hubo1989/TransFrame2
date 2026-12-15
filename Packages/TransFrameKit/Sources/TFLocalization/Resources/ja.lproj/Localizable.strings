@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "フルスクリーンキャプチャ";
 "hotkey.pickColor" = "カラーを取得";
 "hotkey.polishSelection" = "選択したテキストを推敲して置き換える";
+"hotkey.scrollCapture" = "スクロールキャプチャ";
 "hotkey.selection" = "選択範囲をキャプチャ";
 "hotkey.textSelectionTranslation" = "選択したテキストを翻訳";
 "hotkey.translateAndInsert" = "翻訳して挿入";

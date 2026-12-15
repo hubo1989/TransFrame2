@@ -23,6 +23,15 @@ final class OverlayWindow: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    /// Turns the full-screen overlay into a transparent click- and scroll-through frame for live scrolling capture.
+    func enterScrollCapturePassthrough() {
+        ignoresMouseEvents = true
+        isOpaque = false
+        backgroundColor = .clear
+        acceptsMouseMovedEvents = false
+        invalidateShadow()
+    }
 }
 
 /// Panels that can take keyboard focus (drawer text, toolbar menus).
@@ -204,6 +213,21 @@ final class OverlayView: NSView {
         if scanView.isScanning {
             scanView.finishScanning(found: [], reduceMotion: reduceMotion)
         }
+    }
+
+    /// Hides the frozen frame and editing chrome so the live scrolling content underneath is visible inside the selection border.
+    func enterScrollCaptureMode() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        imageLayer.isHidden = true
+        candidateLayer.isHidden = true
+        handlesLayer.isHidden = true
+        labelLayer.isHidden = true
+        magnifier.isHidden = true
+        magnifierLabel.isHidden = true
+        scrimLayer.fillColor = DS.Overlay.scrim.withAlphaComponent(0.25).cgColor
+        CATransaction.commit()
+        alphaValue = 1
     }
 
     private func renderChrome(_ chrome: Chrome) {

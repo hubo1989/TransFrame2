@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "Capturar Tela Cheia";
 "hotkey.pickColor" = "Capturar cor";
 "hotkey.polishSelection" = "Aprimorar e substituir a seleção";
+"hotkey.scrollCapture" = "Captura com rolagem";
 "hotkey.selection" = "Capturar região";
 "hotkey.textSelectionTranslation" = "Traduzir texto selecionado";
 "hotkey.translateAndInsert" = "Traduzir e Inserir";

@@ -13,13 +13,13 @@ final class CaptureController: OverlayViewDelegate {
     let selection: SelectionModel
     private let isRuler: Bool
     private var frames: FrozenFrameSet?
-    private let deps: CaptureDependencies
-    private let activation: any CaptureActivationHandling
+    let deps: CaptureDependencies
+    let activation: any CaptureActivationHandling
     private let doubleClickInterval: Duration
     private let onFinish: () -> Void
     var overlays: [OverlayView] = []
     var windows: [OverlayWindow] = []
-    private var toolbarPanel: NSPanel?
+    var toolbarPanel: NSPanel?
     var drawerPanel: NSPanel?
     private(set) var sessionID: SessionID?
     /// The primary canvas first, then mirrors on the other displays the selection touches.
@@ -28,17 +28,17 @@ final class CaptureController: OverlayViewDelegate {
     private(set) var editor: AnnotationEditor?
     var observer: DocumentObserver?
     var results: ResultsModel?
-    private var busy = false
+    var busy = false
     private var localEscapeMonitor: Any?
     private var globalEscapeMonitor: Any?
     private let owner: SessionOwner
     let toolbarModel = ToolbarModel()
     private var creating: Task<SessionID?, Never>?
     private var pendingSelectionAction: Task<Void, Never>?
-    private var scrolling: ScrollCaptureController?
-    private let blockDetection = CaptureBlockDetection()
+    var scrolling: ScrollCaptureController?
+    let blockDetection = CaptureBlockDetection()
     private let preRun: CapturePreRun
-    private var finished = false
+    var finished = false
     private var doubleClicks: DoubleClickDetector
     /// Last toolbar placement; the panel is only moved when the selection or the toolbar size changes.
     var toolbarPlacement: ToolbarPlacement?
@@ -112,7 +112,7 @@ final class CaptureController: OverlayViewDelegate {
     }
 
     private func refresh() {
-        guard !overlays.isEmpty, let frames else { return }
+        guard !overlays.isEmpty, let frames, !toolbarModel.scrollRunning else { return }
         if !isRuler {
             blockDetection.update(for: selection, frames: frames, capture: deps.capture) { [weak self] in self?.refresh() }
         }
@@ -280,6 +280,7 @@ final class CaptureController: OverlayViewDelegate {
         if key == "p" { perform(.pin); return true }
         if key == "t" { perform(.translate); return true }
         if key == "m", toolbarModel.markdownExportEnabled { perform(.exportMarkdown); return true }
+        if key == "s", toolbarModel.scrollEnabled { perform(.scroll); return true }
         if key.count == 1, let character = key.first, let tool = AnnotationTool.forKey(character) {
             selectTool(tool)
             return true
@@ -372,7 +373,7 @@ extension CaptureController {
         toolbarModel.observer = observer
     }
 
-    private func discardSession() {
+    func discardSession() {
         preRun.cancel()
         guard let id = sessionID else { return }
         for canvas in canvases { canvas.removeFromSuperview() }
@@ -524,35 +525,6 @@ extension CaptureController {
         panel.contentView = hosting
         toolbarPanel = panel
         return panel
-    }
-
-    // MARK: Scroll capture (N-09)
-
-    private func startScrollCapture() {
-        guard let workflow = deps.scroll, let rect = selection.rect else { return }
-        guard selection.topology.displays.contains(where: { $0.frame.contains(rect) }) else {
-            services.errors.present(.capture(.selectionOutOfBounds), near: selection.cocoaCenter)
-            return
-        }
-        let captureWindows: [NSWindow] = windows + [toolbarPanel, drawerPanel].compactMap { $0 }
-        let excluded = Set(captureWindows.compactMap { window in UInt32(exactly: window.windowNumber).map(WindowID.init) })
-        for window in windows { window.ignoresMouseEvents = true }
-        for overlay in overlays { overlay.alphaValue = 0.15 }
-        busy = true
-        let scrolling = ScrollCaptureController(workflow: workflow, toolbar: toolbarModel)
-        self.scrolling = scrolling
-        scrolling.start(rect, excluding: excluded) { [weak self] result in
-            guard let self, !finished else { return }
-            switch result {
-            case .success(let id):
-                services.router.route(.openEditor(id, focus: nil))
-                deps.preview?.show(id, using: services, near: selection.cocoaCenter)
-                finish(restorePreviousApp: false)
-            case .failure(let error):
-                services.errors.present(error, near: nil)
-                finish()
-            }
-        }
     }
 
     // MARK: Ending

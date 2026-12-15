@@ -80,7 +80,7 @@ public enum MenuBuilder {
             MenuItemModel(title: l[.menuCaptureRegion], kind: .action(.capture(.region)), shortcut: shortcuts[.selection]),
             MenuItemModel(title: l[.menuCaptureFullScreen], kind: .action(.capture(.fullDisplay)), shortcut: shortcuts[.fullScreen]),
             MenuItemModel(title: l[.menuCaptureTranslate], kind: .action(.capture(.regionThenTranslate)), shortcut: shortcuts[.translationMode]),
-            MenuItemModel(title: l[.menuCaptureScroll], kind: .action(.capture(.scroll))),
+            MenuItemModel(title: l[.menuCaptureScroll], kind: .action(.capture(.scroll)), shortcut: shortcuts[.scrollCapture]),
             MenuItemModel(title: l[.menuCaptureTimer], kind: .submenu(timedCaptures)),
             MenuItemModel(title: l[.menuCaptureRatio], kind: .submenu(aspectRatios)),
             MenuItemModel(title: l[.menuScreenRuler], kind: .action(.capture(.screenRuler))),
