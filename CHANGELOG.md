@@ -5,6 +5,7 @@ All notable changes to TransFrame 2.
 ## 0.0.007 — 2026-12-15
 
 - Fix the Settings main window surfacing after completing a screenshot and copying to the clipboard by restoring the previous frontmost application before closing capture overlays and activating only the overlay window during capture.
+- Fix the Quick Access post-capture thumbnail clipping and overflow by scaling the preview cleanly inside a rounded floating frame.
 - Keep floating capture feedback panels (Quick Access preview, toasts, and pinned screenshots) visible when restoring a previously hidden app state.
 - Update READMEs and add the bilingual VitePress documentation site.
 
