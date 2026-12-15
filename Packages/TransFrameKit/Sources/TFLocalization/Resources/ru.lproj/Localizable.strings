@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "Захватить весь экран";
 "hotkey.pickColor" = "Выбрать цвет";
 "hotkey.polishSelection" = "Улучшить и заменить выделенный текст";
+"hotkey.scrollCapture" = "Снимок с прокруткой";
 "hotkey.selection" = "Снимок области";
 "hotkey.textSelectionTranslation" = "Перевести выделенный текст";
 "hotkey.translateAndInsert" = "Перевести и вставить";

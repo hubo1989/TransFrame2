@@ -5,6 +5,7 @@ import AppKit
 @MainActor
 protocol CaptureActivationHandling: AnyObject {
     func beginCapture(activating overlayWindow: NSWindow?)
+    func releaseFocusForScrollCapture()
     func endCapture(restorePreviousApp: Bool, orderOutOverlays: () -> Void)
 }
 
@@ -23,6 +24,14 @@ final class AppKitCaptureActivationHandler: CaptureActivationHandling {
         if let overlayWindow { overlayWindow.makeFirstResponder(overlayWindow.contentView) }
         // Omit `.activateAllWindows` so existing windows (e.g. Settings behind other apps) stay in place.
         NSRunningApplication.current.activate(options: [])
+    }
+
+    func releaseFocusForScrollCapture() {
+        if let app = previousApp, !app.isTerminated {
+            NSApp.yieldActivation(to: app)
+            app.activate()
+        }
+        NSApp.deactivate()
     }
 
     func endCapture(restorePreviousApp: Bool, orderOutOverlays: () -> Void) {

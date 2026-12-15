@@ -13,6 +13,7 @@ import TFWorkspaceUI
 private final class RecordingActivationHandler: CaptureActivationHandling {
     enum Event: Equatable {
         case begin(hasOverlayWindow: Bool)
+        case releaseFocusForScrollCapture
         case end(restorePreviousApp: Bool)
         case orderOutOverlays
     }
@@ -21,6 +22,10 @@ private final class RecordingActivationHandler: CaptureActivationHandling {
 
     func beginCapture(activating overlayWindow: NSWindow?) {
         events.append(.begin(hasOverlayWindow: overlayWindow != nil))
+    }
+
+    func releaseFocusForScrollCapture() {
+        events.append(.releaseFocusForScrollCapture)
     }
 
     func endCapture(restorePreviousApp: Bool, orderOutOverlays: () -> Void) {
@@ -169,6 +174,32 @@ struct CaptureActivationTests {
 
         #expect(finished)
         #expect(router.routes.contains(.openEditor(expectedSession, focus: nil)))
-        #expect(activation.events == [.end(restorePreviousApp: false), .orderOutOverlays])
+        #expect(activation.events == [.releaseFocusForScrollCapture, .end(restorePreviousApp: false), .orderOutOverlays])
+    }
+
+    @Test func scrollCaptureMakesOverlayTransparentPassthroughAndReleasesFocus() async throws {
+        let scroll = ImmediateScrollWorkflow(result: .success(SessionID()))
+        let (controller, _, _, activation) = makeController(scroll: scroll)
+        defer { controller.cancel() }
+
+        controller.present()
+        controller.overlayMouseDown(QuartzPoint(x: 100, y: 100), clickCount: 1)
+        controller.overlayMouseDragged(QuartzPoint(x: 400, y: 300))
+        controller.overlayMouseUp(QuartzPoint(x: 400, y: 300))
+
+        let keyEvent = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 0x01
+        ))
+        #expect(controller.overlayKeyDown(keyEvent))
+        #expect(controller.toolbarModel.scrollRunning)
+        #expect(activation.events == [.begin(hasOverlayWindow: true), .releaseFocusForScrollCapture])
+        #expect(!controller.windows.isEmpty)
+        for window in controller.windows {
+            #expect(window.ignoresMouseEvents)
+            #expect(!window.isOpaque)
+            #expect(window.backgroundColor == .clear)
+            #expect(!window.acceptsMouseMovedEvents)
+        }
     }
 }

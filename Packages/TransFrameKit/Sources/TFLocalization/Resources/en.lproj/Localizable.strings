@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "Capture Full Screen";
 "hotkey.pickColor" = "Pick Color";
 "hotkey.polishSelection" = "Polish and Replace Selection";
+"hotkey.scrollCapture" = "Scrolling Capture";
 "hotkey.selection" = "Capture Region";
 "hotkey.textSelectionTranslation" = "Translate Selected Text";
 "hotkey.translateAndInsert" = "Translate and Insert";

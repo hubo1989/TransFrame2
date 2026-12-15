@@ -321,6 +321,7 @@
 "hotkey.fullScreen" = "Vollbild aufnehmen";
 "hotkey.pickColor" = "Farbe aufnehmen";
 "hotkey.polishSelection" = "Auswahl überarbeiten und ersetzen";
+"hotkey.scrollCapture" = "Scroll-Aufnahme";
 "hotkey.selection" = "Bereich aufnehmen";
 "hotkey.textSelectionTranslation" = "Ausgewählten Text übersetzen";
 "hotkey.translateAndInsert" = "Übersetzen und Einfügen";
