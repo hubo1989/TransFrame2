@@ -288,7 +288,10 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
             canvas?.inPlaceTextMode = tab == .translation ? .translation : .recognition
         }
         canvas.onEscapeUnhandled = { [weak self] in self?.escape() }
-        canvas.onRender = { [weak self] plan in self?.sizeToFit(plan) }
+        canvas.onRender = { [weak self] plan in
+            self?.sizeToFit(plan)
+            self?.model.results.updateRenderPlan(plan)
+        }
         canvas.mouseDownHandler = { [weak self] event, point in
             guard let self, event.clickCount >= 2,
                   self.model.editor.tool == nil, self.model.editor.textEditing == nil,

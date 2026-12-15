@@ -315,8 +315,121 @@ struct LayoutTests {
         let placements = layout.layout(
             analysis: analysis([a, b]), translations: [translated(a, "long translation text here"), translated(b, "b")], mode: .belowOriginal,
             offsetX: 0, offsetY: 0, canvas: CanvasRect(x: 0, y: 0, width: 100, height: 300), scale: 1)
-        #expect(placements[0].fit == .omitted)
+        #expect(placements[0].fit == .truncated)
+        #expect(placements[0].text.hasSuffix("…"))
+        #expect(placements[0].frame.maxY <= 24)
         #expect(placements[1].fit != .omitted)
+    }
+
+    @Test func paragraphBlockReflowMergesDenseLinesIntoOnePlacement() throws {
+        let blockID = BlockID()
+        let line1 = TextSegment(text: "Line one", box: rect(0, 0, 100, 16), parent: blockID, style: SegmentStyleHint(fontSize: 14))
+        let line2 = TextSegment(text: "Line two", box: rect(0, 18, 100, 16), parent: blockID, style: SegmentStyleHint(fontSize: 14))
+        let line3 = TextSegment(text: "Line three", box: rect(0, 36, 100, 16), parent: blockID, style: SegmentStyleHint(fontSize: 14))
+        let block = ContentBlock(
+            id: blockID, kind: .paragraph, box: rect(0, 0, 100, 52),
+            children: [.segment(line1.id), .segment(line2.id), .segment(line3.id)]
+        )
+        let result = AnalysisResult(
+            session: SessionID(), inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()), region: rect(0, 0, 200, 100),
+            segments: [line1, line2, line3], blocks: [block],
+            provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, duration: .zero, sent: .nothing)
+        )
+        let translations = [
+            translated(line1, "Much longer first line translation"),
+            translated(line2, "short"),
+            translated(line3, "end"),
+        ]
+        let placements = layout.layout(
+            analysis: result, translations: translations, mode: .replaceOriginal, offsetX: 0, offsetY: 0,
+            canvas: CanvasRect(x: 0, y: 0, width: 200, height: 100), scale: 1
+        )
+        #expect(placements.count == 1)
+        let placement = try #require(placements.first)
+        #expect(placement.fit != .omitted)
+        #expect(placement.coveredSegments == [line1.id, line2.id, line3.id])
+        #expect(placement.backdropFrame != nil)
+        let layer = TranslationLayer(mode: .replaceOriginal, placements: placements)
+        #expect(layer.placement(for: line2.id) == placement)
+    }
+
+    @Test func paragraphBlockReflowTruncatesWhenEntireBlockOverflows() throws {
+        let blockID = BlockID()
+        let line1 = TextSegment(text: "A", box: rect(0, 0, 80, 14), parent: blockID, style: SegmentStyleHint(fontSize: 12))
+        let line2 = TextSegment(text: "B", box: rect(0, 16, 80, 14), parent: blockID, style: SegmentStyleHint(fontSize: 12))
+        let block = ContentBlock(id: blockID, kind: .paragraph, box: rect(0, 0, 80, 30), children: [.segment(line1.id), .segment(line2.id)])
+        let result = AnalysisResult(
+            session: SessionID(), inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()), region: rect(0, 0, 120, 60),
+            segments: [line1, line2], blocks: [block],
+            provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, duration: .zero, sent: .nothing)
+        )
+        let translations = [
+            translated(line1, String(repeating: "w", count: 40)),
+            translated(line2, String(repeating: "z", count: 40)),
+        ]
+        let placements = layout.layout(
+            analysis: result, translations: translations, mode: .replaceOriginal, offsetX: 0, offsetY: 0,
+            canvas: CanvasRect(x: 0, y: 0, width: 120, height: 60), scale: 1
+        )
+        let placement = try #require(placements.first)
+        #expect(placement.fit == .truncated)
+        #expect(placement.text.hasSuffix("…"))
+        #expect(placement.coveredSegments == [line1.id, line2.id])
+        let layer = TranslationLayer(mode: .replaceOriginal, placements: placements)
+        #expect(layer.truncated.count == 1)
+        #expect(layer.overflowed.count == 1)
+    }
+
+    @Test func paragraphBlockReflowSkipsMonospacedBlocks() {
+        let blockID = BlockID()
+        let line1 = TextSegment(text: "A", box: rect(0, 0, 100, 16), parent: blockID, style: SegmentStyleHint(fontSize: 12, monospaced: true))
+        let line2 = TextSegment(text: "B", box: rect(0, 18, 100, 16), parent: blockID, style: SegmentStyleHint(fontSize: 12, monospaced: true))
+        let block = ContentBlock(id: blockID, kind: .paragraph, box: rect(0, 0, 100, 34), children: [.segment(line1.id), .segment(line2.id)])
+        let result = AnalysisResult(
+            session: SessionID(), inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()), region: rect(0, 0, 200, 100),
+            segments: [line1, line2], blocks: [block],
+            provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, duration: .zero, sent: .nothing)
+        )
+        let placements = layout.layout(
+            analysis: result, translations: [translated(line1, "one"), translated(line2, "two")], mode: .replaceOriginal,
+            offsetX: 0, offsetY: 0, canvas: CanvasRect(x: 0, y: 0, width: 200, height: 100), scale: 1
+        )
+        #expect(placements.count == 2)
+    }
+
+    @Test func condensedTierFitsAtOriginalFontSizeWithoutShrinking() throws {
+        // 11 chars at 20pt: normal width = 110 > 100, condensed width = 92.4 <= 100.
+        let s = TextSegment(text: "A", box: rect(0, 0, 100, 26), style: SegmentStyleHint(fontSize: 20))
+        let placement = try #require(layout.layout(
+            analysis: analysis([s]), translations: [translated(s, "abcdefghijk")], mode: .replaceOriginal,
+            offsetX: 0, offsetY: 0, canvas: CanvasRect(x: 0, y: 0, width: 200, height: 100), scale: 1
+        ).first)
+        #expect(placement.fit == .fits)
+        #expect(placement.condensed)
+        #expect(placement.fontSize == 20)
+    }
+
+    @Test func denseLineUsesCondensedShrinkBeforeTruncating() throws {
+        // 14 chars at 16pt: normal floor 12pt -> 84 > 76, condensed floor 12pt -> 70.56 <= 76.
+        let a = TextSegment(text: "A", box: rect(0, 0, 76, 18), style: SegmentStyleHint(fontSize: 16))
+        let b = TextSegment(text: "B", box: rect(0, 20, 76, 18), style: SegmentStyleHint(fontSize: 16))
+        let placements = layout.layout(
+            analysis: analysis([a, b]), translations: [translated(a, "abcdefghijklmn"), translated(b, "ok")], mode: .replaceOriginal,
+            offsetX: 0, offsetY: 0, canvas: CanvasRect(x: 0, y: 0, width: 76, height: 40), scale: 1
+        )
+        #expect(placements[0].fit == .shrunk)
+        #expect(placements[0].condensed)
+    }
+
+    @Test func coverStopsHalfwayToHorizontalNeighbours() {
+        let boxes = [
+            CanvasRect(x: 0, y: 0, width: 50, height: 20),
+            CanvasRect(x: 52, y: 0, width: 50, height: 20),
+        ]
+        let left = layout.coverFrame(for: boxes[0], index: 0, boxes: boxes, scale: 1)
+        let right = layout.coverFrame(for: boxes[1], index: 1, boxes: boxes, scale: 1)
+        #expect(left.maxX == 51)
+        #expect(right.minX == 51)
     }
 
     @Test func formulasAndCodeAreNeverPlaced() {

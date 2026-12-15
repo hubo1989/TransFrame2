@@ -119,4 +119,29 @@ struct OverlayStyleTests {
         #expect(middle.minY == 22)
         #expect(middle.maxY == 46)
     }
+
+    @Test func denseStackedLinesSkipContaminatedVerticalRingEdges() throws {
+        // Dark background with 3 tightly stacked bright glyph bars only 1 px apart vertically.
+        let context = CGContext(
+            data: nil, width: 120, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.setFillColor(CGColor(srgbRed: 0.08, green: 0.09, blue: 0.1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 60))
+        context.setFillColor(CGColor(srgbRed: 0.95, green: 0.95, blue: 0.95, alpha: 1))
+        for y in [10.0, 21.0, 32.0] {
+            context.fill(CGRect(x: 15, y: y, width: 90, height: 10))
+        }
+        let image = context.makeImage()!
+        let boxes = [10.0, 21.0, 32.0].map { DocumentRect(x: 15, y: $0, width: 90, height: 10) }
+        let doc = AnalysisResult(
+            session: SessionID(), inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()),
+            region: DocumentRect(x: 0, y: 0, width: 120, height: 60),
+            segments: boxes.enumerated().map { TextSegment(text: "Line \($0.offset)", box: $0.element) },
+            provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, duration: .zero, sent: .nothing)
+        )
+        let styled = StyleSampler.annotate(doc, image: image, origin: DocumentPoint(x: 0, y: 0), appBundleID: nil)
+        let middleBg = try #require(styled.segments[1].style?.background)
+        #expect(middleBg.red < 0.2 && middleBg.green < 0.2 && middleBg.blue < 0.2)
+    }
 }

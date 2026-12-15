@@ -41,7 +41,10 @@ public enum StyleSampler {
                 let crop = sampleRect == bounds ? nil : image.cropping(to: sampleRect)
                 guard let pixels = Pixels(crop ?? image) else { return result }
                 let offset = crop == nil ? .zero : sampleRect.origin
-                colors = boxes.map { pixels.colors(in: $0.offsetBy(dx: -offset.x, dy: -offset.y)) }
+                let localBoxes = boxes.map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
+                colors = localBoxes.enumerated().map { index, box in
+                    pixels.colors(in: box, neighbors: localBoxes, excluding: index)
+                }
             }
             colorCache?.withLock { $0 = Palette(boxes: boxes, colors: colors) }
         }
@@ -82,18 +85,37 @@ public enum StyleSampler {
             return (Double(data[i]) / 255, Double(data[i + 1]) / 255, Double(data[i + 2]) / 255)
         }
 
-        /// Background = median of a 2 px ring just outside the box; text = median of the 15 % of inner pixels farthest from it.
-        func colors(in rect: CGRect) -> (background: RGBA, foreground: RGBA)? {
-            let box = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        /// Background = median of uncontaminated outer ring edges (skipping edges within 2 px of a dense neighbour);
+        /// text = median of the 15 % of inner pixels farthest from it.
+        func colors(in rect: CGRect, neighbors: [CGRect] = [], excluding selfIndex: Int = -1) -> (background: RGBA, foreground: RGBA)? {
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            let box = rect.integral.intersection(bounds)
             guard !box.isNull, box.width >= 2, box.height >= 2 else { return nil }
+            let outer = box.insetBy(dx: -2, dy: -2).intersection(bounds)
+            let margin: CGFloat = 2.5
+            var topClear = true, bottomClear = true, leftClear = true, rightClear = true
+            for (index, other) in neighbors.enumerated() where index != selfIndex {
+                if other.minX < box.maxX && other.maxX > box.minX {
+                    if other.maxY <= box.minY + 0.5 && box.minY - other.maxY <= margin { topClear = false }
+                    if other.minY >= box.maxY - 0.5 && other.minY - box.maxY <= margin { bottomClear = false }
+                }
+                if other.minY < box.maxY && other.maxY > box.minY {
+                    if other.maxX <= box.minX + 0.5 && box.minX - other.maxX <= margin { leftClear = false }
+                    if other.minX >= box.maxX - 0.5 && other.minX - box.maxX <= margin { rightClear = false }
+                }
+            }
+            if !topClear && !bottomClear && !leftClear && !rightClear {
+                topClear = true; bottomClear = true; leftClear = true; rightClear = true
+            }
             var ring: [(Double, Double, Double)] = []
-            let outer = box.insetBy(dx: -2, dy: -2).intersection(CGRect(x: 0, y: 0, width: width, height: height))
             let stepX = max(Int(outer.width) / 80, 1), stepY = max(Int(outer.height) / 20, 1)
             for x in stride(from: Int(outer.minX), to: Int(outer.maxX), by: stepX) {
-                for y in [Int(outer.minY), Int(outer.maxY) - 1] { ring.append(pixel(x, y)) }
+                if topClear { ring.append(pixel(x, Int(outer.minY))) }
+                if bottomClear { ring.append(pixel(x, Int(outer.maxY) - 1)) }
             }
             for y in stride(from: Int(outer.minY), to: Int(outer.maxY), by: stepY) {
-                for x in [Int(outer.minX), Int(outer.maxX) - 1] { ring.append(pixel(x, y)) }
+                if leftClear { ring.append(pixel(Int(outer.minX), y)) }
+                if rightClear { ring.append(pixel(Int(outer.maxX) - 1, y)) }
             }
             guard let background = Self.median(ring) else { return nil }
             var inner: [((Double, Double, Double), Double)] = []

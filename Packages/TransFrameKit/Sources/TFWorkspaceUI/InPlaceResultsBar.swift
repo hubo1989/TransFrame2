@@ -70,6 +70,9 @@ public struct InPlaceResultsBar: View {
                 if model.tab == .translation {
                     ToolbarDivider()
                     overlayControls
+                    if model.showsOverlay && model.overflowCount > 0 {
+                        overflowIndicator
+                    }
                     targetLanguageMenu
                     compareEngineMenu
                 }
@@ -126,6 +129,23 @@ public struct InPlaceResultsBar: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .hoverHint(l10n[.resultsDisplay])
+    }
+
+    private var overflowIndicator: some View {
+        Button {
+            if !showsDrawer { onToggleDrawer?() }
+        } label: {
+            HStack(spacing: DS.Space.s1) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(DS.Palette.statusWarn)
+                Text(l10n.string(.resultsOverflowHint, model.overflowCount))
+                    .font(DS.Typography.micro)
+                    .foregroundStyle(DS.Palette.secondary)
+            }
+            .padding(.horizontal, DS.Space.s1)
+        }
+        .buttonStyle(.plain)
+        .hoverHint(l10n[.resultsOverflowTooltip])
     }
 
     private var overlayLabel: String {

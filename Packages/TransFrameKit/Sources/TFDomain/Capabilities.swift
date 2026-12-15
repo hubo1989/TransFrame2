@@ -263,11 +263,17 @@ public protocol TextMeasuring: Sendable {
     func measure(_ text: String, fontSize: Double, maxWidth: Double) -> TextMetrics
     /// Fixed-width measurement for monospaced sources; defaults to the proportional metrics.
     func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool) -> TextMetrics
+    /// Tight-width measurement for dense text reflow before shrinking font size.
+    func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool, condensed: Bool) -> TextMetrics
 }
 
 public extension TextMeasuring {
     func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool) -> TextMetrics {
         measure(text, fontSize: fontSize, maxWidth: maxWidth)
+    }
+
+    func measure(_ text: String, fontSize: Double, maxWidth: Double, monospaced: Bool, condensed: Bool) -> TextMetrics {
+        measure(text, fontSize: fontSize, maxWidth: maxWidth, monospaced: monospaced)
     }
 }
 

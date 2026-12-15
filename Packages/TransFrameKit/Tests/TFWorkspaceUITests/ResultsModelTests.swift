@@ -265,6 +265,53 @@ struct ResultsModelTests {
         model.selectTab(.recognition)
         #expect(tabs.last == .recognition)
     }
+
+    @Test func resultsModelTracksOverflowCountAndCanvasResolvesPopoverContent() async throws {
+        let settings = FakeSettings()
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let model = ResultsModel(services: services, sessionID: id)
+
+        var session = try await services.sessions.snapshot(of: id)
+        let seg1 = TextSegment(text: "Dense line 1", box: DocumentRect(x: 10, y: 10, width: 60, height: 14))
+        let seg2 = TextSegment(text: "Dense line 2", box: DocumentRect(x: 10, y: 26, width: 60, height: 14))
+        session.analysis = AnalysisResult(
+            session: id, inputRevision: 0, inputFingerprint: ContentHash(sha256: Data()),
+            region: DocumentRect(x: 0, y: 0, width: 300, height: 200), segments: [seg1, seg2],
+            provenance: Provenance(engine: .visionText, configDigest: "", locality: .onDevice, duration: .zero, sent: .nothing)
+        )
+        let bi1 = BilingualSegment(id: seg1.id, source: seg1.text, translated: "非常长的第一行译文内容", status: .translated, from: .english, to: .simplifiedChinese)
+        let bi2 = BilingualSegment(id: seg2.id, source: seg2.text, translated: "第二行译文", status: .translated, from: .english, to: .simplifiedChinese)
+        session.translation = TranslationOutcome(
+            operation: OperationID(), routing: .ordered([.mtran]),
+            results: [EngineResult(id: .mtran, segments: [bi1, bi2])], effective: .mtran, target: .simplifiedChinese
+        )
+        session.presentation.showsTranslationOverlay = true
+        model.update(session)
+
+        let truncatedPlacement = TranslationPlacement(
+            segment: seg1.id, text: "非常长的…", frame: CanvasRect(x: 10, y: 10, width: 60, height: 14),
+            fontSize: 9, color: .black, backdrop: .fill(.white), fit: .truncated, coveredSegments: [seg1.id, seg2.id]
+        )
+        let plan = RenderPlan(
+            session: id, editRevision: 0, canvas: PixelSize(width: 300, height: 200), scale: 1,
+            background: .transparent, layers: [.translation(TranslationLayer(mode: .replaceOriginal, placements: [truncatedPlacement]))],
+            contentFrame: CanvasRect(x: 0, y: 0, width: 300, height: 200)
+        )
+        model.updateRenderPlan(plan)
+        #expect(model.overflowCount == 1)
+
+        var hidden = session
+        hidden.presentation.showsTranslationOverlay = false
+        model.update(hidden)
+        #expect(model.overflowCount == 0)
+
+        let canvas = DocumentCanvasView(render: services.render, sessionID: id, editor: services.makeEditor(for: id))
+        canvas.update(session)
+        let resolved = try #require(canvas.inPlacePopoverContent(for: seg1.id))
+        #expect(resolved.content.translated.contains("非常长的第一行译文内容"))
+        #expect(resolved.content.source.contains("Dense line 1"))
+    }
 }
 
 private struct StubMarkdownExport: BackgroundMarkdownExportWorkflow {

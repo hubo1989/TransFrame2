@@ -22,6 +22,7 @@ final class InPlaceTextState {
     var onRequestTranslate: (() -> Void)?
     var onSelectionChange: ((Set<SegmentID>) -> Void)?
     var localizer: Localizer?
+    let popover = InPlaceTranslationPopoverPresenter()
 }
 
 extension DocumentCanvasView {
@@ -36,6 +37,9 @@ extension DocumentCanvasView {
                 inPlaceText.dragOrigin = nil
                 inPlaceText.dragRect = nil
                 inPlaceText.onSelectionChange?([])
+            }
+            if newValue != .translation {
+                inPlaceText.popover.dismiss()
             }
             invalidateOverlay(all: true)
             window?.invalidateCursorRects(for: self)
@@ -93,11 +97,19 @@ extension DocumentCanvasView {
         guard isInPlaceTextInteractive, let segments = session?.analysis?.segments, !segments.isEmpty else { return }
         let accent = DS.Overlay.accent
         let visible = context.boundingBoxOfClipPath
+        let translationLayer = inPlaceText.mode == .translation ? plan?.translationLayer : nil
+        var overflowBySegment: [SegmentID: FitDecision] = [:]
+        if let translationLayer {
+            for placement in translationLayer.overflowed {
+                for id in placement.allSegments { overflowBySegment[id] = placement.fit }
+            }
+        }
         context.saveGState()
         for segment in segments {
             let isSelected = inPlaceText.selected.contains(segment.id)
             let isHovered = inPlaceText.hovered == segment.id
-            let shouldDraw = inPlaceText.mode == .recognition || isSelected || isHovered
+            let overflowFit = overflowBySegment[segment.id]
+            let shouldDraw = inPlaceText.mode == .recognition || isSelected || isHovered || overflowFit != nil
             guard shouldDraw else { continue }
             let box = viewRect(for: segment.box).insetBy(dx: -2, dy: -1)
             guard visible.intersects(box) else { continue }
@@ -106,17 +118,37 @@ extension DocumentCanvasView {
                 context.setFillColor(accent.withAlphaComponent(0.26).cgColor)
                 context.setStrokeColor(accent.withAlphaComponent(0.88).cgColor)
                 context.setLineWidth(1.5)
+                context.addPath(path)
+                context.drawPath(using: .fillStroke)
             } else if isHovered {
                 context.setFillColor(accent.withAlphaComponent(0.14).cgColor)
                 context.setStrokeColor(accent.withAlphaComponent(0.7).cgColor)
                 context.setLineWidth(1.2)
+                context.addPath(path)
+                context.drawPath(using: .fillStroke)
+            } else if let overflowFit {
+                let warn = NSColor.systemOrange
+                if overflowFit == .omitted {
+                    context.saveGState()
+                    context.setFillColor(warn.withAlphaComponent(0.10).cgColor)
+                    context.setStrokeColor(warn.withAlphaComponent(0.65).cgColor)
+                    context.setLineWidth(1)
+                    context.setLineDash(phase: 0, lengths: [3, 2])
+                    context.addPath(path)
+                    context.drawPath(using: .fillStroke)
+                    context.restoreGState()
+                }
+                let dotSize: CGFloat = 5
+                let dotRect = CGRect(x: box.maxX - dotSize * 0.6, y: box.minY - dotSize * 0.4, width: dotSize, height: dotSize)
+                context.setFillColor(warn.withAlphaComponent(0.9).cgColor)
+                context.fillEllipse(in: dotRect)
             } else {
                 context.setFillColor(accent.withAlphaComponent(0.06).cgColor)
                 context.setStrokeColor(accent.withAlphaComponent(0.28).cgColor)
                 context.setLineWidth(1)
+                context.addPath(path)
+                context.drawPath(using: .fillStroke)
             }
-            context.addPath(path)
-            context.drawPath(using: .fillStroke)
         }
         if let drag = inPlaceText.dragRect {
             let rect = viewRect(for: drag)
@@ -131,18 +163,34 @@ extension DocumentCanvasView {
 
     // MARK: Pointer & keyboard interaction
 
+    override public func mouseExited(with event: NSEvent) {
+        dismissInPlacePopover()
+        super.mouseExited(with: event)
+    }
+
+    override public func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { dismissInPlacePopover() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    func dismissInPlacePopover() {
+        inPlaceText.popover.dismiss()
+        if inPlaceText.hovered != nil {
+            inPlaceText.hovered = nil
+            invalidateOverlay(all: true)
+        }
+    }
+
     func handleInPlaceMouseMoved(at point: DocumentPoint) -> Bool {
         guard isInPlaceTextInteractive else {
-            if inPlaceText.hovered != nil {
-                inPlaceText.hovered = nil
-                invalidateOverlay(all: true)
-            }
+            dismissInPlacePopover()
             return false
         }
         let hit = hitTestSegment(at: point)?.id
         if hit != inPlaceText.hovered {
             inPlaceText.hovered = hit
             invalidateOverlay(all: true)
+            updateInPlacePopover(for: hit)
         }
         if hit != nil {
             NSCursor.iBeam.set()
@@ -151,9 +199,40 @@ extension DocumentCanvasView {
         return false
     }
 
+    private func updateInPlacePopover(for segmentID: SegmentID?) {
+        guard inPlaceText.mode == .translation, let segmentID,
+              let resolved = inPlacePopoverContent(for: segmentID) else {
+            inPlaceText.popover.dismiss()
+            return
+        }
+        inPlaceText.popover.present(resolved.content, anchorInView: viewRect(for: resolved.anchor), of: self)
+    }
+
+    func inPlacePopoverContent(for segmentID: SegmentID) -> (content: InPlaceTranslationPopoverContent, anchor: DocumentRect)? {
+        guard let session, let analysis = session.analysis, let translations = session.effectiveTranslation else { return nil }
+        let placement = plan?.translationLayer?.placement(for: segmentID)
+        let targetIDs = placement?.allSegments ?? [segmentID]
+        let bySegmentID = Dictionary(uniqueKeysWithValues: analysis.segments.map { ($0.id, $0) })
+        let byTransID = Dictionary(translations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let targetSegments = targetIDs.compactMap { bySegmentID[$0] }
+        guard let first = targetSegments.first else { return nil }
+        let translatedParts = targetIDs.compactMap { id -> String? in
+            guard let item = byTransID[id], item.status == .translated,
+                  let text = item.translated?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+        guard !translatedParts.isEmpty else { return nil }
+        let translated = translatedParts.joined(separator: "\n")
+        let source = targetSegments.map(\.effectiveText).joined(separator: "\n")
+        let anchor = targetSegments.dropFirst().reduce(first.box) { $0.union($1.box) }
+        let isOverflowed = placement?.fit == .omitted || placement?.fit == .truncated
+        return (InPlaceTranslationPopoverContent(translated: translated, source: source, isOverflowed: isOverflowed), anchor)
+    }
+
     func handleInPlaceMouseDown(_ event: NSEvent, at point: DocumentPoint) -> Bool {
         guard isInPlaceTextInteractive else { return false }
         if let editor, editor.hitTest(point) != nil { return false }
+        inPlaceText.popover.dismiss()
         window?.makeFirstResponder(self)
         let additive = event.modifierFlags.contains(.command) || event.modifierFlags.contains(.shift)
         if let segment = hitTestSegment(at: point) {
