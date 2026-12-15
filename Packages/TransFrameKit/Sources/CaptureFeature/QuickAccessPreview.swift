@@ -52,15 +52,18 @@ final class QuickAccessPreview {
             guard let self, let panel, self.panel === panel else { return }
             if accepted { self.dismiss() } else { self.scheduleExpiration() }
         }
-        let content = FloatingToolbar {
-            CaptureThumbnail(view: thumbnail)
-                .frame(width: 160, height: 104)
-                .overlay(alignment: .topTrailing) {
-                    IconButton(closeTitle, systemImage: "xmark.circle.fill") { [weak self] in self?.dismiss() }
-                }
-        }
-        .padding(DS.Space.s1)
-        .fixedSize()
+        let thumbSize = Self.thumbnailSize(for: image.pointSize)
+        let content = CaptureThumbnail(view: thumbnail)
+            .frame(width: thumbSize.width, height: thumbSize.height)
+            .overlay(alignment: .topTrailing) {
+                IconButton(closeTitle, systemImage: "xmark.circle.fill") { [weak self] in self?.dismiss() }
+                    .padding(DS.Space.s1)
+            }
+            .padding(DS.Space.s1)
+            .chrome(.floating, shape: .rounded(DS.Radius.l))
+            .chromeGroup()
+            .padding(DS.Space.s1)
+            .fixedSize()
         let view = NSHostingView(rootView: content)
         panel.contentView = view
         let size = view.fittingSize
@@ -83,16 +86,31 @@ final class QuickAccessPreview {
             self?.dismiss()
         }
     }
+
+    static func thumbnailSize(
+        for imageSize: CGSize,
+        maxSize: CGSize = CGSize(width: 160, height: 104),
+        minSize: CGSize = CGSize(width: 64, height: 48)
+    ) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0 else { return maxSize }
+        let scale = min(maxSize.width / imageSize.width, maxSize.height / imageSize.height)
+        let fittedWidth = min(maxSize.width, max(minSize.width, (imageSize.width * scale).rounded()))
+        let fittedHeight = min(maxSize.height, max(minSize.height, (imageSize.height * scale).rounded()))
+        return CGSize(width: fittedWidth, height: fittedHeight)
+    }
 }
 
-private struct CaptureThumbnail: NSViewRepresentable {
+struct CaptureThumbnail: NSViewRepresentable {
     let view: DraggableCapture
     func makeNSView(context: Context) -> DraggableCapture { view }
     func updateNSView(_ nsView: DraggableCapture, context: Context) {}
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: DraggableCapture, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 160, height: proposal.height ?? 104)
+    }
 }
 
 @MainActor
-private final class DraggableCapture: NSImageView, NSDraggingSource {
+final class DraggableCapture: NSImageView, NSDraggingSource {
     private let promise: ScreenshotFilePromise
     var dragBegan: (() -> Void)?
     var dragEnded: ((Bool) -> Void)?
@@ -100,8 +118,21 @@ private final class DraggableCapture: NSImageView, NSDraggingSource {
     init(image: PixelImage, encoder: any ImageEncoding) {
         promise = ScreenshotFilePromise(image: image, encoder: encoder)
         super.init(frame: .zero)
-        self.image = NSImage(cgImage: image.cgImage, size: NSSize(width: image.cgImage.width, height: image.cgImage.height))
+        let pointSize = image.pointSize
+        self.image = NSImage(cgImage: image.cgImage, size: NSSize(width: pointSize.width, height: pointSize.height))
         imageScaling = .scaleProportionallyUpOrDown
+        imageAlignment = .alignCenter
+        wantsLayer = true
+        layer?.cornerRadius = DS.Radius.m
+        layer?.masksToBounds = true
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        setContentHuggingPriority(.defaultLow, for: .horizontal)
+        setContentHuggingPriority(.defaultLow, for: .vertical)
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
 
     @available(*, unavailable)
