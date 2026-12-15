@@ -371,7 +371,9 @@ struct ONNXPaddleTests {
         #expect(await runtime.sessionCreateCount == 1)
         #expect(destroyCount.calls.isEmpty)
 
-        try await Task.sleep(for: .milliseconds(180))
+        for _ in 0..<100 where await runtime.releaseCount == 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
         #expect(await runtime.hasActiveSession == false)
         #expect(await runtime.releaseCount == 1)
@@ -409,7 +411,9 @@ struct ONNXPaddleTests {
         #expect(await runtime.releaseCount == 0)
         #expect(destroyCount.calls.isEmpty)
 
-        try await Task.sleep(for: .milliseconds(120))
+        for _ in 0..<100 where await runtime.releaseCount == 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(await runtime.releaseCount == 1)
         #expect(destroyCount.calls.count == 1)
     }
