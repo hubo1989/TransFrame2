@@ -2,6 +2,12 @@
 
 All notable changes to TransFrame 2.
 
+## 0.0.007 — 2026-12-15
+
+- Fix the Settings main window surfacing after completing a screenshot and copying to the clipboard by restoring the previous frontmost application before closing capture overlays and activating only the overlay window during capture.
+- Keep floating capture feedback panels (Quick Access preview, toasts, and pinned screenshots) visible when restoring a previously hidden app state.
+- Update READMEs and add the bilingual VitePress documentation site.
+
 ## 0.0.006 — 2026-12-13
 
 - Always show TransFrame 2 in Command+Tab (`⌘⇥`) and the Dock, and open Settings when reopening the app with no visible windows.
