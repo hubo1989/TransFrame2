@@ -395,6 +395,7 @@ public final class FeedbackCenter {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
+        panel.canHide = false
         return panel
     }
 }

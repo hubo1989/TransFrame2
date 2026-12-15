@@ -14,6 +14,7 @@ final class CaptureController: OverlayViewDelegate {
     private let isRuler: Bool
     private var frames: FrozenFrameSet?
     private let deps: CaptureDependencies
+    private let activation: any CaptureActivationHandling
     private let doubleClickInterval: Duration
     private let onFinish: () -> Void
     var overlays: [OverlayView] = []
@@ -52,10 +53,12 @@ final class CaptureController: OverlayViewDelegate {
     init(
         frames: FrozenFrameSet, deps: CaptureDependencies, ratio: CaptureAspectRatio? = nil,
         doubleClickInterval: Duration = .seconds(NSEvent.doubleClickInterval), preRunDebounce: Duration = .milliseconds(200),
+        activation: any CaptureActivationHandling = AppKitCaptureActivationHandler(),
         onFinish: @escaping () -> Void
     ) {
         self.frames = frames
         self.deps = deps
+        self.activation = activation
         self.doubleClickInterval = doubleClickInterval
         self.preRun = CapturePreRun(debounce: preRunDebounce)
         self.doubleClicks = DoubleClickDetector(interval: doubleClickInterval)
@@ -81,12 +84,10 @@ final class CaptureController: OverlayViewDelegate {
             windows.append(window)
             overlays.append(view)
         }
-        NSApp.activate()
         for window in windows { window.orderFrontRegardless() }
         selection.pointerMoved(to: deps.topology.pointerLocation())
         let pointerWindow = zip(overlays, windows).first { $0.0.display.frame.contains(selection.pointer) }?.1 ?? windows.first
-        pointerWindow?.makeKey()
-        if let pointerWindow { pointerWindow.makeFirstResponder(pointerWindow.contentView) }
+        activation.beginCapture(activating: pointerWindow)
         refresh()
         CATransaction.flush()
         recordFrozenVisible(frames)
@@ -546,10 +547,11 @@ extension CaptureController {
             case .success(let id):
                 services.router.route(.openEditor(id, focus: nil))
                 deps.preview?.show(id, using: services, near: selection.cocoaCenter)
+                finish(restorePreviousApp: false)
             case .failure(let error):
                 services.errors.present(error, near: nil)
+                finish()
             }
-            finish()
         }
     }
 
@@ -559,7 +561,7 @@ extension CaptureController {
         finish()
     }
 
-    func finish() {
+    func finish(restorePreviousApp: Bool = true) {
         guard !finished else { return }
         finished = true
         preRun.cancel()
@@ -574,11 +576,14 @@ extension CaptureController {
         globalEscapeMonitor = nil
         results?.cancel()
         observer?.stop()
-        for window in windows { window.orderOut(nil) }
-        toolbarPanel?.orderOut(nil)
-        drawerPanel?.orderOut(nil)
+        let panelsToClose: [NSWindow] = windows + [toolbarPanel, drawerPanel].compactMap { $0 }
+        activation.endCapture(restorePreviousApp: restorePreviousApp) {
+            for window in panelsToClose { window.orderOut(nil) }
+        }
         windows.removeAll()
         overlays.removeAll()
+        toolbarPanel = nil
+        drawerPanel = nil
         frames = nil
         if let id = sessionID {
             // Grace period so an editor or pin opened from this capture retains the session first (review-1 P1-2).
