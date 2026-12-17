@@ -2,6 +2,13 @@
 
 All notable changes to TransFrame 2.
 
+## 0.0.008 — 2026-12-17
+
+- Add configurable shortcuts for scrolling capture and allow live scrolling on the underlying window while scrolling capture is active.
+- Improve dense-text in-place translation with adaptive layout planning and an interactive popover for cramped translated regions.
+- Allow choosing any enabled translation engine and selecting source and target languages (including multi-select source languages) directly from translation views.
+- Fix double-clicking inside the capture selection canvas so it copies the image to the clipboard and closes the selection overlay.
+
 ## 0.0.007 — 2026-12-15
 
 - Fix the Settings main window surfacing after completing a screenshot and copying to the clipboard by restoring the previous frontmost application before closing capture overlays and activating only the overlay window during capture.
