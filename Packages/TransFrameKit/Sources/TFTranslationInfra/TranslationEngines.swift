@@ -313,7 +313,11 @@ enum LLMPrompt {
             case .concise: "Be as concise as possible."
             }
         }
-        let source = batch.from.map { Locale(identifier: "en").localizedString(forIdentifier: $0.bcp47) ?? $0.bcp47 } ?? "the detected source language"
+        let source: String = if batch.sourceLanguages.isEmpty {
+            batch.from.map { Locale(identifier: "en").localizedString(forIdentifier: $0.bcp47) ?? $0.bcp47 } ?? "the detected source language"
+        } else {
+            batch.sourceLanguages.map { Locale(identifier: "en").localizedString(forIdentifier: $0.bcp47) ?? $0.bcp47 }.joined(separator: ", ")
+        }
         let target = Locale(identifier: "en").localizedString(forIdentifier: batch.to.bcp47) ?? batch.to.bcp47
         return template
             .replacingOccurrences(of: "{source_language}", with: source)

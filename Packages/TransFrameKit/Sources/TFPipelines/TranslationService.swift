@@ -67,8 +67,8 @@ public struct TranslationService: TranslationWorkflow {
                 effective: engine, target: job.to)
         }
         let restJob = TranslationJob(
-            operation: job.operation, source: job.source, units: rest, from: job.from, to: job.to, routing: job.routing, prompt: job.prompt,
-            glossary: job.glossary, context: job.context, tone: job.tone, cache: job.cache, scene: job.scene)
+            operation: job.operation, source: job.source, units: rest, from: job.from, sourceLanguages: job.sourceLanguages, to: job.to,
+            routing: job.routing, prompt: job.prompt, glossary: job.glossary, context: job.context, tone: job.tone, cache: job.cache, scene: job.scene)
         var outcome = try await route(restJob, settings: settings, overridePrivacy: overridePrivacy, emit: emit)
         outcome = TranslationOutcome(
             operation: outcome.operation, routing: outcome.routing,
@@ -201,7 +201,7 @@ public struct TranslationService: TranslationWorkflow {
             )
         } : nil
         let batch = TranslationBatch(
-            units: sendUnits, from: job.from, to: job.to, prompt: descriptor.isLanguageModel ? prompt : nil,
+            units: sendUnits, from: job.from, sourceLanguages: job.sourceLanguages, to: job.to, prompt: descriptor.isLanguageModel ? prompt : nil,
             glossary: glossary, context: descriptor.isLanguageModel ? context : nil, tone: job.tone
         )
         let key = Self.cacheKey(batch, descriptor: descriptor, glossaryVersion: job.glossary?.version ?? 0)
@@ -253,8 +253,11 @@ public struct TranslationService: TranslationWorkflow {
     }
 
     private static func cacheKey(_ batch: TranslationBatch, descriptor: EngineDescriptor, glossaryVersion: Int) -> String {
+        let sourceKey = batch.sourceLanguages.isEmpty
+            ? (batch.from?.bcp47 ?? "auto")
+            : batch.sourceLanguages.map(\.bcp47).joined(separator: ",")
         let settings = [
-            descriptor.id.raw, descriptor.configDigest, batch.from?.bcp47 ?? "auto", batch.to.bcp47,
+            descriptor.id.raw, descriptor.configDigest, sourceKey, batch.to.bcp47,
             batch.prompt?.digest ?? "", String(glossaryVersion), batch.context?.appName ?? "",
             batch.context?.windowTitle ?? "", batch.tone?.rawValue ?? "", String(Contracts.version)
         ]

@@ -73,8 +73,21 @@ public struct InPlaceResultsBar: View {
                     if model.showsOverlay && model.overflowCount > 0 {
                         overflowIndicator
                     }
-                    targetLanguageMenu
-                    compareEngineMenu
+                    ToolbarDivider()
+                    LanguageDirectionControl(
+                        sourceLanguages: model.effectiveSourceLanguages,
+                        targetLanguage: model.effectiveTargetLanguage,
+                        onSetSources: { model.setSourceLanguages($0) },
+                        onToggleSource: { model.toggleSourceLanguage($0) },
+                        onSelectTarget: { model.setTargetLanguage($0) }
+                    )
+                    TranslationEngineMenu(
+                        engines: model.enabledTranslationEngines,
+                        selected: model.selectedEngine,
+                        effective: model.session?.translation?.effective,
+                        instances: model.services.settings.engines.compatibleInstances,
+                        onSelect: { model.chooseEngine($0) }
+                    )
                 }
 
                 if let duration = model.recognitionDuration {
@@ -152,44 +165,6 @@ public struct InPlaceResultsBar: View {
         guard model.showsOverlay else { return l10n[.resultsDisplay] }
         let mode = model.session?.presentation.overlayMode ?? .belowOriginal
         return mode == .belowOriginal ? l10n[.overlayBelowOriginal] : l10n[.overlayReplaceOriginal]
-    }
-
-    private var targetLanguageMenu: some View {
-        Menu {
-            ForEach(TranslationLanguages.all, id: \.self) { code in
-                Button(l10n.languageName(code.bcp47)) { model.translate(target: code) }
-            }
-        } label: {
-            Label(l10n[.resultsTarget], systemImage: "globe").labelStyle(.iconOnly)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .hoverHint(l10n[.resultsTarget])
-    }
-
-    @ViewBuilder
-    private var compareEngineMenu: some View {
-        if let outcome = model.session?.translation, outcome.results.count > 1 || outcome.routing.isCompare {
-            Menu {
-                ForEach(outcome.results) { result in
-                    Button {
-                        model.selectEngine(result.id)
-                    } label: {
-                        let name = EngineNames.name(result.id, localizer: l10n, instances: model.services.settings.engines.compatibleInstances)
-                        if outcome.effective == result.id {
-                            Label(name, systemImage: "checkmark")
-                        } else {
-                            Text(name)
-                        }
-                    }
-                    .disabled(!result.succeeded)
-                }
-            } label: {
-                Image(systemName: "arrow.left.arrow.right")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-        }
     }
 
     private var copyMenu: some View {

@@ -71,6 +71,8 @@ public struct TranslationJob: Sendable {
     public let source: TranslationSource
     public let units: [TranslationUnit]
     public let from: LanguageCode?
+    /// Explicit source language hints (empty = auto-detect, 1 = single source, >1 = mixed-language source).
+    public let sourceLanguages: [LanguageCode]
     public let to: LanguageCode
     public let routing: EngineRouting
     public let prompt: PromptSnapshot?
@@ -82,14 +84,16 @@ public struct TranslationJob: Sendable {
 
     public init(
         operation: OperationID = OperationID(), source: TranslationSource, units: [TranslationUnit],
-        from: LanguageCode?, to: LanguageCode, routing: EngineRouting, prompt: PromptSnapshot? = nil,
-        glossary: GlossarySnapshot? = nil, context: TranslationContext? = nil, tone: ToneStyle? = nil,
-        cache: CachePolicy = .normal, scene: TranslationScene? = nil
+        from: LanguageCode?, sourceLanguages: [LanguageCode]? = nil, to: LanguageCode, routing: EngineRouting,
+        prompt: PromptSnapshot? = nil, glossary: GlossarySnapshot? = nil, context: TranslationContext? = nil,
+        tone: ToneStyle? = nil, cache: CachePolicy = .normal, scene: TranslationScene? = nil
     ) {
+        let resolvedSources = sourceLanguages ?? (from.map { [$0] } ?? [])
         self.operation = operation
         self.source = source
         self.units = units
-        self.from = from
+        self.sourceLanguages = resolvedSources
+        self.from = resolvedSources.count == 1 ? resolvedSources[0] : (resolvedSources.isEmpty ? from : nil)
         self.to = to
         self.routing = routing
         self.prompt = prompt
@@ -105,6 +109,7 @@ public struct TranslationJob: Sendable {
 public struct TranslationBatch: Sendable, Equatable {
     public let units: [TranslationUnit]
     public let from: LanguageCode?
+    public let sourceLanguages: [LanguageCode]
     public let to: LanguageCode
     public let prompt: PromptSnapshot?
     public let glossary: [GlossaryEntry]
@@ -112,11 +117,14 @@ public struct TranslationBatch: Sendable, Equatable {
     public let tone: ToneStyle?
 
     public init(
-        units: [TranslationUnit], from: LanguageCode?, to: LanguageCode, prompt: PromptSnapshot? = nil,
-        glossary: [GlossaryEntry] = [], context: TranslationContext? = nil, tone: ToneStyle? = nil
+        units: [TranslationUnit], from: LanguageCode?, sourceLanguages: [LanguageCode]? = nil, to: LanguageCode,
+        prompt: PromptSnapshot? = nil, glossary: [GlossaryEntry] = [], context: TranslationContext? = nil,
+        tone: ToneStyle? = nil
     ) {
+        let resolvedSources = sourceLanguages ?? (from.map { [$0] } ?? [])
         self.units = units
-        self.from = from
+        self.sourceLanguages = resolvedSources
+        self.from = resolvedSources.count == 1 ? resolvedSources[0] : (resolvedSources.isEmpty ? from : nil)
         self.to = to
         self.prompt = prompt
         self.glossary = glossary

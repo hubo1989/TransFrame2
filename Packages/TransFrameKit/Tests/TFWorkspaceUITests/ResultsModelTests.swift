@@ -18,6 +18,7 @@ struct ResultsModelTests {
         let id: SessionID
         let cached: Bool
         let delay: Duration
+        var recordedOptions: [DocumentPipelineOptions] = []
 
         init(store: DocumentSessionStore, id: SessionID, cached: Bool = false, delay: Duration = .milliseconds(15)) {
             self.store = store
@@ -46,7 +47,8 @@ struct ResultsModelTests {
         }
 
         func translate(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error> {
-            AsyncThrowingStream { continuation in
+            recordedOptions.append(options)
+            return AsyncThrowingStream { continuation in
                 Task {
                     let op = (try? await store.beginOperation(.translation, on: id))?.0 ?? OperationID()
                     continuation.yield(.stage(.recognizing))
@@ -311,6 +313,47 @@ struct ResultsModelTests {
         let resolved = try #require(canvas.inPlacePopoverContent(for: seg1.id))
         #expect(resolved.content.translated.contains("非常长的第一行译文内容"))
         #expect(resolved.content.source.contains("Dense line 1"))
+    }
+
+    @Test func resultsModelManagesMultiSourceTargetAndEngineOverrides() async throws {
+        let settings = FakeSettings()
+        var disabledBaidu = EngineConfig.defaults(for: .baidu)
+        disabledBaidu.isEnabled = false
+        settings.engines.builtins[.baidu] = disabledBaidu
+        let pasteboard = FakePasteboard()
+        let (services, id) = await makeServices(settings: settings, pasteboard: pasteboard)
+        let pipeline = try #require(services.pipeline as? StubPipeline)
+        let model = ResultsModel(services: services, sessionID: id)
+
+        #expect(!model.enabledTranslationEngines.contains(.baidu))
+        #expect(model.enabledTranslationEngines.contains(.deepl))
+
+        model.toggleSourceLanguage(.english)
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        model.toggleSourceLanguage(LanguageCode("ja"))
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.effectiveSourceLanguages == [.english, LanguageCode("ja")])
+
+        model.setTargetLanguage(LanguageCode("fr"))
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        model.chooseEngine(.deepl)
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+
+        // Force rerun preserves all user-selected overrides.
+        model.translate(force: true)
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+
+        let last = try #require(pipeline.recordedOptions.last)
+        #expect(last.sourceLanguages == [.english, LanguageCode("ja")])
+        #expect(last.target == LanguageCode("fr"))
+        #expect(last.engine == .deepl)
+        #expect(last.cache == .forceRefresh)
+
+        // Resetting source languages to auto clears multi-select.
+        model.setSourceLanguages([])
+        for _ in 0..<100 where model.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.effectiveSourceLanguages.isEmpty)
+        #expect(pipeline.recordedOptions.last?.sourceLanguages == [])
     }
 }
 

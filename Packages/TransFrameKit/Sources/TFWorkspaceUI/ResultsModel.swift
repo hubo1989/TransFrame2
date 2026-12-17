@@ -117,6 +117,10 @@ public final class ResultsModel {
     public private(set) var recognitionDuration: Duration?
     public private(set) var overflowCount: Int = 0
     public var correcting: SegmentID?
+    /// Per-session overrides chosen inside translation UI; nil follows settings.
+    public private(set) var selectedSourceLanguages: [LanguageCode]?
+    public private(set) var selectedTargetLanguage: LanguageCode?
+    public private(set) var selectedEngine: EngineID?
 
     @ObservationIgnored public let services: WorkspaceServices
     @ObservationIgnored public let sessionID: SessionID
@@ -133,6 +137,55 @@ public final class ResultsModel {
     public var isRunning: Bool { stage != nil }
     public var l10n: Localizer { services.localizer }
     public var analyzedSegmentBoxes: [DocumentRect] { session?.analysis?.segments.map(\.box) ?? [] }
+
+    public var effectiveSourceLanguages: [LanguageCode] {
+        selectedSourceLanguages ?? (services.settings.languages.capture.source.map { [$0] } ?? [])
+    }
+
+    public var effectiveTargetLanguage: LanguageCode {
+        selectedTargetLanguage ?? session?.translation?.target
+            ?? services.settings.languages.capture.target.resolved(preferred: Locale.preferredLanguages)
+    }
+
+    public var enabledTranslationEngines: [EngineID] {
+        services.settings.engines.enabledTranslationEngines
+    }
+
+    public func setSourceLanguages(_ languages: [LanguageCode]) {
+        guard effectiveSourceLanguages != languages || selectedSourceLanguages != languages else { return }
+        selectedSourceLanguages = languages
+        translate()
+    }
+
+    public func toggleSourceLanguage(_ language: LanguageCode) {
+        var next = effectiveSourceLanguages
+        if let index = next.firstIndex(of: language) {
+            next.remove(at: index)
+        } else {
+            next.append(language)
+        }
+        selectedSourceLanguages = next
+        translate()
+    }
+
+    public func setTargetLanguage(_ language: LanguageCode) {
+        selectedTargetLanguage = language
+        translate()
+    }
+
+    public func chooseEngine(_ engine: EngineID?) {
+        selectedEngine = engine
+        let sourcesMatch = selectedSourceLanguages == nil || session?.analysis?.languages == effectiveSourceLanguages
+        if let engine,
+           let outcome = session?.translation,
+           outcome.results.contains(where: { $0.id == engine && $0.succeeded }),
+           outcome.target == effectiveTargetLanguage,
+           sourcesMatch {
+            selectEngine(engine)
+            return
+        }
+        translate()
+    }
 
     public func dismissError() { error = nil }
 
@@ -174,19 +227,30 @@ public final class ResultsModel {
         run(.recognition, { pipeline, options in pipeline.recognize(self.sessionID, options: options) }, force: force)
     }
 
-    public func translate(force: Bool = false, target: LanguageCode? = nil, overridePrivacy: Bool = false) {
+    public func translate(
+        force: Bool = false, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
+        engine: EngineID? = nil, overridePrivacy: Bool = false
+    ) {
         tab = .translation
+        if let sourceLanguages { selectedSourceLanguages = sourceLanguages }
+        if let target { selectedTargetLanguage = target }
+        if let engine { selectedEngine = engine }
         run(
             .translation,
             { pipeline, options in pipeline.translate(self.sessionID, options: options) },
-            force: force, target: target, overridePrivacy: overridePrivacy
+            force: force,
+            sourceLanguages: selectedSourceLanguages,
+            target: selectedTargetLanguage,
+            engine: selectedEngine,
+            overridePrivacy: overridePrivacy
         )
     }
 
     private func run(
         _ kind: RunKind,
         _ start: @escaping (any DocumentPipelineWorkflow, DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error>,
-        force: Bool, target: LanguageCode? = nil, overridePrivacy: Bool = false
+        force: Bool, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
+        engine: EngineID? = nil, overridePrivacy: Bool = false
     ) {
         guard let pipeline = services.pipeline else { return }
         task?.cancel()
@@ -195,7 +259,12 @@ public final class ResultsModel {
         let started = ContinuousClock.now
         stage = .preparing
         let options = DocumentPipelineOptions(
-            settings: services.settings.snapshot, target: target, cache: force ? .forceRefresh : .normal, overridePrivacyGuard: overridePrivacy
+            settings: services.settings.snapshot,
+            sourceLanguages: sourceLanguages,
+            target: target,
+            engine: engine,
+            cache: force ? .forceRefresh : .normal,
+            overridePrivacyGuard: overridePrivacy
         )
         let stream = start(pipeline, options)
         generation += 1

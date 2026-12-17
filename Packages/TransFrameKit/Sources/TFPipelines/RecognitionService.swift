@@ -103,7 +103,9 @@ public struct RecognitionService: RecognitionWorkflow {
                 }
             }
             try Task.checkCancellation()
-            let raw = cached.raw
+            let raw = cached.raw.languages.isEmpty && !request.languageHints.isEmpty
+                ? RawRecognition(observations: cached.raw.observations, blocks: cached.raw.blocks, languages: request.languageHints, sent: cached.raw.sent)
+                : cached.raw
             let provenance = Provenance(
                 engine: descriptor.id, configDigest: descriptor.configDigest, locality: descriptor.locality,
                 fromCache: fromCache, duration: .now - start,

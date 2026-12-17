@@ -33,11 +33,23 @@ public struct TextTranslationService: TextTranslationWorkflow {
     }
 
     public func translate(text: String, anchor: QuartzRect?, settings: SettingsSnapshot) async throws(AppError) -> TextTranslationResult {
+        try await translate(text: text, anchor: anchor, sourceLanguages: nil, target: nil, engine: nil, settings: settings)
+    }
+
+    public func translate(
+        text: String, anchor: QuartzRect?, sourceLanguages: [LanguageCode]?, target: LanguageCode?, engine: EngineID?, settings: SettingsSnapshot
+    ) async throws(AppError) -> TextTranslationResult {
         let pair = settings.languages.capture
-        let to = pair.target.resolved(preferred: preferredLanguages())
-        let outcome = try await run(text, from: pair.source, to: to, scene: .textSelection, purpose: .popup, tone: nil, settings: settings)
-        await record(text, outcome: outcome, from: pair.source, to: to, kind: .textTranslation, settings: settings)
-        return TextTranslationResult(source: text, outcome: outcome, from: pair.source, to: to, anchor: anchor)
+        let resolvedSources = sourceLanguages ?? (pair.source.map { [$0] } ?? [])
+        let singleFrom = resolvedSources.count == 1 ? resolvedSources[0] : nil
+        let to = target ?? pair.target.resolved(preferred: preferredLanguages())
+        let routing = engine.map { EngineRouting.ordered([$0]) }
+        let outcome = try await run(
+            text, from: singleFrom, sourceLanguages: resolvedSources, to: to, scene: .textSelection, purpose: .popup,
+            tone: nil, routing: routing, settings: settings
+        )
+        await record(text, outcome: outcome, from: singleFrom, to: to, kind: .textTranslation, settings: settings)
+        return TextTranslationResult(source: text, outcome: outcome, from: singleFrom, sourceLanguages: resolvedSources, to: to, anchor: anchor)
     }
 
     public func translateAndInsert(tone: ToneStyle?, polishOnly: Bool, settings: SettingsSnapshot) -> AsyncThrowingStream<InsertProgress, any Error> {
@@ -123,15 +135,16 @@ public struct TextTranslationService: TextTranslationWorkflow {
     }
 
     private func run(
-        _ text: String, from: LanguageCode?, to: LanguageCode, scene: TranslationScene, purpose: TextPurpose, tone: ToneStyle?, settings: SettingsSnapshot
+        _ text: String, from: LanguageCode?, sourceLanguages: [LanguageCode]? = nil, to: LanguageCode, scene: TranslationScene,
+        purpose: TextPurpose, tone: ToneStyle?, routing: EngineRouting? = nil, settings: SettingsSnapshot
     ) async throws(AppError) -> TranslationOutcome {
         let start = ContinuousClock.now
         let units = text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             .map { TranslationUnit(text: $0) }
         guard !units.isEmpty else { throw .textInput(.noSelection) }
         let job = try await pipeline.makeJob(
-            operation: OperationID(), source: .plainText(purpose: purpose), units: units, from: from, to: to, settings: settings,
-            scene: scene, context: nil, tone: tone
+            operation: OperationID(), source: .plainText(purpose: purpose), units: units, from: from, sourceLanguages: sourceLanguages, to: to,
+            settings: settings, scene: scene, context: nil, tone: tone, routing: routing
         )
         var outcome: TranslationOutcome?
         do {

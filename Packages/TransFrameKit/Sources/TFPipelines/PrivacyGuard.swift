@@ -144,8 +144,17 @@ public struct PrivacyGuard: Sendable {
 /// Glossary matching and deterministic replacement for engines without glossary support (AI-04).
 public enum GlossaryMatcher {
     public static func matches(_ entries: [GlossaryEntry], in texts: [String], from: LanguageCode?, to: LanguageCode, app: String?) -> [GlossaryEntry] {
+        matches(entries, in: texts, sourceLanguages: from.map { [$0] } ?? [], to: to, app: app)
+    }
+
+    public static func matches(
+        _ entries: [GlossaryEntry], in texts: [String], sourceLanguages: [LanguageCode], to: LanguageCode, app: String?
+    ) -> [GlossaryEntry] {
         entries.filter { entry in
-            guard entry.to.isSameLanguage(as: to), entry.from.map({ f in from.map { f.isSameLanguage(as: $0) } ?? true }) ?? true else { return false }
+            guard entry.to.isSameLanguage(as: to) else { return false }
+            if let entryFrom = entry.from, !sourceLanguages.isEmpty, !sourceLanguages.contains(where: { entryFrom.isSameLanguage(as: $0) }) {
+                return false
+            }
             if case .app(let bundle) = entry.scope, bundle != app { return false }
             return texts.contains { contains($0, entry) }
         }

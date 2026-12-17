@@ -79,17 +79,19 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
     public func translate(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error> {
         stream(id, kind: .translation) { operation, revision, emit in
             let settings = options.settings
+            let sourceLanguages = options.sourceLanguages ?? (settings.languages.capture.source.map { [$0] } ?? [])
             var (session, analysisRevision) = try await sessions.analysisSnapshot(of: id)
             var analysisInput: PixelImage?
             var privacy: PrivacyReport?
             let needsOverlayStyles = settings.presentation.defaultDisplay == .inPlace || session.presentation.showsTranslationOverlay
-            if session.analysis == nil || options.cache == .forceRefresh {
+            let sourcesChanged = options.sourceLanguages != nil && session.analysis?.languages != sourceLanguages
+            if session.analysis == nil || options.cache == .forceRefresh || sourcesChanged {
                 emit(.stage(.recognizing))
                 let provider = settings.recognition.analysisProvider
                 let structured = settings.ai.structuredRecognition && (provider == .visionDocument || provider.isLanguageModel)
                 let request = AnalysisRequest(
                     operation: operation, session: id, inputRevision: revision, engine: provider.engineID,
-                    languageHints: settings.languages.capture.source.map { [$0] } ?? [], detail: structured ? .structured : .lines, cache: options.cache
+                    languageHints: sourceLanguages, detail: structured ? .structured : .lines, cache: options.cache
                 )
                 let outcome = try await recognition.recognize(
                     request, settings: settings, provider: provider, overridePrivacy: options.overridePrivacyGuard, sampleStyle: needsOverlayStyles)
@@ -117,8 +119,13 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             guard !units.isEmpty else { throw AppError.translation(.noTranslatableText) }
             emit(.stage(.translating))
             let target = options.target ?? settings.languages.capture.target.resolved(preferred: preferredLanguages())
-            let job = try await makeJob(operation: operation, source: .analysis(id, analysis.id), units: units, from: settings.languages.capture.source,
-                                        to: target, settings: settings, scene: .screenshot, context: session.context, cache: options.cache)
+            let routing = options.engine.map { EngineRouting.ordered([$0]) }
+            let singleFrom = sourceLanguages.count == 1 ? sourceLanguages[0] : nil
+            let job = try await makeJob(
+                operation: operation, source: .analysis(id, analysis.id), units: units, from: singleFrom,
+                sourceLanguages: sourceLanguages, to: target, settings: settings, scene: .screenshot,
+                context: session.context, routing: routing, cache: options.cache
+            )
             try Task.checkCancellation()
             var outcome: TranslationOutcome?
             for try await event in translation.translate(job, settings: settings, overridePrivacy: options.overridePrivacyGuard) {
@@ -160,23 +167,26 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
     }
 
     func makeJob(
-        operation: OperationID, source: TranslationSource, units: [TranslationUnit], from: LanguageCode?, to: LanguageCode,
+        operation: OperationID, source: TranslationSource, units: [TranslationUnit], from: LanguageCode?,
+        sourceLanguages: [LanguageCode]? = nil, to: LanguageCode,
         settings: SettingsSnapshot, scene: TranslationScene, context: CaptureContext?, tone: ToneStyle? = nil, routing: EngineRouting? = nil,
         cache: CachePolicy = .normal
     ) async throws(AppError) -> TranslationJob {
+        let resolvedSources = sourceLanguages ?? (from.map { [$0] } ?? [])
+        let singleFrom = resolvedSources.count == 1 ? resolvedSources[0] : nil
         let routing = routing ?? settings.engines.routing
         let template = settings.prompts.template(for: routing.engines.first ?? .openAICompatible, scene: scene)
         let prompt = PromptSnapshot(template: template, digest: CacheKey.digest([template]))
         var glossarySnapshot: GlossarySnapshot?
         if let glossary {
             let entries = (try? await glossary.entries()) ?? []
-            let matched = GlossaryMatcher.matches(entries, in: units.map(\.text), from: from, to: to, app: context?.appBundleID)
+            let matched = GlossaryMatcher.matches(entries, in: units.map(\.text), sourceLanguages: resolvedSources, to: to, app: context?.appBundleID)
             glossarySnapshot = GlossarySnapshot(version: await glossary.version(), matched: matched)
         }
         let translationContext = settings.privacy.sendContext ? context.map { TranslationContext(appName: $0.appName, windowTitle: $0.windowTitle) } : nil
         return TranslationJob(
-            operation: operation, source: source, units: units, from: from, to: to, routing: routing, prompt: prompt,
-            glossary: glossarySnapshot, context: translationContext, tone: tone, cache: cache, scene: scene
+            operation: operation, source: source, units: units, from: singleFrom, sourceLanguages: resolvedSources, to: to, routing: routing,
+            prompt: prompt, glossary: glossarySnapshot, context: translationContext, tone: tone, cache: cache, scene: scene
         )
     }
 

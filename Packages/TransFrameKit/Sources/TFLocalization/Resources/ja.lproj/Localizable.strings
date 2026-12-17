@@ -446,6 +446,8 @@
 "results.duration.seconds" = "認識 %@ s";
 "results.emptyMessage" = "文字認識または翻訳を実行すると、ここに結果が表示されます。";
 "results.emptyTitle" = "まだ結果がありません";
+"results.engine" = "翻訳エンジン";
+"results.engineDefault" = "デフォルト（設定に従う）";
 "results.excluded" = "%d 件をフィルタリング済み";
 "results.noTextMessage" = "この領域に文字が見つかりませんでした。";
 "results.noTextTitle" = "文字が見つかりません";
@@ -456,6 +458,7 @@
 "results.rerun" = "再実行";
 "results.restore" = "復元";
 "results.showOnImage" = "画像上に翻訳を表示";
+"results.source" = "ソース言語（複数選択可）";
 "results.tabs" = "結果";
 "results.target" = "翻訳先の言語";
 "results.translation" = "翻訳";

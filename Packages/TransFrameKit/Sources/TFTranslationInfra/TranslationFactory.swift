@@ -13,7 +13,13 @@ struct AppleTranslationEngine: TranslationEngine {
     func translate(_ batch: TranslationBatch) async throws(AppError) -> [TranslatedUnit] {
         guard #available(macOS 26.0, *) else { throw .engine(.unavailableOnThisOS(descriptor.id, minimum: OSVersion(26))) }
         var results: [TranslatedUnit] = []
-        let grouped = Dictionary(grouping: batch.units) { unit in batch.from ?? LanguageDetection.detect(unit.text) ?? .english }
+        let grouped = Dictionary(grouping: batch.units) { unit in
+            if batch.sourceLanguages.count == 1 { return batch.sourceLanguages[0] }
+            if batch.sourceLanguages.count > 1 {
+                return LanguageDetection.detect(unit.text, constrainedTo: batch.sourceLanguages) ?? batch.sourceLanguages[0]
+            }
+            return batch.from ?? LanguageDetection.detect(unit.text) ?? .english
+        }
         var byID: [SegmentID: TranslatedUnit] = [:]
         for (source, units) in grouped {
             if source.isSameLanguage(as: batch.to) {
@@ -60,6 +66,28 @@ public enum LanguageDetection {
         guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first, language != .undetermined,
               confidence >= minimumConfidence else { return nil }
         return code(language)
+    }
+
+    public static func detect(_ text: String, constrainedTo candidates: [LanguageCode]) -> LanguageCode? {
+        guard !candidates.isEmpty else { return detect(text) }
+        if candidates.count == 1 { return candidates[0] }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = candidates.map(nlLanguage)
+        recognizer.processString(text)
+        if let language = recognizer.dominantLanguage, language != .undetermined {
+            let detected = code(language)
+            if let match = candidates.first(where: { $0.isSameLanguage(as: detected) }) { return match }
+            return detected
+        }
+        return detect(text) ?? candidates.first
+    }
+
+    private static func nlLanguage(_ code: LanguageCode) -> NLLanguage {
+        switch code.bcp47 {
+        case "zh-Hans": .simplifiedChinese
+        case "zh-Hant": .traditionalChinese
+        default: NLLanguage(rawValue: code.primary)
+        }
     }
 
     private static func code(_ language: NLLanguage) -> LanguageCode {

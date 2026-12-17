@@ -46,4 +46,13 @@ struct TranslationEngineTests {
         #expect(system.contains("From English to Chinese"))
         #expect(system.contains("a → b"))
     }
+
+    @Test func promptListsMultipleSourceLanguages() {
+        let batch = TranslationBatch(
+            units: [], from: nil, sourceLanguages: [.english, LanguageCode("ja")], to: .simplifiedChinese,
+            prompt: PromptSnapshot(template: "From {source_language} to {target_language}.", digest: "")
+        )
+        let system = LLMPrompt.system(batch: batch)
+        #expect(system.contains("From English, Japanese to Chinese"))
+    }
 }

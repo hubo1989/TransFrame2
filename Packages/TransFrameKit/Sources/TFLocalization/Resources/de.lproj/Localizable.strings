@@ -446,6 +446,8 @@
 "results.duration.seconds" = "Erkannt in %@ s";
 "results.emptyMessage" = "Erkennen oder übersetzen Sie Text, um hier Ergebnisse zu sehen.";
 "results.emptyTitle" = "Noch keine Ergebnisse";
+"results.engine" = "Übersetzungs-Engine";
+"results.engineDefault" = "Standard (Einstellungen)";
 "results.excluded" = "%d gefilterte Elemente";
 "results.noTextMessage" = "In diesem Bereich wurde kein Text gefunden.";
 "results.noTextTitle" = "Kein Text gefunden";
@@ -456,6 +458,7 @@
 "results.rerun" = "Erneut ausführen";
 "results.restore" = "Wiederherstellen";
 "results.showOnImage" = "Übersetzung auf dem Bild anzeigen";
+"results.source" = "Quellsprache (Mehrfachauswahl)";
 "results.tabs" = "Ergebnisse";
 "results.target" = "Zielsprache";
 "results.translation" = "Übersetzung";
