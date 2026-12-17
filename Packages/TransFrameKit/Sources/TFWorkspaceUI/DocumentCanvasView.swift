@@ -33,6 +33,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     /// Host shortcuts get the first look at keys (capture overlay actions), then the annotation editor.
     public var keyHandler: ((NSEvent) -> Bool)?
     public var mouseDownHandler: ((NSEvent, DocumentPoint) -> Bool)?
+    public var onMouseDragged: ((NSEvent) -> Void)?
     /// A mirror (the same document on another display) leaves settling pending edits and inline text input to the primary
     /// canvas, so neither happens twice.
     public var isMirror = false
@@ -450,6 +451,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
 
     override public func mouseDragged(with event: NSEvent) {
         guard let editor else { return super.mouseDragged(with: event) }
+        onMouseDragged?(event)
         let point = documentPoint(for: convert(event.locationInWindow, from: nil))
         if handleInPlaceMouseDragged(to: point) { return }
         editor.mouseDragged(to: point, constrain: event.modifierFlags.contains(.command))
@@ -591,9 +593,4 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         }
         setAccessibilityChildren(elements)
     }
-}
-
-extension AnnotationEditor {
-    var labelForTextField: String { labelProvider("tool.text") }
-    func accessibilityName(_ kind: AnnotationKind) -> String { labelProvider("tool.\(kind.rawValue)") }
 }

@@ -21,11 +21,25 @@ struct DoubleClickDetector {
         let wasDragged = dragged
         lastPress = (now, point)
         dragged = false
-        if clickCount >= 2 { return true }
+        if clickCount >= 2 {
+            lastPress = nil
+            return true
+        }
         guard let previous, !wasDragged, now - previous.at <= interval,
               hypot(point.x - previous.point.x, point.y - previous.point.y) <= distance else { return false }
+        lastPress = nil
         return true
     }
 
     mutating func markDragged() { dragged = true }
+
+    mutating func markDragged(to point: QuartzPoint, threshold: Double = SelectionModel.dragThreshold) {
+        guard let previous = lastPress else {
+            dragged = true
+            return
+        }
+        if hypot(point.x - previous.point.x, point.y - previous.point.y) >= threshold {
+            dragged = true
+        }
+    }
 }
