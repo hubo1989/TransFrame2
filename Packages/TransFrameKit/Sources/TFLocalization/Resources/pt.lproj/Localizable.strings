@@ -446,6 +446,8 @@
 "results.duration.seconds" = "Reconhecido em %@ s";
 "results.emptyMessage" = "Reconheça ou traduza para ver os resultados aqui.";
 "results.emptyTitle" = "Ainda sem resultados";
+"results.engine" = "Mecanismo de tradução";
+"results.engineDefault" = "Padrão (Ajustes)";
 "results.excluded" = "%d itens filtrados";
 "results.noTextMessage" = "Nenhum texto foi encontrado nesta área.";
 "results.noTextTitle" = "Nenhum texto encontrado";
@@ -456,6 +458,7 @@
 "results.rerun" = "Executar novamente";
 "results.restore" = "Restaurar";
 "results.showOnImage" = "Mostrar tradução na imagem";
+"results.source" = "Idioma de origem (seleção múltipla)";
 "results.tabs" = "Resultados";
 "results.target" = "Idioma de destino";
 "results.translation" = "Tradução";

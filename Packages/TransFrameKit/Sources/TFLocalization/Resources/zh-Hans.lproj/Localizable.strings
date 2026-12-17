@@ -446,6 +446,8 @@
 "results.duration.seconds" = "识别耗时 %@ s";
 "results.emptyMessage" = "识别或翻译后，结果会显示在这里。";
 "results.emptyTitle" = "尚无结果";
+"results.engine" = "翻译引擎";
+"results.engineDefault" = "默认（按设置）";
 "results.excluded" = "%d 条已过滤";
 "results.noTextMessage" = "此区域没有找到文字。";
 "results.noTextTitle" = "未找到文字";
@@ -456,6 +458,7 @@
 "results.rerun" = "重新运行";
 "results.restore" = "恢复";
 "results.showOnImage" = "在图上显示译文";
+"results.source" = "源语言（支持多选）";
 "results.tabs" = "结果";
 "results.target" = "目标语言";
 "results.translation" = "翻译";

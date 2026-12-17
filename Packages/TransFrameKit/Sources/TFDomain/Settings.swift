@@ -367,6 +367,11 @@ public struct EngineSettings: Sendable, Codable, Equatable {
         }
     }
 
+    /// All translation engines currently enabled in settings, in display order.
+    public var enabledTranslationEngines: [EngineID] {
+        (EngineID.builtInTranslation + compatibleInstances.map(\.engineID)).filter { config(for: $0).isEnabled }
+    }
+
     private enum CodingKeys: String, CodingKey { case schemaVersion, mode, orderedChain, compareGroup, builtins, compatibleInstances }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

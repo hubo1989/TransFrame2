@@ -75,15 +75,24 @@ public enum DocumentPipelineEvent: Sendable {
 
 public struct DocumentPipelineOptions: Sendable {
     public let settings: SettingsSnapshot
+    /// Overrides the configured source language(s). `nil` uses settings; `[]` forces auto-detect.
+    public let sourceLanguages: [LanguageCode]?
     /// Overrides the configured target language (EDT-13 / INP-11 quick switch).
     public let target: LanguageCode?
+    /// Overrides the configured routing with a specific translation engine. `nil` uses settings routing.
+    public let engine: EngineID?
     public let cache: CachePolicy
     /// The user undid the privacy guard and asked to resend the original (ADR-0010 §8).
     public let overridePrivacyGuard: Bool
 
-    public init(settings: SettingsSnapshot, target: LanguageCode? = nil, cache: CachePolicy = .normal, overridePrivacyGuard: Bool = false) {
+    public init(
+        settings: SettingsSnapshot, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
+        engine: EngineID? = nil, cache: CachePolicy = .normal, overridePrivacyGuard: Bool = false
+    ) {
         self.settings = settings
+        self.sourceLanguages = sourceLanguages
         self.target = target
+        self.engine = engine
         self.cache = cache
         self.overridePrivacyGuard = overridePrivacyGuard
     }
@@ -119,12 +128,18 @@ public struct TextTranslationResult: Sendable, Equatable {
     public let source: String
     public let outcome: TranslationOutcome
     public let from: LanguageCode?
+    public let sourceLanguages: [LanguageCode]
     public let to: LanguageCode
     public let anchor: QuartzRect?
-    public init(source: String, outcome: TranslationOutcome, from: LanguageCode?, to: LanguageCode, anchor: QuartzRect?) {
+    public init(
+        source: String, outcome: TranslationOutcome, from: LanguageCode?, sourceLanguages: [LanguageCode]? = nil,
+        to: LanguageCode, anchor: QuartzRect?
+    ) {
+        let resolvedSources = sourceLanguages ?? (from.map { [$0] } ?? [])
         self.source = source
         self.outcome = outcome
-        self.from = from
+        self.sourceLanguages = resolvedSources
+        self.from = resolvedSources.count == 1 ? resolvedSources[0] : (resolvedSources.isEmpty ? from : nil)
         self.to = to
         self.anchor = anchor
     }
@@ -144,11 +159,19 @@ public protocol TextTranslationWorkflow: Sendable {
     func canPolish(settings: SettingsSnapshot) async -> Bool
     func translateSelection(settings: SettingsSnapshot) async throws(AppError) -> TextTranslationResult
     func translate(text: String, anchor: QuartzRect?, settings: SettingsSnapshot) async throws(AppError) -> TextTranslationResult
+    func translate(
+        text: String, anchor: QuartzRect?, sourceLanguages: [LanguageCode]?, target: LanguageCode?, engine: EngineID?, settings: SettingsSnapshot
+    ) async throws(AppError) -> TextTranslationResult
     func translateAndInsert(tone: ToneStyle?, polishOnly: Bool, settings: SettingsSnapshot) -> AsyncThrowingStream<InsertProgress, any Error>
 }
 
 public extension TextTranslationWorkflow {
     func canPolish(settings: SettingsSnapshot) async -> Bool { false }
+    func translate(
+        text: String, anchor: QuartzRect?, sourceLanguages: [LanguageCode]?, target: LanguageCode?, engine: EngineID?, settings: SettingsSnapshot
+    ) async throws(AppError) -> TextTranslationResult {
+        try await translate(text: text, anchor: anchor, settings: settings)
+    }
 }
 
 // MARK: History (SPEC §02 §10.2)

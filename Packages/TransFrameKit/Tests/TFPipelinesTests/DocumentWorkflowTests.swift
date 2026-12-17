@@ -218,4 +218,86 @@ struct DocumentWorkflowTests {
         #expect(try await noFindings.smartMosaic(id, settings: SettingsSnapshot()) == 0)
         #expect(try await fixture.pipeline(recognition: fixture.recognition([])).smartMosaic(id, settings: SettingsSnapshot()) == 0)
     }
+
+    @Test func translationSupportsEngineOverrideAndMultiSourceLanguages() async throws {
+        let ocr = FakeRecognitionEngine(.visionText) { _ in
+            RawRecognition(observations: [line("Hello こんにちは")])
+        }
+        let defaultEngine = FakeTranslationEngine(.mtran, behavior: .translate { _ in "MTran" })
+        let overrideEngine = FakeTranslationEngine(.deepl, behavior: .translate { _ in "DeepL" })
+        let pipeline = fixture.pipeline(recognition: fixture.recognition([ocr]), translators: [defaultEngine, overrideEngine])
+        let id = await fixture.sessions.insert(fixture.session())
+        var settings = SettingsSnapshot()
+        settings.engines.mode = .ordered
+        settings.engines.orderedChain = [.mtran]
+
+        let sources = [LanguageCode.english, LanguageCode("ja")]
+        let options = DocumentPipelineOptions(
+            settings: settings, sourceLanguages: sources, target: .simplifiedChinese, engine: .deepl
+        )
+        _ = try await collect(pipeline.translate(id, options: options))
+
+        // OCR received both source languages as hints and persisted them on the analysis.
+        #expect(ocr.calls.calls.first?.hints == sources)
+        let snapshot = try await fixture.sessions.snapshot(of: id)
+        #expect(snapshot.analysis?.languages == sources)
+
+        // Override engine ran instead of the default orderedChain engine.
+        #expect(defaultEngine.calls.calls.isEmpty)
+        #expect(overrideEngine.calls.count == 1)
+        let batch = try #require(overrideEngine.calls.calls.first)
+        #expect(batch.from == nil)
+        #expect(batch.sourceLanguages == sources)
+        #expect(batch.to == .simplifiedChinese)
+        #expect(snapshot.translation?.effective == .deepl)
+
+        // Changing source languages triggers re-recognition with the new language hints.
+        let newSources = [LanguageCode("fr")]
+        _ = try await collect(pipeline.translate(
+            id, options: DocumentPipelineOptions(settings: settings, sourceLanguages: newSources, target: .simplifiedChinese, engine: .deepl)
+        ))
+        #expect(ocr.calls.count == 2)
+        #expect(ocr.calls.calls.last?.hints == newSources)
+    }
+
+    @Test func glossaryMatchesMultipleSourceLanguages() {
+        let enEntry = GlossaryEntry(source: "frame", target: "帧", from: .english, to: .simplifiedChinese)
+        let jaEntry = GlossaryEntry(source: "翻訳", target: "译文", from: LanguageCode("ja"), to: .simplifiedChinese)
+        let deEntry = GlossaryEntry(source: "Hallo", target: "你好", from: LanguageCode("de"), to: .simplifiedChinese)
+        let matched = GlossaryMatcher.matches(
+            [enEntry, jaEntry, deEntry],
+            in: ["frame 翻訳 Hallo"],
+            sourceLanguages: [.english, LanguageCode("ja")],
+            to: .simplifiedChinese,
+            app: nil
+        )
+        #expect(matched == [enEntry, jaEntry])
+    }
+
+    @Test func textTranslationSupportsSourceLanguagesTargetAndEngineOverride() async throws {
+        let defaultEngine = FakeTranslationEngine(.mtran, behavior: .translate { _ in "MTran" })
+        let customEngine = FakeTranslationEngine(.google, behavior: .translate { _ in "Google" })
+        let pipeline = fixture.pipeline(recognition: fixture.recognition([]), translators: [defaultEngine, customEngine])
+        let translation = TranslationService(engines: FakeTranslationEngines([defaultEngine, customEngine]), performance: fixture.performance)
+        let fakeText = FakeSelectedText(text: "Hello")
+        let service = TextTranslationService(
+            capturer: fakeText, inserter: fakeText, pasteboard: FakePasteboard(),
+            translation: translation, pipeline: pipeline, history: fixture.history, generators: nil
+        )
+        var settings = SettingsSnapshot()
+        settings.engines.orderedChain = [.mtran]
+
+        let sources = [LanguageCode.english, LanguageCode("ja")]
+        let result = try await service.translate(
+            text: "Hello こんにちは", anchor: nil, sourceLanguages: sources, target: LanguageCode("fr"),
+            engine: .google, settings: settings
+        )
+        #expect(defaultEngine.calls.calls.isEmpty)
+        #expect(customEngine.calls.count == 1)
+        #expect(customEngine.calls.calls.first?.sourceLanguages == sources)
+        #expect(customEngine.calls.calls.first?.to == LanguageCode("fr"))
+        #expect(result.sourceLanguages == sources)
+        #expect(result.to == LanguageCode("fr"))
+        #expect(result.outcome.effective == EngineID.google)
+    }
 }

@@ -115,9 +115,9 @@ public final class TextTranslationCoordinator: TextTranslationCoordinating {
 
     private func showPopup(_ result: TextTranslationResult) {
         popup?.close()
-        let model = PopupModel(result: result, settings: settings)
+        let model = PopupModel(result: result, workflow: workflow, settings: settings)
         let panel = PopupPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 280),
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
             styleMask: [.titled, .closable, .resizable, .utilityWindow, .fullSizeContentView], backing: .buffered, defer: false)
         panel.title = localizer[.textPopupTitle]
         panel.level = .normal
@@ -157,19 +157,96 @@ final class PopupPanel: NSPanel {
 @MainActor
 @Observable
 final class PopupModel {
-    let result: TextTranslationResult
+    private(set) var result: TextTranslationResult
     var selected: EngineID?
-    let instances: [CompatibleInstance]
+    var selectedSourceLanguages: [LanguageCode]
+    var selectedTargetLanguage: LanguageCode
+    var selectedEngine: EngineID?
+    private(set) var isTranslating = false
+    private(set) var error: AppError?
+    @ObservationIgnored private let workflow: any TextTranslationWorkflow
+    @ObservationIgnored private let settings: any SettingsProviding
+    @ObservationIgnored private var task: Task<Void, Never>?
 
-    init(result: TextTranslationResult, settings: any SettingsProviding) {
+    init(result: TextTranslationResult, workflow: any TextTranslationWorkflow, settings: any SettingsProviding) {
         self.result = result
+        self.workflow = workflow
+        self.settings = settings
         selected = result.outcome.effective
-        instances = settings.engines.compatibleInstances
+        selectedSourceLanguages = result.sourceLanguages
+        selectedTargetLanguage = result.to
     }
+
+    var instances: [CompatibleInstance] { settings.engines.compatibleInstances }
+    var enabledEngines: [EngineID] { settings.engines.enabledTranslationEngines }
 
     var translation: String {
         let segments = result.outcome.results.first { $0.id == selected }?.segments ?? []
         return segments.map(\.displayText).joined(separator: "\n\n")
+    }
+
+    func setSourceLanguages(_ languages: [LanguageCode]) {
+        guard selectedSourceLanguages != languages else { return }
+        selectedSourceLanguages = languages
+        retranslate()
+    }
+
+    func toggleSourceLanguage(_ language: LanguageCode) {
+        if let index = selectedSourceLanguages.firstIndex(of: language) {
+            selectedSourceLanguages.remove(at: index)
+        } else {
+            selectedSourceLanguages.append(language)
+        }
+        retranslate()
+    }
+
+    func setTargetLanguage(_ language: LanguageCode) {
+        guard selectedTargetLanguage != language else { return }
+        selectedTargetLanguage = language
+        retranslate()
+    }
+
+    func chooseEngine(_ engine: EngineID?) {
+        selectedEngine = engine
+        if let engine,
+           result.outcome.results.contains(where: { $0.id == engine && $0.succeeded }),
+           result.to == selectedTargetLanguage,
+           result.sourceLanguages == selectedSourceLanguages {
+            selected = engine
+            return
+        }
+        retranslate()
+    }
+
+    func dismissError() { error = nil }
+
+    func retranslate() {
+        task?.cancel()
+        error = nil
+        isTranslating = true
+        let sourceText = result.source
+        let anchor = result.anchor
+        let sources = selectedSourceLanguages
+        let target = selectedTargetLanguage
+        let engine = selectedEngine
+        let snapshot = settings.snapshot
+        let workflow = workflow
+        task = Task { [weak self] in
+            do {
+                let updated = try await workflow.translate(
+                    text: sourceText, anchor: anchor, sourceLanguages: sources, target: target, engine: engine, settings: snapshot
+                )
+                guard !Task.isCancelled, let self else { return }
+                self.result = updated
+                self.selected = updated.outcome.effective
+                self.isTranslating = false
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.isTranslating = false
+                let appError = AppError.from(error)
+                if appError != .cancelled { self.error = appError }
+            }
+        }
     }
 }
 
@@ -181,6 +258,32 @@ struct PopupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.s2) {
+            HStack(spacing: DS.Space.s2) {
+                LanguageDirectionControl(
+                    sourceLanguages: model.selectedSourceLanguages,
+                    targetLanguage: model.selectedTargetLanguage,
+                    onSetSources: { model.setSourceLanguages($0) },
+                    onToggleSource: { model.toggleSourceLanguage($0) },
+                    onSelectTarget: { model.setTargetLanguage($0) }
+                )
+                Spacer(minLength: 0)
+                if model.isTranslating {
+                    ProgressView().controlSize(.small)
+                }
+                TranslationEngineMenu(
+                    engines: model.enabledEngines,
+                    selected: model.selectedEngine,
+                    effective: model.result.outcome.effective,
+                    instances: model.instances,
+                    onSelect: { model.chooseEngine($0) }
+                )
+            }
+            if let error = model.error {
+                let text = LocalizedErrorText(error, localizer: l10n)
+                BannerView(title: text.title, message: text.suggestion, actionTitle: l10n[.actionRetry], action: {
+                    model.retranslate()
+                }, dismissTitle: l10n[.actionClose], onDismiss: { model.dismissError() })
+            }
             Text(model.result.source)
                 .font(DS.Typography.secondary).foregroundStyle(.secondary)
                 .lineLimit(4).textSelection(.enabled)
@@ -211,6 +314,7 @@ struct PopupView: View {
         }
         .padding(DS.Space.s4)
         .padding(.top, DS.Space.s4)
+        .hoverHintScope()
     }
 
     private func summary(_ result: EngineResult) -> String {

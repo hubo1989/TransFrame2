@@ -18,6 +18,9 @@ public struct ResultsDrawerView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.s2) {
             header
+            if model.tab == .translation {
+                translationControlsBar
+            }
             if let error = model.error {
                 let text = LocalizedErrorText(error, localizer: l10n)
                 BannerView(title: text.title, message: text.suggestion, actionTitle: l10n[.actionRetry], action: {
@@ -56,7 +59,7 @@ public struct ResultsDrawerView: View {
             .frame(maxWidth: 160)
             Spacer(minLength: 0)
             HStack(spacing: DS.Space.s1) {
-                if model.tab == .translation { TargetMenu(model: model) }
+                if model.tab == .translation { OverlayDisplayMenu(model: model) }
                 if model.canExportMarkdown {
                     IconButton(l10n[.actionExportMarkdown], systemImage: "doc.richtext", detail: l10n[.actionExportMarkdownHint]) {
                         model.exportMarkdown()
@@ -78,6 +81,26 @@ public struct ResultsDrawerView: View {
                 .hoverHint(l10n[.resultsCopy])
                 if let onClose { IconButton(l10n[.actionClose], systemImage: "xmark", action: onClose) }
             }
+        }
+    }
+
+    private var translationControlsBar: some View {
+        HStack(spacing: DS.Space.s2) {
+            LanguageDirectionControl(
+                sourceLanguages: model.effectiveSourceLanguages,
+                targetLanguage: model.effectiveTargetLanguage,
+                onSetSources: { model.setSourceLanguages($0) },
+                onToggleSource: { model.toggleSourceLanguage($0) },
+                onSelectTarget: { model.setTargetLanguage($0) }
+            )
+            Spacer(minLength: 0)
+            TranslationEngineMenu(
+                engines: model.enabledTranslationEngines,
+                selected: model.selectedEngine,
+                effective: model.session?.translation?.effective,
+                instances: model.services.settings.engines.compatibleInstances,
+                onSelect: { model.chooseEngine($0) }
+            )
         }
     }
 
@@ -190,21 +213,11 @@ private struct EngineSwitcher: View {
     }
 }
 
-private struct TargetMenu: View {
+private struct OverlayDisplayMenu: View {
     let model: ResultsModel
     @Environment(Localizer.self) private var l10n
 
     var body: some View {
-        Menu {
-            ForEach(TranslationLanguages.all, id: \.self) { code in
-                Button(l10n.languageName(code.bcp47)) { model.translate(target: code) }
-            }
-        } label: {
-            Label(l10n[.resultsTarget], systemImage: "globe").labelStyle(.iconOnly)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .hoverHint(l10n[.resultsTarget])
         Menu {
             Toggle(l10n[.resultsShowOnImage], isOn: Binding(get: { model.showsOverlay }, set: { model.setShowsOverlay($0) }))
             Picker(
