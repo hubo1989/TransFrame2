@@ -13,6 +13,7 @@ final class AppCoordinator: AppRouting {
     private var features: AppFeatures!
     var pinCount: Int { features?.pins.count ?? 0 }
     private var registeredShortcuts: ShortcutSettings?
+    private var isCheckingForUpdates = false
     var onPrepareCaptureOCR: (@MainActor () -> Void)?
     var onCancelMarkdownExport: (@MainActor () -> Void)?
 
@@ -117,8 +118,11 @@ final class AppCoordinator: AppRouting {
 
     /// User-initiated check: only a newer build opens Sparkle's UI; "no update" is a calm confirmation, never an error.
     private func checkForUpdates() {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
         let l = services.localizer, updater = services.updater
         Task {
+            defer { isCheckingForUpdates = false }
             switch await updater.checkForUpdates() {
             case .updateAvailable:
                 break
