@@ -66,6 +66,8 @@ public final class SparkleUpdater: AppUpdating {
     private let currentBuild: Int
     private let currentVersion: String
     private let transport: (any HTTPTransport)?
+    private let enableSparkleController: Bool
+    private let retryDelay: Duration
 
     public init(bundle: Bundle, transport: (any HTTPTransport)? = nil) {
         let feed = bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? ""
@@ -75,30 +77,91 @@ public final class SparkleUpdater: AppUpdating {
         currentBuild = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         currentVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         self.transport = transport
+        enableSparkleController = true
+        retryDelay = .milliseconds(400)
+    }
+
+    init(
+        feedURL: URL?,
+        currentBuild: Int,
+        currentVersion: String,
+        transport: (any HTTPTransport)?,
+        enableSparkleController: Bool = false,
+        retryDelay: Duration = .zero
+    ) {
+        isConfigured = feedURL != nil
+        self.feedURL = feedURL
+        self.currentBuild = currentBuild
+        self.currentVersion = currentVersion
+        self.transport = transport
+        self.enableSparkleController = enableSparkleController
+        self.retryDelay = retryDelay
     }
 
     public func start() {
-        guard isConfigured, controller == nil else { return }
+        guard enableSparkleController, isConfigured, controller == nil else { return }
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     }
 
     /// Reads the feed first; Sparkle's UI is shown only when a newer build exists. A missing feed (no release yet) means
     /// up to date, so the user never sees Sparkle's "error retrieving update information" for a normal "no update".
+    /// Retries once on transient network errors and falls back to the GitHub latest-release metadata endpoint when the
+    /// asset CDN redirect fails, so an already-current installation does not falsely report an error.
     public func checkForUpdates() async -> UpdateCheckOutcome {
         start()
         guard let feedURL, let transport else {
             controller?.checkForUpdates(nil)
             return .updateAvailable
         }
-        let outcome: UpdateCheckOutcome
-        do {
-            let response = try await transport.send(HTTPRequest(url: feedURL, timeout: .seconds(15)), engine: .updateFeed)
-            outcome = UpdateFeedDecision.outcome(status: response.status, body: response.body, currentBuild: currentBuild, currentVersion: currentVersion)
-        } catch {
-            outcome = .unavailable
+        var outcome = await fetchAppcast(feedURL: feedURL, transport: transport)
+        if outcome == .unavailable, let latestURL = UpdateFeedDecision.githubLatestReleaseURL(for: feedURL) {
+            outcome = await fetchGitHubLatest(latestURL: latestURL, transport: transport)
         }
         if outcome == .updateAvailable { controller?.checkForUpdates(nil) }
         return outcome
+    }
+
+    private func fetchAppcast(feedURL: URL, transport: any HTTPTransport) async -> UpdateCheckOutcome {
+        let request = HTTPRequest(url: feedURL, timeout: .seconds(15))
+        for attempt in 0..<2 {
+            do {
+                let response = try await transport.send(request, engine: .updateFeed)
+                let outcome = UpdateFeedDecision.outcome(
+                    status: response.status,
+                    body: response.body,
+                    currentBuild: currentBuild,
+                    currentVersion: currentVersion
+                )
+                if outcome != .unavailable || attempt == 1 { return outcome }
+            } catch {
+                if attempt == 1 { return .unavailable }
+            }
+            if retryDelay > .zero { try? await Task.sleep(for: retryDelay) }
+        }
+        return .unavailable
+    }
+
+    private func fetchGitHubLatest(latestURL: URL, transport: any HTTPTransport) async -> UpdateCheckOutcome {
+        let request = HTTPRequest(
+            url: latestURL,
+            headers: ["Accept": "application/json"],
+            timeout: .seconds(15)
+        )
+        for attempt in 0..<2 {
+            do {
+                let response = try await transport.send(request, engine: .updateFeed)
+                let outcome = UpdateFeedDecision.outcomeFromGitHubLatest(
+                    status: response.status,
+                    body: response.body,
+                    currentVersion: currentVersion
+                )
+                if outcome != .unavailable || attempt == 1 { return outcome }
+            } catch {
+                if attempt == 1 { return .unavailable }
+            }
+            if retryDelay > .zero { try? await Task.sleep(for: retryDelay) }
+        }
+        return .unavailable
     }
 
     public var canCheckForUpdates: Bool { isConfigured }
@@ -114,6 +177,62 @@ public enum UpdateFeedDecision {
         let builds = newestBuilds(in: xml)
         guard let newest = builds.max() else { return .upToDate(version: currentVersion) }
         return newest > currentBuild ? .updateAvailable : .upToDate(version: currentVersion)
+    }
+
+    /// Maps `https://github.com/<owner>/<repo>/releases/latest/download/<asset>` to
+    /// `https://github.com/<owner>/<repo>/releases/latest` for CDN-independent version verification.
+    public static func githubLatestReleaseURL(for feedURL: URL) -> URL? {
+        guard feedURL.scheme?.lowercased() == "https",
+              feedURL.host?.lowercased() == "github.com" else { return nil }
+        let parts = feedURL.pathComponents.filter { $0 != "/" }
+        guard parts.count >= 6,
+              parts[2] == "releases",
+              parts[3] == "latest",
+              parts[4] == "download" else { return nil }
+        return URL(string: "https://github.com/\(parts[0])/\(parts[1])/releases/latest")
+    }
+
+    /// Evaluates GitHub's `releases/latest` JSON (`Accept: application/json`) containing `tag_name`.
+    public static func outcomeFromGitHubLatest(status: Int, body: Data, currentVersion: String) -> UpdateCheckOutcome {
+        if status == 404 { return .upToDate(version: currentVersion) }
+        guard (200..<300).contains(status) else { return .unavailable }
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let tag = (json["tag_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !tag.isEmpty else { return .unavailable }
+        return isNewerVersion(tag, than: currentVersion) ? .updateAvailable : .upToDate(version: currentVersion)
+    }
+
+    /// Compares dotted numeric versions (`v0.0.008` == `0.0.8`; stable > `-rc.N`).
+    static func isNewerVersion(_ candidate: String, than current: String) -> Bool {
+        guard let lhs = parseVersion(candidate), let rhs = parseVersion(current) else { return false }
+        let count = max(lhs.core.count, rhs.core.count)
+        for index in 0..<count {
+            let a = index < lhs.core.count ? lhs.core[index] : 0
+            let b = index < rhs.core.count ? rhs.core[index] : 0
+            if a != b { return a > b }
+        }
+        switch (lhs.prerelease, rhs.prerelease) {
+        case (nil, .some): return true
+        case (.some, nil), (nil, nil): return false
+        case let (.some(a), .some(b)): return a.localizedStandardCompare(b) == .orderedDescending
+        }
+    }
+
+    private static func parseVersion(_ raw: String) -> (core: [Int], prerelease: String?)? {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("v") || trimmed.hasPrefix("V") { trimmed.removeFirst() }
+        guard !trimmed.isEmpty else { return nil }
+        let split = trimmed.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        let coreParts = split[0].split(separator: ".")
+        guard !coreParts.isEmpty else { return nil }
+        var nums: [Int] = []
+        nums.reserveCapacity(coreParts.count)
+        for part in coreParts {
+            guard let n = Int(part) else { return nil }
+            nums.append(n)
+        }
+        let prerelease = split.count > 1 && !split[1].isEmpty ? String(split[1]) : nil
+        return (nums, prerelease)
     }
 
     /// `<sparkle:version>` values (build numbers) of every item.

@@ -50,4 +50,73 @@ struct UpdateFeedDecisionTests {
         #expect(UpdateFeedDecision.outcome(status: 200, body: appcast, currentBuild: 91, currentVersion: "0.0.006") == .upToDate(version: "0.0.006"))
         #expect(UpdateFeedDecision.outcome(status: 200, body: appcast, currentBuild: 89, currentVersion: "0.0.004") == .updateAvailable)
     }
+
+    @Test func derivesGitHubLatestReleaseURLFromFeed() {
+        let feedURL = URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")!
+        #expect(UpdateFeedDecision.githubLatestReleaseURL(for: feedURL)?.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/latest")
+        let nonGitHub = URL(string: "https://example.com/appcast.xml")!
+        #expect(UpdateFeedDecision.githubLatestReleaseURL(for: nonGitHub) == nil)
+    }
+
+    @Test func githubLatestJSONComparesVersionsAccurately() {
+        let latest8 = Data(#"{"id":1,"tag_name":"v0.0.008"}"#.utf8)
+        let latest9 = Data(#"{"id":2,"tag_name":"v0.0.009"}"#.utf8)
+        let latestRC = Data(#"{"id":3,"tag_name":"v0.0.008-rc.1"}"#.utf8)
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latest8, currentVersion: "0.0.008") == .upToDate(version: "0.0.008"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latest8, currentVersion: "0.0.8") == .upToDate(version: "0.0.8"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latest8, currentVersion: "0.0.009") == .upToDate(version: "0.0.009"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latest9, currentVersion: "0.0.008") == .updateAvailable)
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latestRC, currentVersion: "0.0.008") == .upToDate(version: "0.0.008"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 200, body: latest8, currentVersion: "0.0.008-rc.1") == .updateAvailable)
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 404, body: Data(), currentVersion: "0.0.008") == .upToDate(version: "0.0.008"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubLatest(status: 503, body: Data(), currentVersion: "0.0.008") == .unavailable)
+    }
+
+    @Test @MainActor func updaterFallsBackToGitHubLatestWhenAppcastCDNFails() async {
+        let feedURL = URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")!
+        let stub = StubUpdateTransport { request throws(AppError) in
+            if request.url.path.hasSuffix("/appcast.xml") {
+                throw AppError.engine(.unreachable(.updateFeed))
+            }
+            #expect(request.url.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/latest")
+            #expect(request.headers["Accept"] == "application/json")
+            return HTTPResponse(status: 200, headers: [:], body: Data(#"{"tag_name":"v0.0.008"}"#.utf8))
+        }
+        let updater = SparkleUpdater(feedURL: feedURL, currentBuild: 102, currentVersion: "0.0.008", transport: stub)
+        let outcome = await updater.checkForUpdates()
+        #expect(outcome == .upToDate(version: "0.0.008"))
+        #expect(stub.requestURLs.count == 3) // 2 appcast attempts + 1 GitHub latest fallback
+    }
+
+    @Test @MainActor func updaterRetriesTransientAppcastFailureBeforeFallback() async {
+        let feedURL = URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")!
+        let appcast = feed([102])
+        let stub = StubUpdateTransport { request throws(AppError) in
+            if request.attempt == 1 { throw AppError.engine(.unreachable(.updateFeed)) }
+            return HTTPResponse(status: 200, headers: [:], body: appcast)
+        }
+        let updater = SparkleUpdater(feedURL: feedURL, currentBuild: 102, currentVersion: "0.0.008", transport: stub)
+        let outcome = await updater.checkForUpdates()
+        #expect(outcome == .upToDate(version: "0.0.008"))
+        #expect(stub.requestURLs.count == 2)
+    }
+}
+
+private final class StubUpdateTransport: HTTPTransport, @unchecked Sendable {
+    struct Call {
+        let url: URL
+        let headers: [String: String]
+        let attempt: Int
+    }
+    private let handler: @Sendable (Call) throws(AppError) -> HTTPResponse
+    private(set) var requestURLs: [URL] = []
+
+    init(handler: @escaping @Sendable (Call) throws(AppError) -> HTTPResponse) {
+        self.handler = handler
+    }
+
+    func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse {
+        requestURLs.append(request.url)
+        return try handler(Call(url: request.url, headers: request.headers, attempt: requestURLs.count))
+    }
 }
