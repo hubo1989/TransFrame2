@@ -154,7 +154,7 @@ final class CaptureController: OverlayViewDelegate {
     func overlayMouseDragged(_ point: QuartzPoint) {
         guard !busy, !finished else { return }
         preRun.cancel()
-        doubleClicks.markDragged()
+        doubleClicks.markDragged(to: point)
         let start = ContinuousClock.now
         let previousGeometry = selection.geometry()
         selection.mouseDragged(to: point)
@@ -335,12 +335,19 @@ extension CaptureController {
             canvas.onEscapeUnhandled = { [weak self] in self?.cancel() }
             canvas.keyHandler = { [weak self] event in self?.overlayKeyDown(event) ?? false }
             canvas.mouseDownHandler = { [weak self, weak editor, weak overlay] event, point in
-                guard let self, let editor, let overlay, editor.tool == nil, editor.textEditing == nil, editor.hitTest(point) == nil
+                guard let self, !self.busy, !self.finished, !self.isRuler,
+                      let editor, let overlay,
+                      !editor.isSingleClickTool, editor.textEditing == nil, !editor.isDoubleClickEditable(at: point)
                 else { return false }
                 let global = overlay.global(overlay.convert(event.locationInWindow, from: nil))
                 guard self.doubleClicks.press(at: global, clickCount: event.clickCount) else { return false }
                 self.perform(.copy)
                 return true
+            }
+            canvas.onMouseDragged = { [weak self, weak overlay] event in
+                guard let self, let overlay else { return }
+                let global = overlay.global(overlay.convert(event.locationInWindow, from: nil))
+                self.doubleClicks.markDragged(to: global)
             }
             let selectionFrame = canvas.frame
             canvas.onRender = { [weak self, weak canvas] plan in

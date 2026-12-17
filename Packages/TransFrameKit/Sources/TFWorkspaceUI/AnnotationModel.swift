@@ -177,3 +177,27 @@ public enum CanvasCursor: Equatable, Sendable {
     case arrow, crosshair, iBeam, move, moving
     case resize(AnnotationHandle)
 }
+
+extension AnnotationEditor {
+    var labelForTextField: String { labelProvider("tool.text") }
+    func accessibilityName(_ kind: AnnotationKind) -> String { labelProvider("tool.\(kind.rawValue)") }
+
+    /// True when the active tool commits or starts inline text editing on a single click without dragging.
+    public var isSingleClickTool: Bool {
+        tool == .text || tool == .numberLabel
+    }
+
+    /// True when a double-click at `point` opens inline text editing (ANN-08) rather than a canvas-level action.
+    public func isDoubleClickEditable(at point: DocumentPoint) -> Bool {
+        if !imageTextSegments.isEmpty { return true }
+        guard let hit = hitTest(point), let annotation = effectiveAnnotation(hit) else { return false }
+        switch annotation {
+        case .text, .callout:
+            return true
+        case .retouch(let retouch):
+            return retouch.replacement != nil
+        default:
+            return false
+        }
+    }
+}

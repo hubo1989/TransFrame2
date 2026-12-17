@@ -294,8 +294,8 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         }
         canvas.mouseDownHandler = { [weak self] event, point in
             guard let self, event.clickCount >= 2,
-                  self.model.editor.tool == nil, self.model.editor.textEditing == nil,
-                  self.model.editor.hitTest(point) == nil else { return false }
+                  !self.model.editor.isSingleClickTool, self.model.editor.textEditing == nil,
+                  !self.model.editor.isDoubleClickEditable(at: point) else { return false }
             self.model.copyAndClose { [weak self] in self?.window.close() }
             return true
         }

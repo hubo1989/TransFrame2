@@ -258,6 +258,9 @@ extension DocumentCanvasView {
             invalidateOverlay(all: true)
             return true
         }
+        if !additive, mouseDownHandler?(event, point) == true {
+            return true
+        }
         if !additive {
             inPlaceText.selected = []
             inPlaceText.onSelectionChange?([])
