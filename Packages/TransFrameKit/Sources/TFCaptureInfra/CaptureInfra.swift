@@ -286,8 +286,12 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
     public func captureStrip(_ rect: QuartzRect, excluding: Set<WindowID>) async throws(AppError) -> PixelImage {
         let topology = try await topology.topology()
         guard let display = topology.displays.first(where: { $0.frame.contains(rect) }) else { throw .capture(.selectionOutOfBounds) }
-        let shareable = try await shareableContent(refresh: true)
+        let needsRefresh = content == nil
+            || content?.displays.contains(where: { $0.displayID == display.id.raw }) != true
+            || !excluding.allSatisfy { id in content?.windows.contains(where: { WindowID($0.windowID) == id }) == true }
+        let shareable = try await shareableContent(refresh: needsRefresh)
         guard let scDisplay = shareable.displays.first(where: { $0.displayID == display.id.raw }) else {
+            content = nil
             throw .capture(.displayDisconnected(display.localizedName))
         }
         let excluded = await Self.excludedWindows(in: shareable, ids: excluding, hideDesktopIcons: hidesDesktopIcons())
@@ -299,10 +303,13 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         configuration.height = Int((local.height * display.scale).rounded())
         configuration.showsCursor = false
         configuration.captureResolution = .best
+        configuration.scalesToFit = false
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
         do {
             let image = try await OneShotCapture.image(filter: filter, configuration: configuration, timeout: .seconds(2))
             return PixelImage(cgImage: image, scale: display.scale)
         } catch {
+            content = nil
             throw .capture(.timedOut)
         }
     }

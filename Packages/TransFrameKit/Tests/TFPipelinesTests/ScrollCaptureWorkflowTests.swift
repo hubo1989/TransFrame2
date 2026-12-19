@@ -80,4 +80,132 @@ struct ScrollCaptureWorkflowTests {
         await #expect(throws: AppError.capture(.timedOut)) { _ = try await service.finish() }
         #expect(await sessions.sessionCount == 0)
     }
+
+    // MARK: - Realistic scrolling regression tests (HUBO-63)
+
+    /// Renders a textured multi-line document viewport at `scrollY` with optional scrollbar, subtle antialiasing noise,
+    /// and optional sticky top header / fixed bottom footer.
+    private func documentViewport(
+        width: Int = 240,
+        height: Int = 160,
+        scrollY: Int,
+        scale: Double = 2,
+        scrollbarThumbY: Int? = nil,
+        lumaJitter: Int = 0,
+        headerHeight: Int = 0,
+        footerHeight: Int = 0,
+        sparseWhitespace: Bool = false
+    ) throws -> PixelImage {
+        let context = try #require(TestImages.context(width: width, height: height))
+        // White page background.
+        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+        let dynamicTop = headerHeight
+        let dynamicBottom = height - footerHeight
+        let linePitch = sparseWhitespace ? 40 : 12
+
+        for screenY in dynamicTop..<dynamicBottom {
+            let docY = scrollY + (screenY - dynamicTop)
+            let lineIndex = docY / linePitch
+            let inLine = docY % linePitch
+            let hasContent = inLine >= 2 && inLine < (sparseWhitespace ? 5 : 7)
+            if hasContent {
+                // Distinct deterministic horizontal bar pattern per document line.
+                let barWidth = 40 + ((lineIndex * 37) % max(width - 90, 20))
+                let shade = max(0.0, min(1.0, (Double(20 + (lineIndex * 19) % 120) + Double(lumaJitter)) / 255.0))
+                context.setFillColor(red: shade, green: shade, blue: shade, alpha: 1)
+                context.fill(CGRect(x: 16, y: height - 1 - screenY, width: barWidth, height: 1))
+                // Second accent segment to make each line uniquely identifiable.
+                let accentX = 16 + (lineIndex * 29) % max(barWidth - 12, 1)
+                context.setFillColor(red: 0.15, green: 0.45, blue: 0.85, alpha: 1)
+                context.fill(CGRect(x: accentX, y: height - 1 - screenY, width: 10, height: 1))
+            }
+        }
+
+        // Optional sticky header (textured dark bar with light badge).
+        if headerHeight > 0 {
+            context.setFillColor(red: 0.12, green: 0.14, blue: 0.18, alpha: 1)
+            context.fill(CGRect(x: 0, y: height - headerHeight, width: width, height: headerHeight))
+            context.setFillColor(red: 0.9, green: 0.9, blue: 0.95, alpha: 1)
+            context.fill(CGRect(x: 16, y: height - headerHeight / 2 - 2, width: 60, height: 4))
+        }
+
+        // Optional fixed footer (textured input bar).
+        if footerHeight > 0 {
+            context.setFillColor(red: 0.92, green: 0.93, blue: 0.95, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: footerHeight))
+            context.setFillColor(red: 0.25, green: 0.28, blue: 0.35, alpha: 1)
+            context.fill(CGRect(x: 20, y: footerHeight / 2 - 2, width: width - 60, height: 4))
+        }
+
+        // Optional macOS overlay scrollbar on the right ~12pt (24px @2x) edge.
+        if let thumbY = scrollbarThumbY {
+            context.setFillColor(red: 0.35, green: 0.35, blue: 0.38, alpha: 1)
+            context.fill(CGRect(x: width - 16, y: height - thumbY - 40, width: 12, height: 40))
+        }
+
+        return PixelImage(cgImage: try #require(context.makeImage()), scale: scale)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func stitchesAcrossScrollbarMovementAndSubpixelJitter() async throws {
+        let f0 = try documentViewport(scrollY: 0, scrollbarThumbY: nil, lumaJitter: 0)
+        let f1 = try documentViewport(scrollY: 50, scrollbarThumbY: 20, lumaJitter: 3)
+        let f2 = try documentViewport(scrollY: 110, scrollbarThumbY: 60, lumaJitter: -2)
+        let strips = ScriptedStrips([.success(f0), .success(f1), .success(f2)])
+        let service = ScrollCaptureService(capturer: strips, sessions: sessions)
+        let stream = try await service.begin(rect, excluding: [])
+        var iterator = stream.makeAsyncIterator()
+        #expect(await iterator.next() == .progress(height: 160))
+        #expect(await iterator.next() == .progress(height: 210))
+        #expect(await iterator.next() == .progress(height: 270))
+        let id = try await service.finish()
+        let output = try await sessions.snapshot(of: id).baseImage
+        #expect(output.pixelSize == PixelSize(width: 240, height: 270))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func stitchesWithFixedHeaderAndFooterWithoutRepeatingFooter() async throws {
+        let f0 = try documentViewport(scrollY: 0, headerHeight: 28, footerHeight: 24)
+        let f1 = try documentViewport(scrollY: 40, headerHeight: 28, footerHeight: 24)
+        let f2 = try documentViewport(scrollY: 85, headerHeight: 28, footerHeight: 24)
+        let strips = ScriptedStrips([.success(f0), .success(f1), .success(f2)])
+        let service = ScrollCaptureService(capturer: strips, sessions: sessions)
+        let stream = try await service.begin(rect, excluding: [])
+        var iterator = stream.makeAsyncIterator()
+        #expect(await iterator.next() == .progress(height: 160))
+        #expect(await iterator.next() == .progress(height: 200))
+        #expect(await iterator.next() == .progress(height: 245))
+        let id = try await service.finish()
+        let output = try await sessions.snapshot(of: id).baseImage
+        #expect(output.pixelSize == PixelSize(width: 240, height: 245))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func sparseWhitespacePageDoesNotFalseMatchShiftOne() async throws {
+        let f0 = try documentViewport(height: 200, scrollY: 0, sparseWhitespace: true)
+        let f1 = try documentViewport(height: 200, scrollY: 80, sparseWhitespace: true)
+        let strips = ScriptedStrips([.success(f0), .success(f1)])
+        let service = ScrollCaptureService(capturer: strips, sessions: sessions)
+        let stream = try await service.begin(rect, excluding: [])
+        var iterator = stream.makeAsyncIterator()
+        #expect(await iterator.next() == .progress(height: 200))
+        #expect(await iterator.next() == .progress(height: 280))
+        let id = try await service.finish()
+        #expect(try await sessions.snapshot(of: id).baseImage.pixelSize == PixelSize(width: 240, height: 280))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func tracksLargeFastScrollJumpAndIgnoresUpwardRubberBand() async throws {
+        let f0 = try documentViewport(height: 200, scrollY: 0)
+        let f1 = try documentViewport(height: 200, scrollY: 165) // 82.5% of viewport height in one tick
+        let bounceUp = try documentViewport(height: 200, scrollY: 140)
+        let f2 = try documentViewport(height: 200, scrollY: 230)
+        let strips = ScriptedStrips([.success(f0), .success(f1), .success(bounceUp), .success(f2)])
+        let service = ScrollCaptureService(capturer: strips, sessions: sessions)
+        let stream = try await service.begin(rect, excluding: [])
+        var iterator = stream.makeAsyncIterator()
+        #expect(await iterator.next() == .progress(height: 200))
+        #expect(await iterator.next() == .progress(height: 365))
+        #expect(await iterator.next() == .progress(height: 430))
+        let id = try await service.finish()
+        #expect(try await sessions.snapshot(of: id).baseImage.pixelSize == PixelSize(width: 240, height: 430))
+    }
 }
