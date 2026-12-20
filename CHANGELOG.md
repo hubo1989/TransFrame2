@@ -2,6 +2,11 @@
 
 All notable changes to TransFrame 2.
 
+## 0.0.009 — 2026-12-20
+
+- Improve scrolling capture stitching reliability so scrolled content is stitched accurately instead of only capturing the final screen.
+- Retry Sparkle `appcast.xml` fetches on transient network errors, fall back to checking the GitHub latest release when the CDN is unreachable, and deduplicate concurrent update checks.
+
 ## 0.0.008 — 2026-12-17
 
 - Add configurable shortcuts for scrolling capture and allow live scrolling on the underlying window while scrolling capture is active.
