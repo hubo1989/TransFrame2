@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "저장 위치";
 "settings.general.saving" = "저장";
 "settings.general.sound" = "복사, 저장 또는 고정 시 사운드 재생";
+"settings.general.updateChannel" = "업데이트 채널";
+"settings.general.updateChannel.dev" = "개발 버전 (Pre-release)";
+"settings.general.updateChannel.stable" = "안정 버전 (Release)";
+"settings.general.updateChannelNote" = "안정 버전은 정식 릴리스만 받으며, 개발 버전은 사전 테스트용 프리릴리스 빌드도 함께 받습니다.";
+"settings.general.updates" = "업데이트";
 "settings.languages.capture" = "스크린샷 번역";
 "settings.languages.insert" = "번역하고 삽입";
 "settings.languages.source" = "원본 언어";

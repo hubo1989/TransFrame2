@@ -58,22 +58,47 @@ private extension PermissionKind {
 
 // MARK: - Updates (ONB-05). Sparkle starts only after onboarding (APP-07) and only with a configured feed.
 
+private final class SparkleFeedDelegate: NSObject, SPUUpdaterDelegate, Sendable {
+    private let feedURLStringBox: OSAllocatedUnfairLock<String?>
+
+    init(initialFeedURL: URL?) {
+        feedURLStringBox = OSAllocatedUnfairLock(initialState: initialFeedURL?.absoluteString)
+    }
+
+    func updateFeedURL(_ url: URL?) {
+        feedURLStringBox.withLock { $0 = url?.absoluteString }
+    }
+
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        feedURLStringBox.withLock { $0 }
+    }
+}
+
 @MainActor
 public final class SparkleUpdater: AppUpdating {
     private var controller: SPUStandardUpdaterController?
+    private let delegate: SparkleFeedDelegate
     private let isConfigured: Bool
-    private let feedURL: URL?
+    private let stableFeedURL: URL?
+    private let devFeedURL: URL?
+    public private(set) var channel: UpdateChannel
     private let currentBuild: Int
     private let currentVersion: String
     private let transport: (any HTTPTransport)?
     private let enableSparkleController: Bool
     private let retryDelay: Duration
 
-    public init(bundle: Bundle, transport: (any HTTPTransport)? = nil) {
+    public init(bundle: Bundle, channel: UpdateChannel = .stable, transport: (any HTTPTransport)? = nil) {
         let feed = bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? ""
         let key = bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
         isConfigured = !feed.isEmpty && !key.isEmpty
-        feedURL = URL(string: feed)
+        let stableURL = URL(string: feed)
+        stableFeedURL = stableURL
+        let explicitDevFeed = (bundle.object(forInfoDictionaryKey: "TFDevUpdateFeedURL") as? String)
+            .flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        devFeedURL = explicitDevFeed ?? stableURL.flatMap(UpdateFeedDecision.devFeedURL(for:))
+        self.channel = channel
+        delegate = SparkleFeedDelegate(initialFeedURL: channel == .dev ? (devFeedURL ?? stableURL) : stableURL)
         currentBuild = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         currentVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         self.transport = transport
@@ -83,6 +108,8 @@ public final class SparkleUpdater: AppUpdating {
 
     init(
         feedURL: URL?,
+        devFeedURL: URL? = nil,
+        channel: UpdateChannel = .stable,
         currentBuild: Int,
         currentVersion: String,
         transport: (any HTTPTransport)?,
@@ -90,7 +117,10 @@ public final class SparkleUpdater: AppUpdating {
         retryDelay: Duration = .zero
     ) {
         isConfigured = feedURL != nil
-        self.feedURL = feedURL
+        stableFeedURL = feedURL
+        self.devFeedURL = devFeedURL ?? feedURL.flatMap(UpdateFeedDecision.devFeedURL(for:))
+        self.channel = channel
+        delegate = SparkleFeedDelegate(initialFeedURL: channel == .dev ? (self.devFeedURL ?? feedURL) : feedURL)
         self.currentBuild = currentBuild
         self.currentVersion = currentVersion
         self.transport = transport
@@ -98,24 +128,48 @@ public final class SparkleUpdater: AppUpdating {
         self.retryDelay = retryDelay
     }
 
-    public func start() {
-        guard enableSparkleController, isConfigured, controller == nil else { return }
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    public var activeFeedURL: URL? {
+        switch channel {
+        case .stable: stableFeedURL
+        case .dev: devFeedURL ?? stableFeedURL
+        }
     }
 
-    /// Reads the feed first; Sparkle's UI is shown only when a newer build exists. A missing feed (no release yet) means
-    /// up to date, so the user never sees Sparkle's "error retrieving update information" for a normal "no update".
-    /// Retries once on transient network errors and falls back to the GitHub latest-release metadata endpoint when the
+    public func setChannel(_ channel: UpdateChannel) {
+        guard self.channel != channel else { return }
+        self.channel = channel
+        delegate.updateFeedURL(activeFeedURL)
+    }
+
+    public func start() {
+        guard enableSparkleController, isConfigured, controller == nil else { return }
+        delegate.updateFeedURL(activeFeedURL)
+        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+    }
+
+    /// Reads the active channel feed first; Sparkle's UI is shown only when a newer build exists. A missing feed (no
+    /// release yet) means up to date, so the user never sees Sparkle's "error retrieving update information" for a
+    /// normal "no update". Retries once on transient network errors and falls back to GitHub release metadata when the
     /// asset CDN redirect fails, so an already-current installation does not falsely report an error.
     public func checkForUpdates() async -> UpdateCheckOutcome {
         start()
-        guard let feedURL, let transport else {
+        delegate.updateFeedURL(activeFeedURL)
+        guard let feedURL = activeFeedURL, let transport else {
             controller?.checkForUpdates(nil)
             return .updateAvailable
         }
         var outcome = await fetchAppcast(feedURL: feedURL, transport: transport)
-        if outcome == .unavailable, let latestURL = UpdateFeedDecision.githubLatestReleaseURL(for: feedURL) {
-            outcome = await fetchGitHubLatest(latestURL: latestURL, transport: transport)
+        if outcome == .unavailable, let baseFeedURL = stableFeedURL {
+            switch channel {
+            case .stable:
+                if let latestURL = UpdateFeedDecision.githubLatestReleaseURL(for: baseFeedURL) {
+                    outcome = await fetchGitHubLatest(latestURL: latestURL, transport: transport)
+                }
+            case .dev:
+                if let releasesAPIURL = UpdateFeedDecision.githubReleasesAPIURL(for: baseFeedURL) {
+                    outcome = await fetchGitHubReleases(releasesAPIURL: releasesAPIURL, includePrereleases: true, transport: transport)
+                }
+            }
         }
         if outcome == .updateAvailable { controller?.checkForUpdates(nil) }
         return outcome
@@ -164,6 +218,34 @@ public final class SparkleUpdater: AppUpdating {
         return .unavailable
     }
 
+    private func fetchGitHubReleases(
+        releasesAPIURL: URL,
+        includePrereleases: Bool,
+        transport: any HTTPTransport
+    ) async -> UpdateCheckOutcome {
+        let request = HTTPRequest(
+            url: releasesAPIURL,
+            headers: ["Accept": "application/vnd.github+json"],
+            timeout: .seconds(15)
+        )
+        for attempt in 0..<2 {
+            do {
+                let response = try await transport.send(request, engine: .updateFeed)
+                let outcome = UpdateFeedDecision.outcomeFromGitHubReleases(
+                    status: response.status,
+                    body: response.body,
+                    currentVersion: currentVersion,
+                    includePrereleases: includePrereleases
+                )
+                if outcome != .unavailable || attempt == 1 { return outcome }
+            } catch {
+                if attempt == 1 { return .unavailable }
+            }
+            if retryDelay > .zero { try? await Task.sleep(for: retryDelay) }
+        }
+        return .unavailable
+    }
+
     public var canCheckForUpdates: Bool { isConfigured }
 }
 
@@ -180,8 +262,27 @@ public enum UpdateFeedDecision {
     }
 
     /// Maps `https://github.com/<owner>/<repo>/releases/latest/download/<asset>` to
+    /// `https://github.com/<owner>/<repo>/releases/download/dev-channel/<asset>`.
+    public static func devFeedURL(for stableFeedURL: URL) -> URL? {
+        guard let repo = githubRepo(for: stableFeedURL) else { return nil }
+        let asset = stableFeedURL.lastPathComponent.isEmpty ? "appcast.xml" : stableFeedURL.lastPathComponent
+        return URL(string: "https://github.com/\(repo.owner)/\(repo.name)/releases/download/dev-channel/\(asset)")
+    }
+
+    /// Maps `https://github.com/<owner>/<repo>/releases/latest/download/<asset>` to
     /// `https://github.com/<owner>/<repo>/releases/latest` for CDN-independent version verification.
     public static func githubLatestReleaseURL(for feedURL: URL) -> URL? {
+        guard let repo = githubRepo(for: feedURL) else { return nil }
+        return URL(string: "https://github.com/\(repo.owner)/\(repo.name)/releases/latest")
+    }
+
+    /// Maps a GitHub release feed URL to `https://api.github.com/repos/<owner>/<repo>/releases?per_page=10`.
+    public static func githubReleasesAPIURL(for feedURL: URL) -> URL? {
+        guard let repo = githubRepo(for: feedURL) else { return nil }
+        return URL(string: "https://api.github.com/repos/\(repo.owner)/\(repo.name)/releases?per_page=10")
+    }
+
+    private static func githubRepo(for feedURL: URL) -> (owner: String, name: String)? {
         guard feedURL.scheme?.lowercased() == "https",
               feedURL.host?.lowercased() == "github.com" else { return nil }
         let parts = feedURL.pathComponents.filter { $0 != "/" }
@@ -189,7 +290,7 @@ public enum UpdateFeedDecision {
               parts[2] == "releases",
               parts[3] == "latest",
               parts[4] == "download" else { return nil }
-        return URL(string: "https://github.com/\(parts[0])/\(parts[1])/releases/latest")
+        return (parts[0], parts[1])
     }
 
     /// Evaluates GitHub's `releases/latest` JSON (`Accept: application/json`) containing `tag_name`.
@@ -200,6 +301,32 @@ public enum UpdateFeedDecision {
               let tag = (json["tag_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !tag.isEmpty else { return .unavailable }
         return isNewerVersion(tag, than: currentVersion) ? .updateAvailable : .upToDate(version: currentVersion)
+    }
+
+    /// Evaluates GitHub's `/repos/<owner>/<repo>/releases` JSON array. Skips drafts and non-version utility tags (e.g. `dev-channel`).
+    public static func outcomeFromGitHubReleases(
+        status: Int,
+        body: Data,
+        currentVersion: String,
+        includePrereleases: Bool
+    ) -> UpdateCheckOutcome {
+        if status == 404 { return .upToDate(version: currentVersion) }
+        guard (200..<300).contains(status) else { return .unavailable }
+        guard let items = try? JSONSerialization.jsonObject(with: body) as? [[String: Any]] else { return .unavailable }
+        var hasNewer = false
+        for item in items {
+            if (item["draft"] as? Bool) == true { continue }
+            let isPrerelease = (item["prerelease"] as? Bool) == true
+            if !includePrereleases && isPrerelease { continue }
+            guard let tag = (item["tag_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !tag.isEmpty,
+                  parseVersion(tag) != nil else { continue }
+            if isNewerVersion(tag, than: currentVersion) {
+                hasNewer = true
+                break
+            }
+        }
+        return hasNewer ? .updateAvailable : .upToDate(version: currentVersion)
     }
 
     /// Compares dotted numeric versions (`v0.0.008` == `0.0.8`; stable > `-rc.N`).

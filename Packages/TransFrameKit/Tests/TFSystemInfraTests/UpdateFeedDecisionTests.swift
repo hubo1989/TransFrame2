@@ -54,8 +54,49 @@ struct UpdateFeedDecisionTests {
     @Test func derivesGitHubLatestReleaseURLFromFeed() {
         let feedURL = URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")!
         #expect(UpdateFeedDecision.githubLatestReleaseURL(for: feedURL)?.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/latest")
+        #expect(UpdateFeedDecision.devFeedURL(for: feedURL)?.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/download/dev-channel/appcast.xml")
+        #expect(UpdateFeedDecision.githubReleasesAPIURL(for: feedURL)?.absoluteString == "https://api.github.com/repos/hubo1989/TransFrame2/releases?per_page=10")
         let nonGitHub = URL(string: "https://example.com/appcast.xml")!
         #expect(UpdateFeedDecision.githubLatestReleaseURL(for: nonGitHub) == nil)
+        #expect(UpdateFeedDecision.devFeedURL(for: nonGitHub) == nil)
+        #expect(UpdateFeedDecision.githubReleasesAPIURL(for: nonGitHub) == nil)
+    }
+
+    @Test func githubReleasesArrayEvaluatesStableAndDevChannels() {
+        let payload = Data("""
+        [
+          {"tag_name": "dev-channel", "draft": false, "prerelease": true},
+          {"tag_name": "v0.0.010", "draft": true, "prerelease": true},
+          {"tag_name": "v0.0.009", "draft": false, "prerelease": true},
+          {"tag_name": "v0.0.008", "draft": false, "prerelease": false}
+        ]
+        """.utf8)
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: false) == .upToDate(version: "0.0.008"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: true) == .updateAvailable)
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.009", includePrereleases: true) == .upToDate(version: "0.0.009"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 404, body: Data(), currentVersion: "0.0.009", includePrereleases: true) == .upToDate(version: "0.0.009"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 500, body: Data(), currentVersion: "0.0.009", includePrereleases: true) == .unavailable)
+    }
+
+    @Test @MainActor func updaterSwitchesBetweenStableAndDevFeedsAndFallbacks() async {
+        let feedURL = URL(string: "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")!
+        let stub = StubUpdateTransport { request throws(AppError) in
+            if request.url.absoluteString.contains("/releases/download/dev-channel/appcast.xml") {
+                throw AppError.engine(.unreachable(.updateFeed))
+            }
+            #expect(request.url.absoluteString == "https://api.github.com/repos/hubo1989/TransFrame2/releases?per_page=10")
+            #expect(request.headers["Accept"] == "application/vnd.github+json")
+            let releases = Data(#"[{"tag_name":"v0.0.009","draft":false,"prerelease":true}]"#.utf8)
+            return HTTPResponse(status: 200, headers: [:], body: releases)
+        }
+        let updater = SparkleUpdater(feedURL: feedURL, channel: .stable, currentBuild: 102, currentVersion: "0.0.008", transport: stub)
+        #expect(updater.activeFeedURL?.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/latest/download/appcast.xml")
+        updater.setChannel(.dev)
+        #expect(updater.channel == .dev)
+        #expect(updater.activeFeedURL?.absoluteString == "https://github.com/hubo1989/TransFrame2/releases/download/dev-channel/appcast.xml")
+        let outcome = await updater.checkForUpdates()
+        #expect(outcome == .updateAvailable)
+        #expect(stub.requestURLs.count == 3) // 2 dev appcast attempts + 1 GitHub releases API fallback
     }
 
     @Test func githubLatestJSONComparesVersionsAccurately() {

@@ -215,6 +215,7 @@ public final class FakeRouter: AppRouting {
 public final class FakeUpdater: AppUpdating, @unchecked Sendable {
     public let started = Locked(0)
     public let checks = Locked(0)
+    public let currentChannel = Locked<UpdateChannel>(.stable)
     public init() {}
     @MainActor public func start() { started.mutate { $0 += 1 } }
     public let outcome = Locked<UpdateCheckOutcome>(.upToDate(version: "2.0.0"))
@@ -222,6 +223,8 @@ public final class FakeUpdater: AppUpdating, @unchecked Sendable {
         checks.mutate { $0 += 1 }
         return outcome.current
     }
+    @MainActor public func setChannel(_ channel: UpdateChannel) { currentChannel.current = channel }
+    @MainActor public var channel: UpdateChannel { currentChannel.current }
     @MainActor public var canCheckForUpdates: Bool { started.current > 0 }
 }
 

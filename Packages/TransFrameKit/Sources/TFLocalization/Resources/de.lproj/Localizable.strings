@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "Speicherort";
 "settings.general.saving" = "Speichern";
 "settings.general.sound" = "Ton beim Kopieren, Speichern oder Anheften abspielen";
+"settings.general.updateChannel" = "Update-Kanal";
+"settings.general.updateChannel.dev" = "Entwicklung (Pre-release)";
+"settings.general.updateChannel.stable" = "Stabil (Release)";
+"settings.general.updateChannelNote" = "Stabil erhält nur offizielle Releases; Entwicklung erhält auch Vorabversionen zum frühen Testen.";
+"settings.general.updates" = "Updates";
 "settings.languages.capture" = "Screenshot-Übersetzung";
 "settings.languages.insert" = "Übersetzen und Einfügen";
 "settings.languages.source" = "Von";

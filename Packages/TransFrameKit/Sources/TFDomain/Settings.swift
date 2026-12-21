@@ -21,6 +21,13 @@ public struct CredentialRef: Sendable, Codable, Hashable, CustomStringConvertibl
     public static func imageHost(_ id: EngineID, _ field: String) -> CredentialRef { CredentialRef("host.\(id.raw).\(field)") }
 }
 
+public enum UpdateChannel: String, Sendable, Codable, Equatable, CaseIterable {
+    /// Promoted GitHub Releases (`releases/latest`).
+    case stable
+    /// Includes GitHub Pre-releases (`dev-channel` feed).
+    case dev
+}
+
 public struct GeneralSettings: Sendable, Codable, Equatable {
     public var schemaVersion = 1
     /// nil means the Desktop.
@@ -31,9 +38,11 @@ public struct GeneralSettings: Sendable, Codable, Equatable {
     /// Capture highlights the window under the pointer for click selection and double-click copy (CAP-05, CAP-13).
     public var detectsWindows = true
     public var hidesDesktopIcons = false
+    /// Update feed channel: `stable` follows GitHub Releases, `dev` includes Pre-releases.
+    public var updateChannel: UpdateChannel = .stable
 
     public init() {}
-    private enum CodingKeys: String, CodingKey { case schemaVersion, saveLocationPath, interfaceLanguage, playsSound, detectsWindows, hidesDesktopIcons }
+    private enum CodingKeys: String, CodingKey { case schemaVersion, saveLocationPath, interfaceLanguage, playsSound, detectsWindows, hidesDesktopIcons, updateChannel }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = GeneralSettings()
@@ -43,6 +52,7 @@ public struct GeneralSettings: Sendable, Codable, Equatable {
         playsSound = c.value(.playsSound, default: d.playsSound)
         detectsWindows = c.value(.detectsWindows, default: d.detectsWindows)
         hidesDesktopIcons = c.value(.hidesDesktopIcons, default: d.hidesDesktopIcons)
+        updateChannel = c.value(.updateChannel, default: d.updateChannel)
     }
 }
 
