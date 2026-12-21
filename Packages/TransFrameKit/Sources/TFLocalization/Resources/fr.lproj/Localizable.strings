@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "Emplacement d’enregistrement";
 "settings.general.saving" = "Enregistrement";
 "settings.general.sound" = "Émettre un son lors de la copie, de l’enregistrement ou de l’épinglage";
+"settings.general.updateChannel" = "Canal de mise à jour";
+"settings.general.updateChannel.dev" = "Développement (Pre-release)";
+"settings.general.updateChannel.stable" = "Stable (Release)";
+"settings.general.updateChannelNote" = "Stable ne reçoit que les versions officielles ; Développement reçoit aussi les préversions pour tester en avance.";
+"settings.general.updates" = "Mises à jour";
 "settings.languages.capture" = "Traduction de capture d'écran";
 "settings.languages.insert" = "Traduire et insérer";
 "settings.languages.source" = "De";

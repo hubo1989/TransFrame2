@@ -132,15 +132,37 @@ jobs:
           fi
           xcrun stapler staple "build/TransFrame-2-$VERSION.dmg"
           xcrun stapler validate "build/TransFrame-2-$VERSION.dmg"
-      - name: Sparkle appcast (minimumSystemVersion 15.0)
+      - name: Sparkle appcast and binary deltas (minimumSystemVersion 15.0)
         env:
+          GH_TOKEN: ${{ github.token }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
-          SIGN_UPDATE=$(find build -path '*Sparkle*/bin/sign_update' -type f | head -1)
-          [ -n "$SIGN_UPDATE" ] || SIGN_UPDATE=$(find ~/Library/Developer/Xcode/DerivedData -path '*artifacts*sparkle*/bin/sign_update' -type f | head -1)
-          SIG=$(echo "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "build/TransFrame-2-$VERSION.dmg")
-          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/TransFrame-2-$VERSION.dmg"
-          cat > build/appcast.xml <<XML
+          mkdir -p build/appcast-archives
+          cp "build/TransFrame-2-$VERSION.dmg" build/appcast-archives/
+          # Fetch up to 3 recent prior DMG releases so Sparkle generate_appcast can build signed binary .delta patches.
+          PRIOR_TAGS=$(gh release list --limit 10 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and .tagName != "dev-channel" and .tagName != "'"$TAG"'")] | .[0:3] | .[].tagName' || true)
+          for PRIOR in $PRIOR_TAGS; do
+            gh release download "$PRIOR" --pattern "TransFrame-2-*.dmg" -D build/appcast-archives --skip-existing || true
+          done
+          SPARKLE_BIN=$(dirname "$(find build ~/Library/Developer/Xcode/DerivedData -ipath '*sparkle*/bin/sign_update' -type f 2>/dev/null | head -1)")
+          GENERATE_APPCAST="$SPARKLE_BIN/generate_appcast"
+          URL_PREFIX="https://github.com/${{ github.repository }}/releases/download/$TAG/"
+          RELEASE_LINK="https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          if [ -x "$GENERATE_APPCAST" ]; then
+            echo "$SPARKLE_PRIVATE_KEY" | "$GENERATE_APPCAST" \
+              --ed-key-file - \
+              --download-url-prefix "$URL_PREFIX" \
+              --full-release-notes-url "$RELEASE_LINK" \
+              --link "https://github.com/${{ github.repository }}" \
+              --maximum-deltas 3 \
+              --maximum-versions 1 \
+              -o build/appcast.xml \
+              build/appcast-archives
+          else
+            SIGN_UPDATE="$SPARKLE_BIN/sign_update"
+            SIG=$(echo "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "build/TransFrame-2-$VERSION.dmg")
+            URL="${URL_PREFIX}TransFrame-2-$VERSION.dmg"
+            cat > build/appcast.xml <<XML
           <?xml version="1.0" encoding="utf-8"?>
           <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
             <channel>
@@ -151,18 +173,35 @@ jobs:
                 <sparkle:version>$BUILD</sparkle:version>
                 <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
                 <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-                <sparkle:releaseNotesLink>https://github.com/${{ github.repository }}/releases/tag/$TAG</sparkle:releaseNotesLink>
+                <sparkle:releaseNotesLink>$RELEASE_LINK</sparkle:releaseNotesLink>
                 <enclosure url="$URL" type="application/octet-stream" $SIG />
               </item>
             </channel>
           </rss>
           XML
+          fi
           grep -q 'sparkle:edSignature' build/appcast.xml
+          ls -lh build/appcast-archives/*.delta 2>/dev/null || echo "No delta files generated for this release."
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           awk -v v="$VERSION" '/^## / { if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > build/notes.md
           [ -s build/notes.md ] || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
-          gh release create "$TAG" "build/TransFrame-2-$VERSION.dmg" build/appcast.xml --title "$RELEASE_TITLE" \
+          ASSETS=("build/TransFrame-2-$VERSION.dmg" "build/appcast.xml")
+          shopt -s nullglob
+          for DELTA in build/appcast-archives/*.delta; do
+            ASSETS+=("$DELTA")
+          done
+          shopt -u nullglob
+          gh release create "$TAG" "${ASSETS[@]}" --title "$RELEASE_TITLE" \
             --notes-file build/notes.md --verify-tag --prerelease --latest=false
+          # Keep the rolling dev-channel pre-release feed updated for users subscribed to the Dev channel.
+          if gh release view dev-channel >/dev/null 2>&1; then
+            gh release upload dev-channel build/appcast.xml --clobber
+          else
+            gh release create dev-channel build/appcast.xml \
+              --title "TransFrame 2 Dev Channel Feed" \
+              --notes "Rolling Sparkle appcast feed for the Dev (Pre-release) update channel." \
+              --prerelease --latest=false
+          fi

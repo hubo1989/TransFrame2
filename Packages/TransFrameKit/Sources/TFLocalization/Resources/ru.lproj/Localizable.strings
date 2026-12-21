@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "Место сохранения";
 "settings.general.saving" = "Сохранение";
 "settings.general.sound" = "Воспроизводить звук при копировании, сохранении или закреплении";
+"settings.general.updateChannel" = "Канал обновлений";
+"settings.general.updateChannel.dev" = "Разработка (Pre-release)";
+"settings.general.updateChannel.stable" = "Стабильный (Release)";
+"settings.general.updateChannelNote" = "Стабильный канал получает только официальные релизы; канал разработки также получает предварительные сборки для раннего тестирования.";
+"settings.general.updates" = "Обновления";
 "settings.languages.capture" = "Перевод скриншотов";
 "settings.languages.insert" = "Перевести и вставить";
 "settings.languages.source" = "Исходный язык";

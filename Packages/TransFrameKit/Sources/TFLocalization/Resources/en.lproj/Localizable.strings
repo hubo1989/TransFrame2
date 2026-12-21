@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "Save location";
 "settings.general.saving" = "Saving";
 "settings.general.sound" = "Play sound when copying, saving or pinning";
+"settings.general.updateChannel" = "Update channel";
+"settings.general.updateChannel.dev" = "Dev (Pre-release)";
+"settings.general.updateChannel.stable" = "Stable (Release)";
+"settings.general.updateChannelNote" = "Stable receives official releases only; Dev also receives pre-release builds for early testing.";
+"settings.general.updates" = "Updates";
 "settings.languages.capture" = "Screenshot Translation";
 "settings.languages.insert" = "Translate and Insert";
 "settings.languages.source" = "From";

@@ -55,7 +55,10 @@ final class AppCoordinator: AppRouting {
     private func launchSequence() async {
         let failed = await registerHotkeys()
         observeShortcuts()
+        syncAppBundleLanguages(services.settings.general.interfaceLanguage)
         observeLanguage()
+        services.updater.setChannel(services.settings.general.updateChannel)
+        observeUpdateChannel()
         await checkCoexistence(failedActions: failed)
         if await services.credentials.hasAnySecret() {
             _ = await services.unlocker.unlock(reason: services.localizer[.unlockReason])
@@ -104,8 +107,34 @@ final class AppCoordinator: AppRouting {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                services.localizer.setPreference(services.settings.general.interfaceLanguage)
+                let preference = services.settings.general.interfaceLanguage
+                services.localizer.setPreference(preference)
+                syncAppBundleLanguages(preference)
                 observeLanguage()
+            }
+        }
+    }
+
+    /// Keeps app-scoped `AppleLanguages` aligned with the chosen interface language so embedded frameworks such as
+    /// Sparkle render their UI in the matching language (effective on next launch for AppKit/Sparkle bundles).
+    private func syncAppBundleLanguages(_ preference: String?) {
+        if let preference, !preference.isEmpty {
+            UserDefaults.standard.set([preference], forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        }
+    }
+
+    private func observeUpdateChannel() {
+        let settings = services.settings
+        withObservationTracking {
+            let channel = settings.general.updateChannel
+            _ = channel
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                services.updater.setChannel(services.settings.general.updateChannel)
+                observeUpdateChannel()
             }
         }
     }

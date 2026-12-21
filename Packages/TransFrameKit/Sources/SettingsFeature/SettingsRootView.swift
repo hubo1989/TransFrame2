@@ -150,6 +150,13 @@ struct GeneralPage: View {
                     }
                 }
             }
+            Section(l10n[.settingsGeneralUpdates]) {
+                Picker(l10n[.settingsGeneralUpdateChannel], selection: settings.general.updateChannel) {
+                    Text(l10n[.settingsGeneralUpdateChannelStable]).tag(UpdateChannel.stable)
+                    Text(l10n[.settingsGeneralUpdateChannelDev]).tag(UpdateChannel.dev)
+                }
+                Text(l10n[.settingsGeneralUpdateChannelNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
+            }
             Section {
                 Button(l10n[.settingsGeneralResetAll], role: .destructive) { model.confirmingReset = true }
             }

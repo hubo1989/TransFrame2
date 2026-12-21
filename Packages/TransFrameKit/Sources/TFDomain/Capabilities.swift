@@ -434,6 +434,8 @@ public enum UpdateCheckOutcome: Sendable, Equatable {
 public protocol AppUpdating: Sendable {
     @MainActor func start()
     @MainActor func checkForUpdates() async -> UpdateCheckOutcome
+    @MainActor func setChannel(_ channel: UpdateChannel)
+    @MainActor var channel: UpdateChannel { get }
     @MainActor var canCheckForUpdates: Bool { get }
 }
 

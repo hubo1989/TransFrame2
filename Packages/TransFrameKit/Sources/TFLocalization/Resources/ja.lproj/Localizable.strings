@@ -511,6 +511,11 @@
 "settings.general.saveLocation" = "保存先";
 "settings.general.saving" = "保存";
 "settings.general.sound" = "コピー、保存、ピン留め時にサウンドを再生";
+"settings.general.updateChannel" = "アップデートチャンネル";
+"settings.general.updateChannel.dev" = "開発版（Pre-release）";
+"settings.general.updateChannel.stable" = "安定版（Release）";
+"settings.general.updateChannelNote" = "安定版は正式リリースのみを受け取ります。開発版は事前テスト用のプレリリース版も受け取ります。";
+"settings.general.updates" = "アップデート";
 "settings.languages.capture" = "スクリーンショット翻訳";
 "settings.languages.insert" = "翻訳して挿入";
 "settings.languages.source" = "翻訳元";
