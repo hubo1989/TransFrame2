@@ -188,7 +188,7 @@ jobs:
         run: |
           awk -v v="$VERSION" '/^## / { if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > build/notes.md
           [ -s build/notes.md ] || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
-          ASSETS=("build/TransFrame-2-$VERSION.dmg" "build/appcast.xml")
+          ASSETS=("build/TransFrame-2-$VERSION.dmg")
           shopt -s nullglob
           for DELTA in build/appcast-archives/*.delta; do
             ASSETS+=("$DELTA")
@@ -196,6 +196,14 @@ jobs:
           shopt -u nullglob
           gh release create "$TAG" "${ASSETS[@]}" --title "$RELEASE_TITLE" \
             --notes-file build/notes.md --verify-tag --prerelease --latest=false
+          # generate_appcast names a delta after the app ("TransFrame 2107-102.delta") and writes that name into the
+          # enclosure URL, but GitHub stores the uploaded asset without spaces ("TransFrame.2107-102.delta"). A feed
+          # published as generated points at 404s and every client silently falls back to the full DMG, so rewrite the
+          # URLs against the names the release actually has and refuse to publish a feed whose URLs do not resolve.
+          gh release view "$TAG" --json assets --jq '.assets[].name' > build/release-assets.txt
+          python3 Scripts/appcast_assets.py reconcile build/appcast.xml --assets build/release-assets.txt --tag "$TAG"
+          python3 Scripts/appcast_assets.py verify build/appcast.xml
+          gh release upload "$TAG" build/appcast.xml
           # Keep the rolling dev-channel pre-release feed updated for users subscribed to the Dev channel.
           if gh release view dev-channel >/dev/null 2>&1; then
             gh release upload dev-channel build/appcast.xml --clobber
