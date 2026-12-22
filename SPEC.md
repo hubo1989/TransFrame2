@@ -1772,7 +1772,7 @@ TXT-15 的实现会变：1.x 借用双语结果窗显示加载占位图，2.0 �
 | ONB-02 | 屏幕录制授权引导：拖拽式授权浮层，授权后自动收起 | `Services/PermissionManager.swift:293-320,363` | TFSystemInfra、OnboardingFeature | M | 1 | 对等 | ☐ |
 | ONB-03 | 辅助功能授权引导 | `Services/PermissionManager.swift:324-350` | TFSystemInfra、OnboardingFeature | M | 1 | 对等 | ☐ |
 | ONB-04 | 可以跳过授权；跳过后在完成页提醒 | `Features/Onboarding/OnboardingViewModel.swift:111`、`Features/Onboarding/OnboardingCompleteStepView.swift:53` | OnboardingFeature | U+S | 1 | 对等 | ☐ |
-| ONB-05 | 自动更新（Sparkle），关于窗口里可手动检查更新 | `App/AppDelegate.swift:27,199`、`Features/About/AboutView.swift:109` | TFSystemInfra、AboutFeature | I+M | 1 | 对等 | ☐ |
+| ONB-05 | 自动更新与手动检查统一走 Sparkle 标准流程（进度、结果提示、下载与重启），stable / dev 仅切换 feed，签名 + 公证 + 增量更新 | `App/AppDelegate.swift:27,199`、`Features/About/AboutView.swift:109` | TFSystemInfra、AboutFeature | I+M | 1 | 对等 | ☐ |
 | ONB-06 | 关于窗口：版本、版权、许可、项目链接、致谢 | `Features/About/AboutView.swift:10-121`、`Features/About/AcknowledgementsView.swift:6-124` | AboutFeature | S | 1 | 对等 | ☐ |
 | L10N-01 | 界面 10 种语言：英、简中、德、西、法、意、日、韩、葡、俄 | `Models/AppLanguage.swift:7-27` | TFLocalization | U | 1 | 对等 | ☐ |
 | L10N-02 | 默认跟随系统语言，系统语言不在支持列表时用英文 | `Models/AppLanguage.swift:158-175` | TFLocalization | U | 1 | 对等 | ☐ |
@@ -3117,6 +3117,7 @@ swift-snapshot-testing 是 2.0 新增的唯一第三方依赖。引入时固定�
 6. **签名与公证**沿用 1.x 的做法：同一个 Developer ID 团队，启用 Hardened Runtime，公证并 staple。不启用 App Sandbox（辅助功能与全局事件无法在沙盒内工作）。
 7. **1.x 用户的告知**只靠 v1 仓库的 README 与 2.0 的发布页（D22）；不做应用内提示，不做更新源层面的引导。
 8. **发布 2.0 时归档 v1 仓库**：打 tag `archive/v1`，在 GitHub 把仓库标记为 Archived，README 顶部加一条指向 TransFrame 2 的说明。不移除任何代码。这些是仓库级操作，届时逐项确认后执行。
+9. **更新交互**：手动检查统一走 `SPUStandardUpdaterController`，由 Sparkle 负责进度、无更新、失败、下载和重启 UI；调用前不另抓 appcast 或 GitHub Release API，也不维护第二套更新结果状态。`stable` / `dev` 切换只更新 `SPUUpdaterDelegate.feedURLString(for:)` 返回的 feed。`SUEnableAutomaticChecks` 保持 `true`；`automaticallyDownloadsUpdates` 不设置，沿用 Sparkle 默认的 `false`（后台自动下载是否开启需另行产品裁决）。
 
 #### 被否决的方案
 

@@ -98,7 +98,7 @@ final class CompositionRoot {
         credentials = KeychainCredentialStore(service: environment.credentialService) {
             await MainActor.run { unlocker.isUnlocked }
         }
-        updater = SparkleUpdater(bundle: .main, channel: settings.general.updateChannel, transport: transport)
+        updater = SparkleUpdater(bundle: .main, channel: settings.general.updateChannel)
         logger = OSEventLogger(subsystem: environment.bundleID)
         errors = StandardErrorPresenter(localizer: localizer, feedback: feedback, permissions: permissions, router: nil)
 
