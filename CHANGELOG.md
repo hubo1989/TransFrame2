@@ -9,8 +9,8 @@ All notable changes to TransFrame 2.
 ## 0.0.009 — 2026-12-22
 
 - Improve scrolling capture stitching reliability so scrolled content is stitched accurately instead of only capturing the final screen.
-- Retry Sparkle `appcast.xml` fetches on transient network errors, fall back to checking the GitHub latest release when the CDN is unreachable, and deduplicate concurrent update checks.
-- Localize the whole update experience (menu entry, checking, up-to-date, failure and no-update states, channel picker, delta fallback notice, and release notes link) into every supported language.
+- Use Sparkle's standard update flow for manual checks, eliminating duplicate appcast requests and re-entrant update sessions.
+- Reuse Sparkle's localized update progress and result UI while retaining the localized update channel picker.
 - Add an update channel setting: `stable` follows GitHub Releases, `dev` also includes Pre-releases.
 - Enable Sparkle binary delta updates (EdDSA-signed patches), falling back to a full download when a delta is unavailable.
 
