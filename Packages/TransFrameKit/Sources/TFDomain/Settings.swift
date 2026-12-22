@@ -42,7 +42,10 @@ public struct GeneralSettings: Sendable, Codable, Equatable {
     public var updateChannel: UpdateChannel = .stable
 
     public init() {}
-    private enum CodingKeys: String, CodingKey { case schemaVersion, saveLocationPath, interfaceLanguage, playsSound, detectsWindows, hidesDesktopIcons, updateChannel }
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, saveLocationPath, interfaceLanguage, playsSound
+        case detectsWindows, hidesDesktopIcons, updateChannel
+    }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = GeneralSettings()

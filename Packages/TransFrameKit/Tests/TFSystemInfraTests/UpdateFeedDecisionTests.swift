@@ -71,11 +71,21 @@ struct UpdateFeedDecisionTests {
           {"tag_name": "v0.0.008", "draft": false, "prerelease": false}
         ]
         """.utf8)
-        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: false) == .upToDate(version: "0.0.008"))
-        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: true) == .updateAvailable)
-        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 200, body: payload, currentVersion: "0.0.009", includePrereleases: true) == .upToDate(version: "0.0.009"))
-        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 404, body: Data(), currentVersion: "0.0.009", includePrereleases: true) == .upToDate(version: "0.0.009"))
-        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(status: 500, body: Data(), currentVersion: "0.0.009", includePrereleases: true) == .unavailable)
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(
+            status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: false
+        ) == .upToDate(version: "0.0.008"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(
+            status: 200, body: payload, currentVersion: "0.0.008", includePrereleases: true
+        ) == .updateAvailable)
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(
+            status: 200, body: payload, currentVersion: "0.0.009", includePrereleases: true
+        ) == .upToDate(version: "0.0.009"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(
+            status: 404, body: Data(), currentVersion: "0.0.009", includePrereleases: true
+        ) == .upToDate(version: "0.0.009"))
+        #expect(UpdateFeedDecision.outcomeFromGitHubReleases(
+            status: 500, body: Data(), currentVersion: "0.0.009", includePrereleases: true
+        ) == .unavailable)
     }
 
     @Test @MainActor func updaterSwitchesBetweenStableAndDevFeedsAndFallbacks() async {
