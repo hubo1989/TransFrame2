@@ -25,6 +25,7 @@ jobs:
           Scripts/check-l10n.sh
           Scripts/check-design.sh --self-test
           Scripts/check-design.sh
+          python3 Scripts/appcast_assets.py --self-test
           swiftlint lint --strict --quiet
       - name: Project is up to date
         run: |

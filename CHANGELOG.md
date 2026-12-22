@@ -2,6 +2,10 @@
 
 All notable changes to TransFrame 2.
 
+## Unreleased
+
+- Fix Sparkle delta updates in the release pipeline: the published `appcast.xml` now points at the delta file names GitHub actually stores (spaces become dots), and a release fails instead of publishing a feed whose download URLs do not resolve.
+
 ## 0.0.009 — 2026-12-22
 
 - Improve scrolling capture stitching reliability so scrolled content is stitched accurately instead of only capturing the final screen.
