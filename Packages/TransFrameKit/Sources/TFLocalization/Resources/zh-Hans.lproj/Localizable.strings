@@ -462,7 +462,11 @@
 "results.tabs" = "结果";
 "results.target" = "目标语言";
 "results.translation" = "翻译";
+"scrollCapture.alignment.aligned" = "已对齐，请继续缓慢滚动";
+"scrollCapture.alignment.needsAdjustment" = "未找到重叠内容，请向上回滚一点后缓慢重试";
+"scrollCapture.alignment.waiting" = "等待滚动";
 "scrollCapture.finish" = "完成";
+"scrollCapture.guide" = "在选区内缓慢向下滚动，并保持窗口不动。";
 "scrollCapture.progress" = "滚动以拼接 · %d 像素";
 "segment.failed" = "此行翻译失败";
 "segment.keptOriginal" = "保留原文";

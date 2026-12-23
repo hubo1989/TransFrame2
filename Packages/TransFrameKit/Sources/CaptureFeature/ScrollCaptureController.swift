@@ -15,6 +15,7 @@ final class ScrollCaptureController {
 
     func start(_ rect: QuartzRect, excluding: Set<WindowID>, complete: @escaping (Result<SessionID, AppError>) -> Void) {
         toolbar.scrollHeight = 0
+        toolbar.scrollAlignment = .waiting
         toolbar.scrollRunning = true
         eventsTask = Task { [self] in
             guard !Task.isCancelled else { return }
@@ -28,6 +29,8 @@ final class ScrollCaptureController {
                         if finishTask == nil, toolbar.onFinishScroll == nil {
                             toolbar.onFinishScroll = { [weak self] in self?.finish(complete) }
                         }
+                    case .alignment(let alignment):
+                        toolbar.scrollAlignment = alignment
                     case .reachedLimit:
                         finish(complete)
                     }

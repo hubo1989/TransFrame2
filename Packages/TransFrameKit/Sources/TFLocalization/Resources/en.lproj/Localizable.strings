@@ -462,7 +462,11 @@
 "results.tabs" = "Results";
 "results.target" = "Target Language";
 "results.translation" = "Translation";
+"scrollCapture.alignment.aligned" = "Aligned — keep scrolling";
+"scrollCapture.alignment.needsAdjustment" = "No overlap found — scroll back a little, then retry slowly";
+"scrollCapture.alignment.waiting" = "Waiting for you to scroll";
 "scrollCapture.finish" = "Finish";
+"scrollCapture.guide" = "Scroll down slowly inside the selection and keep the window still.";
 "scrollCapture.progress" = "Scroll to capture · %d px";
 "segment.failed" = "Translation failed for this line";
 "segment.keptOriginal" = "Kept as original";

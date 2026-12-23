@@ -31,6 +31,16 @@ struct ScrollCaptureWorkflowTests {
         return PixelImage(cgImage: try #require(context.makeImage()), scale: 2)
     }
 
+    private func nextEvent(
+        _ iterator: inout AsyncStream<ScrollCaptureEvent>.AsyncIterator
+    ) async -> ScrollCaptureEvent? {
+        while let event = await iterator.next() {
+            if case .alignment = event { continue }
+            return event
+        }
+        return nil
+    }
+
     @Test(.timeLimit(.minutes(1))) func skipsDuplicatesMismatchesAndFailedSamplesThenStitchesNewRows() async throws {
         let first = try strip(0..<24)
         let second = try strip(6..<30)
@@ -43,6 +53,9 @@ struct ScrollCaptureWorkflowTests {
         let stream = try await service.begin(rect, excluding: [WindowID(4)])
         var iterator = stream.makeAsyncIterator()
         #expect(await iterator.next() == .progress(height: 24))
+        #expect(await iterator.next() == .alignment(.waiting))
+        #expect(await iterator.next() == .alignment(.needsAdjustment))
+        #expect(await iterator.next() == .alignment(.aligned))
         #expect(await iterator.next() == .progress(height: 30))
         let id = try await service.finish()
         #expect(await iterator.next() == nil)
@@ -60,9 +73,9 @@ struct ScrollCaptureWorkflowTests {
         let service = ScrollCaptureService(capturer: strips, sessions: sessions)
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: height))
-        #expect(await iterator.next() == .reachedLimit)
-        #expect(await iterator.next() == nil)
+        #expect(await nextEvent(&iterator) == .progress(height: height))
+        #expect(await nextEvent(&iterator) == .reachedLimit)
+        #expect(await nextEvent(&iterator) == nil)
         let id = try await service.finish()
         #expect(try await sessions.snapshot(of: id).baseImage.pixelSize == PixelSize(width: 4, height: height))
         #expect(strips.requests.count == 1)
@@ -74,9 +87,9 @@ struct ScrollCaptureWorkflowTests {
         await #expect(throws: AppError.capture(.timedOut)) { _ = try await service.begin(rect, excluding: []) }
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: 24))
+        #expect(await nextEvent(&iterator) == .progress(height: 24))
         await service.cancel()
-        #expect(await iterator.next() == nil)
+        #expect(await nextEvent(&iterator) == nil)
         await #expect(throws: AppError.capture(.timedOut)) { _ = try await service.finish() }
         #expect(await sessions.sessionCount == 0)
     }
@@ -156,9 +169,9 @@ struct ScrollCaptureWorkflowTests {
         let service = ScrollCaptureService(capturer: strips, sessions: sessions)
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: 160))
-        #expect(await iterator.next() == .progress(height: 210))
-        #expect(await iterator.next() == .progress(height: 270))
+        #expect(await nextEvent(&iterator) == .progress(height: 160))
+        #expect(await nextEvent(&iterator) == .progress(height: 210))
+        #expect(await nextEvent(&iterator) == .progress(height: 270))
         let id = try await service.finish()
         let output = try await sessions.snapshot(of: id).baseImage
         #expect(output.pixelSize == PixelSize(width: 240, height: 270))
@@ -172,9 +185,9 @@ struct ScrollCaptureWorkflowTests {
         let service = ScrollCaptureService(capturer: strips, sessions: sessions)
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: 160))
-        #expect(await iterator.next() == .progress(height: 200))
-        #expect(await iterator.next() == .progress(height: 245))
+        #expect(await nextEvent(&iterator) == .progress(height: 160))
+        #expect(await nextEvent(&iterator) == .progress(height: 200))
+        #expect(await nextEvent(&iterator) == .progress(height: 245))
         let id = try await service.finish()
         let output = try await sessions.snapshot(of: id).baseImage
         #expect(output.pixelSize == PixelSize(width: 240, height: 245))
@@ -187,8 +200,8 @@ struct ScrollCaptureWorkflowTests {
         let service = ScrollCaptureService(capturer: strips, sessions: sessions)
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: 200))
-        #expect(await iterator.next() == .progress(height: 280))
+        #expect(await nextEvent(&iterator) == .progress(height: 200))
+        #expect(await nextEvent(&iterator) == .progress(height: 280))
         let id = try await service.finish()
         #expect(try await sessions.snapshot(of: id).baseImage.pixelSize == PixelSize(width: 240, height: 280))
     }
@@ -202,9 +215,9 @@ struct ScrollCaptureWorkflowTests {
         let service = ScrollCaptureService(capturer: strips, sessions: sessions)
         let stream = try await service.begin(rect, excluding: [])
         var iterator = stream.makeAsyncIterator()
-        #expect(await iterator.next() == .progress(height: 200))
-        #expect(await iterator.next() == .progress(height: 365))
-        #expect(await iterator.next() == .progress(height: 430))
+        #expect(await nextEvent(&iterator) == .progress(height: 200))
+        #expect(await nextEvent(&iterator) == .progress(height: 365))
+        #expect(await nextEvent(&iterator) == .progress(height: 430))
         let id = try await service.finish()
         #expect(try await sessions.snapshot(of: id).baseImage.pixelSize == PixelSize(width: 240, height: 430))
     }

@@ -462,7 +462,11 @@
 "results.tabs" = "결과";
 "results.target" = "대상 언어";
 "results.translation" = "번역";
+"scrollCapture.alignment.aligned" = "정렬되었습니다. 계속 천천히 스크롤하세요";
+"scrollCapture.alignment.needsAdjustment" = "겹치는 내용을 찾지 못했습니다. 조금 위로 되돌린 후 천천히 다시 시도하세요";
+"scrollCapture.alignment.waiting" = "스크롤을 기다리는 중";
 "scrollCapture.finish" = "완료";
+"scrollCapture.guide" = "선택 영역 안에서 천천히 아래로 스크롤하고 창은 움직이지 마세요.";
 "scrollCapture.progress" = "스크롤하여 캡처 · %d px";
 "segment.failed" = "이 줄을 번역하지 못했습니다";
 "segment.keptOriginal" = "원문 유지됨";

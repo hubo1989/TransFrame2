@@ -59,6 +59,7 @@ private final class ImmediateScrollWorkflow: ScrollCaptureWorkflow, @unchecked S
     func begin(_ rect: QuartzRect, excluding: Set<WindowID>) async throws(AppError) -> AsyncStream<ScrollCaptureEvent> {
         AsyncStream { continuation in
             continuation.yield(.progress(height: 400))
+            continuation.yield(.alignment(.aligned))
             continuation.finish()
         }
     }
@@ -162,9 +163,11 @@ struct CaptureActivationTests {
         controller.perform(.scroll)
 
         let startDeadline = ContinuousClock.now + .seconds(2)
-        while controller.toolbarModel.onFinishScroll == nil, ContinuousClock.now < startDeadline {
+        while controller.toolbarModel.onFinishScroll == nil || controller.toolbarModel.scrollAlignment != .aligned,
+              ContinuousClock.now < startDeadline {
             try await Task.sleep(for: .milliseconds(10))
         }
+        #expect(controller.toolbarModel.scrollAlignment == .aligned)
         controller.toolbarModel.onFinishScroll?()
 
         let finishDeadline = ContinuousClock.now + .seconds(2)

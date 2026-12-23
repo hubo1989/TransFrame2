@@ -462,7 +462,11 @@
 "results.tabs" = "Resultados";
 "results.target" = "Idioma de destino";
 "results.translation" = "Traducción";
+"scrollCapture.alignment.aligned" = "Alineado: sigue desplazándote";
+"scrollCapture.alignment.needsAdjustment" = "No se encontró contenido superpuesto; retrocede un poco e inténtalo de nuevo lentamente";
+"scrollCapture.alignment.waiting" = "Esperando que te desplaces";
 "scrollCapture.finish" = "Finalizar";
+"scrollCapture.guide" = "Desplázate lentamente hacia abajo dentro de la selección y no muevas la ventana.";
 "scrollCapture.progress" = "Desplázate para capturar · %d px";
 "segment.failed" = "Error al traducir esta línea";
 "segment.keptOriginal" = "Conservado en el original";
