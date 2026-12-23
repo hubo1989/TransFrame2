@@ -4,14 +4,18 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+## 0.0.010 — 2026-12-23
+
 - Add in-context scrolling capture instructions and live alignment feedback, including recovery guidance when frames cannot be stitched.
+- Use Sparkle's standard update flow for manual checks, eliminating duplicate appcast requests and re-entrant update sessions.
+- Reuse Sparkle's localized update progress and result UI while retaining the localized update channel picker.
 - Fix Sparkle delta updates in the release pipeline: the published `appcast.xml` now points at the delta file names GitHub actually stores (spaces become dots), and a release fails instead of publishing a feed whose download URLs do not resolve.
 
 ## 0.0.009 — 2026-12-22
 
 - Improve scrolling capture stitching reliability so scrolled content is stitched accurately instead of only capturing the final screen.
-- Use Sparkle's standard update flow for manual checks, eliminating duplicate appcast requests and re-entrant update sessions.
-- Reuse Sparkle's localized update progress and result UI while retaining the localized update channel picker.
+- Retry Sparkle `appcast.xml` fetches on transient network errors, fall back to checking the GitHub latest release when the CDN is unreachable, and deduplicate concurrent update checks.
+- Localize the whole update experience (menu entry, checking, up-to-date, failure and no-update states, channel picker, delta fallback notice, and release notes link) into every supported language.
 - Add an update channel setting: `stable` follows GitHub Releases, `dev` also includes Pre-releases.
 - Enable Sparkle binary delta updates (EdDSA-signed patches), falling back to a full download when a delta is unavailable.
 
