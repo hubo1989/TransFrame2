@@ -4,6 +4,7 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Add an inline check-for-updates icon to Settings → General → Updates and the status bar menu: it spins while checking, turns into a confirm mark when an update is found, fills a ring with the download progress, and asks to restart once the update is ready. The About window keeps Sparkle's standard update UI.
 ## 0.0.010 — 2026-12-23
 
 - Add in-context scrolling capture instructions and live alignment feedback, including recovery guidance when frames cannot be stitched.

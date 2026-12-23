@@ -27,6 +27,9 @@ public final class SettingsViewModel {
     public var settings: any SettingsProviding { deps.settings }
     public var l10n: Localizer { deps.localizer }
     var bindings: SettingsBindings { SettingsBindings(settings: deps.settings) }
+    /// Inline update flow (HUBO-71); `nil` when updates are not configured, which hides the icon.
+    public var updateFlow: UpdateFlowModel? { deps.updateFlow }
+    public var appVersion: String { deps.appVersion }
 
     /// Pages in sidebar order. Pages needing workflows only appear when those are wired.
     public var pages: [SettingsPage] {

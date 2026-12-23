@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "识别完成后自动复制到剪贴板";
 "settings.general.autoCopyTranslation" = "翻译完成后自动复制到剪贴板";
 "settings.general.capture" = "截图";
+"settings.general.checkForUpdates" = "检查更新";
 "settings.general.choose" = "选择…";
 "settings.general.detectWindows" = "自动识别窗口";
 "settings.general.detectWindowsNote" = "框选时高亮指针下的窗口。单击选中，双击复制到剪贴板。按 Tab 切换重叠窗口，按空格切换自由框选。";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "智能马赛克";
 "undo.style" = "修改样式";
 "unlock.reason" = "在本次运行中解锁已保存的 API 密钥";
+"update.icon.available" = "有可用更新，点击下载";
+"update.icon.check" = "检查更新";
+"update.icon.checking" = "正在检查更新…";
+"update.icon.downloading" = "正在下载更新…";
+"update.icon.extracting" = "正在准备更新…";
+"update.icon.installing" = "正在安装更新…";
+"update.icon.ready" = "更新已就绪，点击重启";
+"update.restart.confirm" = "确认重启";
+"update.restart.message" = "已下载 TransFrame 2 %@，现在重启以安装。";
+"update.restart.title" = "重启以完成更新？";
+"update.toast.failed" = "检查更新失败：%@";
+"update.toast.unavailable" = "暂时无法检查更新。";
+"update.toast.upToDate" = "当前已是最新版本（TransFrame 2 %@）。";

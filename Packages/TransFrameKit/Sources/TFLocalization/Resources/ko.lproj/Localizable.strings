@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "인식 완료 시 클립보드에 자동 복사";
 "settings.general.autoCopyTranslation" = "번역 완료 시 클립보드에 자동 복사";
 "settings.general.capture" = "캡처";
+"settings.general.checkForUpdates" = "업데이트 확인";
 "settings.general.choose" = "선택…";
 "settings.general.detectWindows" = "윈도우 자동 인식";
 "settings.general.detectWindowsNote" = "영역을 선택할 때 포인터 아래의 윈도우를 강조 표시합니다. 클릭하면 선택하고 이중 클릭하면 스크린샷을 클립보드에 복사합니다. Tab으로 겹친 윈도우를 전환하고 스페이스로 자유 선택으로 바꿉니다.";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "스마트 모자이크";
 "undo.style" = "스타일 변경";
 "unlock.reason" = "이 세션에 저장된 API 키의 잠금을 해제";
+"update.icon.available" = "업데이트 가능 — 클릭하여 다운로드";
+"update.icon.check" = "업데이트 확인";
+"update.icon.checking" = "업데이트 확인 중…";
+"update.icon.downloading" = "업데이트 다운로드 중…";
+"update.icon.extracting" = "업데이트 준비 중…";
+"update.icon.installing" = "업데이트 설치 중…";
+"update.icon.ready" = "업데이트 준비 완료 — 클릭하여 재시작";
+"update.restart.confirm" = "다시 시작";
+"update.restart.message" = "TransFrame 2 %@ 다운로드가 완료되었습니다. 지금 다시 시작하여 설치하세요.";
+"update.restart.title" = "업데이트하려면 다시 시작하시겠습니까?";
+"update.toast.failed" = "업데이트 확인 실패: %@";
+"update.toast.unavailable" = "지금은 업데이트를 확인할 수 없습니다.";
+"update.toast.upToDate" = "최신 버전입니다(TransFrame 2 %@).";

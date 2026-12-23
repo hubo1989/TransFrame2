@@ -151,6 +151,20 @@ struct GeneralPage: View {
                 }
             }
             Section(l10n[.settingsGeneralUpdates]) {
+                if let flow = model.updateFlow {
+                    LabeledContent(l10n[.settingsGeneralCheckForUpdates]) {
+                        UpdateFlowIcon(
+                            state: UpdateFlowPresentation.iconState(for: flow.phase),
+                            label: UpdateFlowPresentation.iconLabel(for: flow.phase, localizer: l10n)
+                        ) {
+                            if flow.phase == .readyToRelaunch {
+                                UpdateFlowPresentation.confirmRestart(flow, localizer: l10n)
+                            } else {
+                                UpdateFlowPresentation.performPrimaryAction(flow)
+                            }
+                        }
+                    }
+                }
                 Picker(l10n[.settingsGeneralUpdateChannel], selection: settings.general.updateChannel) {
                     Text(l10n[.settingsGeneralUpdateChannelStable]).tag(UpdateChannel.stable)
                     Text(l10n[.settingsGeneralUpdateChannelDev]).tag(UpdateChannel.dev)
@@ -162,6 +176,13 @@ struct GeneralPage: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: model.updateFlow?.notice, initial: false) { _, notice in
+            guard let notice, let flow = model.updateFlow else { return }
+            if let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: model.appVersion, localizer: l10n) {
+                model.deps.errors.toast(toast, near: nil)
+            }
+            flow.clearNotice()
+        }
         .confirmationDialog(l10n[.settingsGeneralResetConfirmTitle], isPresented: $model.confirmingReset) {
             Button(l10n[.settingsGeneralResetAll], role: .destructive) { model.resetAll() }
             Button(l10n[.actionCancel], role: .cancel) {}

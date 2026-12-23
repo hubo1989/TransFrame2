@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "Автоматически копировать результаты распознавания";
 "settings.general.autoCopyTranslation" = "Автоматически копировать результаты перевода";
 "settings.general.capture" = "Снимок экрана";
+"settings.general.checkForUpdates" = "Проверить обновления";
 "settings.general.choose" = "Выбрать…";
 "settings.general.detectWindows" = "Автоматически распознавать окна";
 "settings.general.detectWindowsNote" = "При выделении окно под указателем подсвечивается: один щелчок выбирает окно, двойной щелчок копирует снимок в буфер обмена. Tab переключает перекрывающиеся окна, пробел включает свободное выделение.";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "Умная мозаика";
 "undo.style" = "Изменить стиль";
 "unlock.reason" = "разблокировать сохранённые ключи API для этого сеанса";
+"update.icon.available" = "Доступно обновление — нажмите, чтобы скачать";
+"update.icon.check" = "Проверить обновления";
+"update.icon.checking" = "Проверка обновлений…";
+"update.icon.downloading" = "Скачивание обновления…";
+"update.icon.extracting" = "Подготовка обновления…";
+"update.icon.installing" = "Установка обновления…";
+"update.icon.ready" = "Обновление готово — нажмите, чтобы перезапустить";
+"update.restart.confirm" = "Перезапустить";
+"update.restart.message" = "TransFrame 2 %@ загружено. Перезапустите приложение, чтобы установить обновление.";
+"update.restart.title" = "Перезапустить для установки обновления?";
+"update.toast.failed" = "Не удалось проверить обновления: %@";
+"update.toast.unavailable" = "Проверка обновлений сейчас недоступна.";
+"update.toast.upToDate" = "У вас последняя версия — TransFrame 2 %@.";

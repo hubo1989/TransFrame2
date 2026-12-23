@@ -24,12 +24,17 @@ public struct SettingsDependencies {
     public let router: any AppRouting
     public let pasteboard: (any PasteboardAccessing)?
     public let osVersion: OSVersion
+    /// Inline update flow shared with the status bar menu (HUBO-71); `nil` hides the check icon.
+    public let updateFlow: UpdateFlowModel?
+    /// Version of the running build, shown in the "up to date" toast.
+    public let appVersion: String
 
     public init(
         settings: any SettingsProviding, localizer: Localizer, permissions: any PermissionChecking & PermissionGuiding,
         credentials: any CredentialStoring, unlocker: any CredentialUnlocking, catalog: (any EngineCatalogProviding)?,
         glossary: (any GlossaryWorkflow)?, errors: any ErrorPresenting, router: any AppRouting,
-        pasteboard: (any PasteboardAccessing)? = nil, osVersion: OSVersion = .current
+        pasteboard: (any PasteboardAccessing)? = nil, osVersion: OSVersion = .current,
+        updateFlow: UpdateFlowModel? = nil, appVersion: String = ""
     ) {
         self.settings = settings
         self.localizer = localizer
@@ -42,6 +47,8 @@ public struct SettingsDependencies {
         self.router = router
         self.pasteboard = pasteboard
         self.osVersion = osVersion
+        self.updateFlow = updateFlow
+        self.appVersion = appVersion
     }
 }
 
