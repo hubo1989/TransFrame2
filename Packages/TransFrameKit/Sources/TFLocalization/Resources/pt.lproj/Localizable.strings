@@ -462,7 +462,11 @@
 "results.tabs" = "Resultados";
 "results.target" = "Idioma de destino";
 "results.translation" = "Tradução";
+"scrollCapture.alignment.aligned" = "Alinhado — continue rolando";
+"scrollCapture.alignment.needsAdjustment" = "Nenhuma sobreposição encontrada — volte um pouco e tente novamente devagar";
+"scrollCapture.alignment.waiting" = "Aguardando rolagem";
 "scrollCapture.finish" = "Concluir";
+"scrollCapture.guide" = "Role lentamente para baixo dentro da seleção e mantenha a janela parada.";
 "scrollCapture.progress" = "Role para capturar · %d px";
 "segment.failed" = "Falha ao traduzir esta linha";
 "segment.keptOriginal" = "Mantido como original";

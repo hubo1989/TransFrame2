@@ -222,8 +222,15 @@ public protocol GlossaryWorkflow: Sendable {
 
 // MARK: Scroll capture (N-09)
 
+public enum ScrollCaptureAlignment: Sendable, Equatable {
+    case waiting
+    case aligned
+    case needsAdjustment
+}
+
 public enum ScrollCaptureEvent: Sendable, Equatable {
     case progress(height: Int)
+    case alignment(ScrollCaptureAlignment)
     case reachedLimit
 }
 

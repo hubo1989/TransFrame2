@@ -462,7 +462,11 @@
 "results.tabs" = "Ergebnisse";
 "results.target" = "Zielsprache";
 "results.translation" = "Übersetzung";
+"scrollCapture.alignment.aligned" = "Ausgerichtet — weiter scrollen";
+"scrollCapture.alignment.needsAdjustment" = "Keine Überschneidung gefunden — scrolle etwas zurück und versuche es langsam erneut";
+"scrollCapture.alignment.waiting" = "Warten auf Scrollen";
 "scrollCapture.finish" = "Fertig";
+"scrollCapture.guide" = "Scrolle langsam innerhalb der Auswahl nach unten und bewege das Fenster nicht.";
 "scrollCapture.progress" = "Zum Aufnehmen scrollen · %d px";
 "segment.failed" = "Übersetzung für diese Zeile fehlgeschlagen";
 "segment.keptOriginal" = "Original beibehalten";

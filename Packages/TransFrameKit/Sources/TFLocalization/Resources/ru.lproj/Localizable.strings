@@ -462,7 +462,11 @@
 "results.tabs" = "Результаты";
 "results.target" = "Целевой язык";
 "results.translation" = "Перевод";
+"scrollCapture.alignment.aligned" = "Совмещено — продолжайте прокрутку";
+"scrollCapture.alignment.needsAdjustment" = "Перекрытие не найдено — немного прокрутите назад и повторите медленнее";
+"scrollCapture.alignment.waiting" = "Ожидание прокрутки";
 "scrollCapture.finish" = "Готово";
+"scrollCapture.guide" = "Медленно прокручивайте вниз внутри выделения и не двигайте окно.";
 "scrollCapture.progress" = "Прокрутите для снимка · %d пикс.";
 "segment.failed" = "Не удалось перевести эту строку";
 "segment.keptOriginal" = "Оставлено без перевода";

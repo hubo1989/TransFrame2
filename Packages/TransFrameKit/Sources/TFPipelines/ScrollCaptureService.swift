@@ -2,6 +2,12 @@ import CoreGraphics
 import Foundation
 import TFDomain
 
+private enum ScrollCaptureIngestResult {
+    case unchanged
+    case aligned
+    case needsAdjustment
+}
+
 /// Scrolling capture (N-09): samples the rect, appends only newly scrolled rows found by overlap search, stops at 20 000 px.
 public actor ScrollCaptureService: ScrollCaptureWorkflow {
     public static let maxHeight = 20_000
@@ -18,6 +24,8 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
     private var footerStrip: CGImage?
     private var scale = 1.0
     private var width = 0
+    private var lastReportedHeight = 0
+    private var lastAlignment = ScrollCaptureAlignment.waiting
 
     private var totalHeight: Int { bodyHeight + (footerStrip?.height ?? 0) }
 
@@ -52,15 +60,35 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
         width = initial.width
         appendBody(initial)
         lastProfile = StripProfile(image: initial, scale: scale)
+        lastReportedHeight = totalHeight
+        lastAlignment = .waiting
         let (stream, continuation) = AsyncStream<ScrollCaptureEvent>.makeStream()
         continuation.yield(.progress(height: totalHeight))
+        continuation.yield(.alignment(.waiting))
         loop = Task { [capturer] in
             while self.runID == id, !Task.isCancelled, self.totalHeight < Self.maxHeight {
                 do { try await Task.sleep(for: Self.pollInterval) } catch { break }
                 guard self.runID == id, !Task.isCancelled else { break }
                 guard let strip = try? await capturer.captureStrip(rect, excluding: excluding) else { continue }
                 guard self.runID == id, !Task.isCancelled else { break }
-                if self.ingest(strip.cgImage) { continuation.yield(.progress(height: self.totalHeight)) }
+                switch self.ingest(strip.cgImage) {
+                case .unchanged:
+                    break
+                case .needsAdjustment:
+                    if self.lastAlignment != .needsAdjustment {
+                        self.lastAlignment = .needsAdjustment
+                        continuation.yield(.alignment(.needsAdjustment))
+                    }
+                case .aligned:
+                    if self.lastAlignment != .aligned {
+                        self.lastAlignment = .aligned
+                        continuation.yield(.alignment(.aligned))
+                    }
+                    if self.totalHeight != self.lastReportedHeight {
+                        self.lastReportedHeight = self.totalHeight
+                        continuation.yield(.progress(height: self.totalHeight))
+                    }
+                }
             }
             if self.runID == id, self.totalHeight >= Self.maxHeight { continuation.yield(.reachedLimit) }
             continuation.finish()
@@ -93,11 +121,12 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
     }
 
     /// Finds how far the new strip scrolled relative to the last one using tolerant luma row profiles; appends new rows only.
-    func ingest(_ strip: CGImage) -> Bool {
+    private func ingest(_ strip: CGImage) -> ScrollCaptureIngestResult {
         guard strip.width == width, let previous = lastProfile,
               let current = StripProfile(image: strip, scale: scale),
-              current.height == previous.height else { return false }
-        guard let match = Self.matchScroll(previous: previous, current: current), match.shift > 0 else { return false }
+              current.height == previous.height else { return .needsAdjustment }
+        guard let match = Self.matchScroll(previous: previous, current: current) else { return .needsAdjustment }
+        guard match.shift > 0 else { return .unchanged }
 
         let newFooterHeight = strip.height - match.dynamicBottom
         if footerStrip == nil, newFooterHeight > 0 {
@@ -120,14 +149,14 @@ public actor ScrollCaptureService: ScrollCaptureWorkflow {
                 progressed = true
             }
         }
-        guard progressed else { return false }
+        guard progressed else { return .aligned }
         if newFooterHeight > 0 {
             footerStrip = strip.cropping(to: CGRect(x: 0, y: match.dynamicBottom, width: strip.width, height: newFooterHeight))
         } else {
             footerStrip = nil
         }
         lastProfile = current
-        return true
+        return .aligned
     }
 
     private func appendBody(_ image: CGImage) {

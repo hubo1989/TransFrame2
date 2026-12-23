@@ -462,7 +462,11 @@
 "results.tabs" = "結果";
 "results.target" = "翻訳先の言語";
 "results.translation" = "翻訳";
+"scrollCapture.alignment.aligned" = "位置が合いました。このままゆっくりスクロールしてください";
+"scrollCapture.alignment.needsAdjustment" = "重なる部分が見つかりません。少し上に戻ってから、ゆっくり再試行してください";
+"scrollCapture.alignment.waiting" = "スクロールを待っています";
 "scrollCapture.finish" = "完了";
+"scrollCapture.guide" = "選択範囲内でゆっくり下にスクロールし、ウインドウは動かさないでください。";
 "scrollCapture.progress" = "スクロールしてキャプチャ · %d px";
 "segment.failed" = "この行の翻訳に失敗しました";
 "segment.keptOriginal" = "原文のまま保持";

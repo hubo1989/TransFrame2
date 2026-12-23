@@ -22,6 +22,7 @@ final class ToolbarModel {
     var scrollEnabled = false
     var scrollRunning = false
     var scrollHeight = 0
+    var scrollAlignment = ScrollCaptureAlignment.waiting
     var onFinishScroll: (() -> Void)?
     var onCloseResults: (() -> Void)?
     var onToggleDrawer: (() -> Void)?
@@ -44,7 +45,7 @@ struct InPlaceToolbarView: View {
         VStack(alignment: .trailing, spacing: DS.Space.s1) {
             FloatingToolbar {
                 if model.scrollRunning {
-                    Label(l10n.string(.scrollCaptureProgress, model.scrollHeight), systemImage: "arrow.down.to.line").font(DS.Typography.secondary)
+                    ScrollCaptureGuide(model: model)
                     ToolbarDivider()
                     Button(l10n[.scrollCaptureFinish]) { model.onFinishScroll?() }.prominentActionStyle()
                         .disabled(model.onFinishScroll == nil)
@@ -132,5 +133,56 @@ struct InPlaceToolbarView: View {
         Button(l10n[.actionCopy]) { perform(.copy) }
             .prominentActionStyle()
             .hoverHint(l10n[.actionCopy], keys: ["↩", "⌘C"], detail: l10n[.actionCopyHint])
+    }
+}
+
+/// Live instructions and stitching feedback while the frozen overlay lets the underlying page scroll.
+private struct ScrollCaptureGuide: View {
+    let model: ToolbarModel
+    @Environment(Localizer.self) private var l10n
+
+    private var statusText: String {
+        switch model.scrollAlignment {
+        case .waiting: l10n[.scrollCaptureAlignmentWaiting]
+        case .aligned: l10n[.scrollCaptureAlignmentAligned]
+        case .needsAdjustment: l10n[.scrollCaptureAlignmentNeedsAdjustment]
+        }
+    }
+
+    private var statusIcon: String {
+        switch model.scrollAlignment {
+        case .waiting: "arrow.down.circle"
+        case .aligned: "checkmark.circle.fill"
+        case .needsAdjustment: "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var statusTint: Color {
+        switch model.scrollAlignment {
+        case .waiting: DS.Palette.statusNeutral
+        case .aligned: DS.Palette.statusOK
+        case .needsAdjustment: DS.Palette.statusWarn
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Space.s1) {
+            Text(l10n[.scrollCaptureGuide])
+                .font(DS.Typography.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: DS.Space.s1) {
+                Image(systemName: statusIcon)
+                    .foregroundStyle(statusTint)
+                    .accessibilityHidden(true)
+                Text(statusText)
+                    .font(DS.Typography.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Label(l10n.string(.scrollCaptureProgress, model.scrollHeight), systemImage: "arrow.down.to.line")
+                .font(DS.Typography.monoCaption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: 320, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
