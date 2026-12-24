@@ -67,6 +67,9 @@ public final class UpdateFlowModel {
     /// Version Sparkle reported for the pending update (used by labels and the restart prompt).
     public private(set) var availableVersion: String?
     public private(set) var notice: UpdateFlowNotice?
+    /// Last finished outcome, kept on display (as a quiet trailing note) until the next check starts.
+    /// Without it the row would snap back to "Check for Updates" and the user would never see the result.
+    public private(set) var outcome: UpdateFlowNotice?
 
     @ObservationIgnored private var driver: (any UpdateFlowDriving)?
     @ObservationIgnored private var noticeID = 0
@@ -109,6 +112,7 @@ public final class UpdateFlowModel {
         phase = .checking
         availableVersion = nil
         notice = nil
+        outcome = nil
     }
 
     public func updateFound(version: String) {
@@ -174,6 +178,8 @@ public final class UpdateFlowModel {
 
     private func post(_ kind: UpdateFlowNotice.Kind, message: String = "") {
         noticeID += 1
-        notice = UpdateFlowNotice(id: noticeID, kind: kind, message: message)
+        let notice = UpdateFlowNotice(id: noticeID, kind: kind, message: message)
+        self.notice = notice
+        outcome = notice
     }
 }

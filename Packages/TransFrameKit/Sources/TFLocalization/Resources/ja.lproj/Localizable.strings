@@ -618,6 +618,9 @@
 "update.icon.extracting" = "アップデートを準備中…";
 "update.icon.installing" = "アップデートをインストール中…";
 "update.icon.ready" = "アップデート準備完了 — クリックして再起動";
+"update.outcome.failed" = "確認に失敗";
+"update.outcome.unavailable" = "利用できません";
+"update.outcome.upToDate" = "最新です";
 "update.restart.confirm" = "再起動";
 "update.restart.message" = "TransFrame 2 %@ をダウンロードしました。今すぐ再起動してインストールします。";
 "update.restart.title" = "アップデートのために再起動しますか？";

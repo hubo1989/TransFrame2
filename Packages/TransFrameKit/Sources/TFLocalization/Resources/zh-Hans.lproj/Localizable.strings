@@ -618,6 +618,9 @@
 "update.icon.extracting" = "正在准备更新…";
 "update.icon.installing" = "正在安装更新…";
 "update.icon.ready" = "更新已就绪，点击重启";
+"update.outcome.failed" = "检查失败";
+"update.outcome.unavailable" = "暂不可用";
+"update.outcome.upToDate" = "已是最新版本";
 "update.restart.confirm" = "确认重启";
 "update.restart.message" = "已下载 TransFrame 2 %@，现在重启以安装。";
 "update.restart.title" = "重启以完成更新？";

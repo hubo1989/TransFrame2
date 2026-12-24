@@ -22,16 +22,29 @@ public struct MenuItemModel: Equatable {
     /// Local key equivalent (for items without a global shortcut, e.g. ⌘O, ⌘,).
     public let keyEquivalent: (key: String, modifiers: ShortcutModifiers)?
     public let isEnabled: Bool
+    /// Leading SF Symbol (minimal style); every row carries one (HUBO-71 follow-up).
+    public let systemImage: String
 
     public init(
         title: String, kind: Kind, shortcut: GlobalShortcut? = nil,
-        keyEquivalent: (key: String, modifiers: ShortcutModifiers)? = nil, isEnabled: Bool = true
+        keyEquivalent: (key: String, modifiers: ShortcutModifiers)? = nil, isEnabled: Bool = true,
+        systemImage: String? = nil
     ) {
         self.title = title
         self.kind = kind
         self.shortcut = shortcut
         self.keyEquivalent = keyEquivalent
         self.isEnabled = isEnabled
+        self.systemImage = systemImage ?? Self.defaultSystemImage(for: kind)
+    }
+
+    /// Icons for action rows and submenu parents; separators and info rows have none.
+    static func defaultSystemImage(for kind: Kind) -> String {
+        switch kind {
+        case .separator, .info: ""
+        case .action(let route): MenuIcons.symbol(for: route)
+        case .submenu(let children): children.first?.systemImage ?? ""
+        }
     }
 
     public static let separator = MenuItemModel(title: "", kind: .separator)
@@ -39,6 +52,7 @@ public struct MenuItemModel: Equatable {
     public static func == (lhs: MenuItemModel, rhs: MenuItemModel) -> Bool {
         lhs.title == rhs.title && lhs.kind == rhs.kind && lhs.shortcut == rhs.shortcut && lhs.isEnabled == rhs.isEnabled
             && lhs.keyEquivalent?.key == rhs.keyEquivalent?.key && lhs.keyEquivalent?.modifiers == rhs.keyEquivalent?.modifiers
+            && lhs.systemImage == rhs.systemImage
     }
 
     public var route: AppRoute? { if case .action(let route) = kind { route } else { nil } }
@@ -81,7 +95,7 @@ public enum MenuBuilder {
             MenuItemModel(title: l[.menuCaptureFullScreen], kind: .action(.capture(.fullDisplay)), shortcut: shortcuts[.fullScreen]),
             MenuItemModel(title: l[.menuCaptureTranslate], kind: .action(.capture(.regionThenTranslate)), shortcut: shortcuts[.translationMode]),
             MenuItemModel(title: l[.menuCaptureScroll], kind: .action(.capture(.scroll)), shortcut: shortcuts[.scrollCapture]),
-            MenuItemModel(title: l[.menuCaptureTimer], kind: .submenu(timedCaptures)),
+            MenuItemModel(title: l[.menuCaptureTimer], kind: .submenu(timedCaptures), systemImage: "timer"),
             MenuItemModel(title: l[.menuCaptureRatio], kind: .submenu(aspectRatios)),
             MenuItemModel(title: l[.menuScreenRuler], kind: .action(.capture(.screenRuler))),
             .separator,
@@ -94,7 +108,7 @@ public enum MenuBuilder {
             .separator,
             MenuItemModel(title: l[.menuHistory], kind: .action(.openHistory(nil)), keyEquivalent: ("h", [.command, .shift])),
             MenuItemModel(title: l[.menuColorHistory], kind: .action(.openColorHistory)),
-            MenuItemModel(title: pinCount > 0 ? l.string(.menuPinsCount, pinCount) : l[.menuPins], kind: .submenu(pins)),
+            MenuItemModel(title: pinCount > 0 ? l.string(.menuPinsCount, pinCount) : l[.menuPins], kind: .submenu(pins), systemImage: "pin"),
             .separator,
             MenuItemModel(title: l[.menuSettings], kind: .action(.openSettings(nil)), keyEquivalent: (",", [.command])),
             MenuItemModel(title: l[.menuAbout], kind: .action(.openAbout)),
@@ -250,6 +264,7 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
             return item
         case .submenu(let children):
             let item = NSMenuItem(title: model.title, action: nil, keyEquivalent: "")
+            item.image = MenuIcons.menuImage(model.systemImage)
             let submenu = NSMenu(title: model.title)
             submenu.autoenablesItems = false
             for child in children { submenu.addItem(makeItem(child)) }
@@ -260,6 +275,7 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
             item.target = self
             item.representedObject = RouteBox(route)
             item.isEnabled = model.isEnabled
+            item.image = MenuIcons.menuImage(model.systemImage)
             if let shortcut = model.shortcut, let key = shortcut.keyEquivalent {
                 item.keyEquivalent = key
                 item.keyEquivalentModifierMask = shortcut.modifiers.eventFlags
@@ -293,5 +309,44 @@ extension ShortcutModifiers {
         if contains(.option) { flags.insert(.option) }
         if contains(.control) { flags.insert(.control) }
         return flags
+    }
+}
+
+// MARK: - Leading icons (HUBO-71 follow-up)
+
+/// One minimal, line-style SF Symbol per route so every status bar row carries a leading icon.
+enum MenuIcons {
+    static func symbol(for route: AppRoute) -> String {
+        switch route {
+        case .capture(.region): "viewfinder"
+        case .capture(.fullDisplay): "rectangle.inset.filled"
+        case .capture(.regionThenTranslate): "character.bubble"
+        case .capture(.scroll): "arrow.up.arrow.down"
+        case .captureAfter: "timer"
+        case .capture: "viewfinder"
+        case .captureWithRatio: "aspectratio"
+        case .pickColor: "eyedropper"
+        case .openImage: "photo"
+        case .openCollage: "square.grid.2x2"
+        case .translateSelectedText: "textformat"
+        case .translateAndInsert: "text.insert"
+        case .polishSelection: "sparkles"
+        case .openEditor: "square.and.pencil"
+        case .pin, .restorePinInteractions, .showAllPins: "pin"
+        case .openHistory: "clock"
+        case .openColorHistory: "paintpalette"
+        case .openSettings: "gearshape"
+        case .openOnboarding: "hand.wave"
+        case .openAbout: "info.circle"
+        case .checkForUpdates: "arrow.triangle.2.circlepath"
+        case .cancelMarkdownExport: "xmark.circle"
+        case .quit: "rectangle.portrait.and.arrow.right"
+        }
+    }
+
+    static func menuImage(_ symbol: String) -> NSImage? {
+        guard !symbol.isEmpty, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return nil }
+        image.isTemplate = true
+        return image
     }
 }

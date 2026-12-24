@@ -153,14 +153,21 @@ struct GeneralPage: View {
             Section(l10n[.settingsGeneralUpdates]) {
                 if let flow = model.updateFlow {
                     LabeledContent(l10n[.settingsGeneralCheckForUpdates]) {
-                        UpdateFlowIcon(
-                            state: UpdateFlowPresentation.iconState(for: flow.phase),
-                            label: UpdateFlowPresentation.iconLabel(for: flow.phase, localizer: l10n)
-                        ) {
-                            if flow.phase == .readyToRelaunch {
-                                UpdateFlowPresentation.confirmRestart(flow, localizer: l10n)
-                            } else {
-                                UpdateFlowPresentation.performPrimaryAction(flow)
+                        HStack(spacing: DS.Space.s2) {
+                            UpdateFlowIcon(
+                                state: UpdateFlowPresentation.iconState(for: flow.phase),
+                                label: UpdateFlowPresentation.iconLabel(for: flow.phase, localizer: l10n)
+                            ) {
+                                if flow.phase == .readyToRelaunch {
+                                    UpdateFlowPresentation.confirmRestart(flow, localizer: l10n)
+                                } else {
+                                    UpdateFlowPresentation.performPrimaryAction(flow)
+                                }
+                            }
+                            if flow.phase == .idle, let outcome = flow.outcome {
+                                let note = UpdateFlowPresentation.outcomeNote(outcome, currentVersion: model.appVersion, localizer: l10n)
+                                Text(note.text).font(DS.Typography.caption).foregroundStyle(note.tint).lineLimit(1)
+                                    .help(note.detail)
                             }
                         }
                     }

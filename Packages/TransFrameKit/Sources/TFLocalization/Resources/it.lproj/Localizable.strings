@@ -618,6 +618,9 @@
 "update.icon.extracting" = "Preparazione dell'aggiornamento…";
 "update.icon.installing" = "Installazione dell'aggiornamento…";
 "update.icon.ready" = "Aggiornamento pronto: fai clic per riavviare";
+"update.outcome.failed" = "Verifica non riuscita";
+"update.outcome.unavailable" = "Non disponibile";
+"update.outcome.upToDate" = "Aggiornato";
 "update.restart.confirm" = "Riavvia";
 "update.restart.message" = "TransFrame 2 %@ è stato scaricato. Riavvia ora per installarlo.";
 "update.restart.title" = "Riavviare per aggiornare?";

@@ -618,6 +618,9 @@
 "update.icon.extracting" = "업데이트 준비 중…";
 "update.icon.installing" = "업데이트 설치 중…";
 "update.icon.ready" = "업데이트 준비 완료 — 클릭하여 재시작";
+"update.outcome.failed" = "확인 실패";
+"update.outcome.unavailable" = "사용 불가";
+"update.outcome.upToDate" = "최신 상태";
 "update.restart.confirm" = "다시 시작";
 "update.restart.message" = "TransFrame 2 %@ 다운로드가 완료되었습니다. 지금 다시 시작하여 설치하세요.";
 "update.restart.title" = "업데이트하려면 다시 시작하시겠습니까?";

@@ -118,6 +118,19 @@ struct UpdateFlowModelTests {
         #expect(model.notice == nil)
     }
 
+    @Test @MainActor func outcomeStaysOnDisplayAfterTheNoticeIsConsumedUntilTheNextCheck() {
+        let model = UpdateFlowModel()
+        model.checkStarted()
+        model.upToDate()
+        model.clearNotice() // a host consumed the toast
+        #expect(model.phase == .idle)
+        #expect(model.outcome?.kind == .upToDate, "the row still needs the result to show it")
+        model.unavailable()
+        #expect(model.outcome?.kind == .unavailable)
+        model.checkStarted()
+        #expect(model.outcome == nil, "a new check clears the previous result")
+    }
+
     @Test @MainActor func iconTapsAreForwardedOnlyInTheMatchingPhase() {
         final class RecordingDriver: UpdateFlowDriving {
             var checks = 0, installs = 0, relaunches = 0

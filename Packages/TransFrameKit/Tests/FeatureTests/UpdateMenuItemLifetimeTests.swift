@@ -29,7 +29,8 @@ struct UpdateMenuItemLifetimeTests {
         controller = nil
 
         #expect(weakController != nil)
-        #expect(weakController?.item.target != nil)
+        // The row is a view item (it must not dismiss the menu on tap); its hosted view is what stays alive.
+        #expect(weakController?.item.view != nil)
         withExtendedLifetime(coordinator) {}
     }
 }

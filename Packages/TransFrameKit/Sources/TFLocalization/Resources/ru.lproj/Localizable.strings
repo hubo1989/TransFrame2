@@ -618,6 +618,9 @@
 "update.icon.extracting" = "Подготовка обновления…";
 "update.icon.installing" = "Установка обновления…";
 "update.icon.ready" = "Обновление готово — нажмите, чтобы перезапустить";
+"update.outcome.failed" = "Ошибка проверки";
+"update.outcome.unavailable" = "Недоступно";
+"update.outcome.upToDate" = "Актуально";
 "update.restart.confirm" = "Перезапустить";
 "update.restart.message" = "TransFrame 2 %@ загружено. Перезапустите приложение, чтобы установить обновление.";
 "update.restart.title" = "Перезапустить для установки обновления?";
