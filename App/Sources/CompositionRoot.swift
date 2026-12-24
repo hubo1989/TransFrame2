@@ -369,14 +369,14 @@ final class CompositionRoot {
         let updateItem = UpdateMenuItem(
             model: updater.updateFlow, localizer: localizer, appVersion: environment.version,
             onToast: { [errors] toast in errors.toast(toast, near: nil) }
-        ).item
+        )
         return AppFeatures(
             menuBar: MenuBarCoordinator(
                 settings: settings, localizer: localizer, router: coordinator,
                 image: NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil),
                 pinCount: { [weak coordinator] in coordinator?.pinCount ?? 0 },
                 canPolish: { [textTranslation] settings in await textTranslation.canPolish(settings: settings) },
-                updateItem: updateItem
+                updateItem: RetainedMenuItem(item: updateItem.item, owner: updateItem)
             ),
             settings: SettingsCoordinator(dependencies: SettingsDependencies(
                 settings: settings, localizer: localizer, permissions: permissions, credentials: credentials,

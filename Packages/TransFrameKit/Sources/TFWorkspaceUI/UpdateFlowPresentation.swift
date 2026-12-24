@@ -55,14 +55,81 @@ public enum UpdateFlowPresentation {
     }
 
     /// 16 pt menu image mirroring `UpdateFlowIcon` (same glyph and ring) for the native status bar menu row.
+    /// AppKit drawing avoids SwiftUI's Metal-backed renderer on headless Intel Macs.
     public static func menuImage(for state: UpdateIconState) -> NSImage {
         let side: CGFloat = 16
-        let renderer = ImageRenderer(content: UpdateFlowIcon(state: state, label: "", size: .compact, action: {}))
-        renderer.scale = 2
-        guard let cg = renderer.cgImage else { return NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in false } }
-        let image = NSImage(cgImage: cg, size: NSSize(width: side, height: side))
-        image.isTemplate = false
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
+            let bounds = NSRect(x: 0, y: 0, width: side, height: side)
+            switch state.glyph {
+            case .check:
+                drawMenuSymbol("arrow.down.circle", in: bounds.insetBy(dx: 0.8, dy: 0.8))
+            case .spinning:
+                drawMenuSpinner(in: bounds)
+            case .confirm:
+                drawMenuSymbol("checkmark.circle", in: bounds.insetBy(dx: 0.8, dy: 0.8))
+            case .downloading(let progress):
+                drawMenuProgressRing(progress: progress, in: bounds)
+                drawMenuSymbol("arrow.down", in: bounds.insetBy(dx: 4.8, dy: 4))
+            case .relaunch:
+                drawMenuSymbol("arrow.clockwise.circle", in: bounds.insetBy(dx: 0.8, dy: 0.8))
+            }
+            return true
+        }
+        image.isTemplate = true
         return image
+    }
+
+    private static func drawMenuSymbol(_ name: String, in rect: NSRect) {
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return }
+        symbol.isTemplate = true
+        let scale = min(rect.width / symbol.size.width, rect.height / symbol.size.height)
+        let size = NSSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+        symbol.draw(in: NSRect(
+            x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height
+        ))
+    }
+
+    private static func drawMenuSpinner(in rect: NSRect) {
+        let center = NSPoint(x: rect.midX, y: rect.midY)
+        let innerRadius = rect.width * 0.275
+        let outerRadius = rect.width * 0.4
+        for index in 0..<8 {
+            let angle = Double(index) * .pi / 4
+            let tick = NSBezierPath()
+            tick.move(to: NSPoint(x: center.x + innerRadius * cos(angle), y: center.y + innerRadius * sin(angle)))
+            tick.line(to: NSPoint(x: center.x + outerRadius * cos(angle), y: center.y + outerRadius * sin(angle)))
+            tick.lineWidth = rect.width * 0.075
+            tick.lineCapStyle = .round
+            NSColor.black.withAlphaComponent(0.35 + 0.65 * Double(index) / 7).setStroke()
+            tick.stroke()
+        }
+    }
+
+    private static func drawMenuProgressRing(progress: Double?, in rect: NSRect) {
+        let lineWidth = rect.width * 0.075
+        let ringRect = rect.insetBy(dx: lineWidth * 1.5, dy: lineWidth * 1.5)
+        let base = NSBezierPath(ovalIn: ringRect)
+        base.lineWidth = lineWidth
+        NSColor.black.withAlphaComponent(0.25).setStroke()
+        base.stroke()
+        guard let progress else { return }
+        let value = min(max(progress, 0), 1)
+        guard value > 0 else { return }
+        NSColor.black.setStroke()
+        if value == 1 {
+            let complete = NSBezierPath(ovalIn: ringRect)
+            complete.lineWidth = lineWidth
+            complete.stroke()
+            return
+        }
+        let arc = NSBezierPath()
+        arc.lineWidth = lineWidth
+        arc.lineCapStyle = .round
+        arc.appendArc(
+            withCenter: NSPoint(x: rect.midX, y: rect.midY), radius: ringRect.width / 2,
+            startAngle: 90, endAngle: 90 - 360 * value, clockwise: true
+        )
+        arc.stroke()
     }
 
     /// Restart confirmation shown when the user taps the relaunch icon; `install` runs the relaunch.
