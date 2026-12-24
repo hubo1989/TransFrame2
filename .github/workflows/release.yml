@@ -194,15 +194,27 @@ jobs:
             ASSETS+=("$DELTA")
           done
           shopt -u nullglob
-          gh release create "$TAG" "${ASSETS[@]}" --title "$RELEASE_TITLE" \
-            --notes-file build/notes.md --verify-tag --prerelease --latest=false
+          # A re-run for an existing tag (workflow_dispatch) finds the release already published: replace its assets instead of failing.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --title "$RELEASE_TITLE" \
+              --notes-file build/notes.md --verify-tag --prerelease --latest=false
+          fi
           # generate_appcast names a delta after the app ("TransFrame 2107-102.delta") and writes that name into the
           # enclosure URL, but GitHub stores the uploaded asset without spaces ("TransFrame.2107-102.delta"). A feed
           # published as generated points at 404s and every client silently falls back to the full DMG, so rewrite the
           # URLs against the names the release actually has and refuse to publish a feed whose URLs do not resolve.
           gh release view "$TAG" --json assets --jq '.assets[].name' > build/release-assets.txt
           python3 Scripts/appcast_assets.py reconcile build/appcast.xml --assets build/release-assets.txt --tag "$TAG"
-          python3 Scripts/appcast_assets.py verify build/appcast.xml
+          # GitHub serves release assets from a CDN that can keep answering 404 for a while after the upload; v0.0.010
+          # failed here one second after `gh release create`. Wait for propagation instead of refusing to publish.
+          for ATTEMPT in 1 2 3 4 5 6 7 8 9 10; do
+            if python3 Scripts/appcast_assets.py verify build/appcast.xml; then break; fi
+            [ "$ATTEMPT" -lt 10 ] || { echo "::error::release assets still not resolvable after 10 attempts"; exit 1; }
+            echo "release assets not resolvable yet (attempt $ATTEMPT/10); waiting 30s for GitHub propagation"
+            sleep 30
+          done
           gh release upload "$TAG" build/appcast.xml
           # Keep the rolling dev-channel pre-release feed updated for users subscribed to the Dev channel.
           if gh release view dev-channel >/dev/null 2>&1; then
