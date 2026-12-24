@@ -215,7 +215,7 @@ jobs:
             echo "release assets not resolvable yet (attempt $ATTEMPT/10); waiting 30s for GitHub propagation"
             sleep 30
           done
-          gh release upload "$TAG" build/appcast.xml
+          gh release upload "$TAG" build/appcast.xml --clobber
           # Keep the rolling dev-channel pre-release feed updated for users subscribed to the Dev channel.
           if gh release view dev-channel >/dev/null 2>&1; then
             gh release upload dev-channel build/appcast.xml --clobber
