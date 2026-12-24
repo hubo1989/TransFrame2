@@ -205,13 +205,15 @@ public final class UpdateMenuItem: NSObject {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                // Only failures leave the menu: the other outcomes are readable in the row itself.
-                if let notice = self.model.notice, notice.kind == .failed,
-                   let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: self.appVersion, localizer: self.localizer)
-                {
-                    self.onToast(toast)
-                    self.model.clearNotice()
-                } else if self.model.notice != nil {
+                // Every outcome is readable in the row: the model keeps it as `outcome` (rendered as the
+                // trailing note) until the next check starts. `notice` is the one-shot toast channel — a
+                // failure also leaves the menu as a toast, the other outcomes are consumed silently here.
+                if let notice = self.model.notice {
+                    if notice.kind == .failed,
+                       let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: self.appVersion, localizer: self.localizer)
+                    {
+                        self.onToast(toast)
+                    }
                     self.model.clearNotice()
                 }
                 self.observe()

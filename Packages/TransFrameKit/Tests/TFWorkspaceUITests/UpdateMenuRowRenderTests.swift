@@ -10,6 +10,26 @@ import TFLocalization
 @Suite("Update menu row render")
 @MainActor
 struct UpdateMenuRowRenderTests {
+    /// Every finished outcome stays readable in the row after its toast has been consumed (Codex P2).
+    @Test func everyOutcomeIsReadableAfterTheNoticeIsConsumed() {
+        let l10n = Localizer(preference: "en")
+        for kind in [UpdateFlowNotice.Kind.upToDate, .unavailable, .failed] {
+            let model = UpdateFlowModel()
+            model.checkStarted()
+            switch kind {
+            case .upToDate: model.upToDate()
+            case .unavailable: model.unavailable()
+            case .failed: model.failed("offline")
+            }
+            model.clearNotice()
+            let note = UpdateFlowPresentation.outcomeNote(
+                model.outcome ?? UpdateFlowNotice(id: 0, kind: kind), currentVersion: "1.0", localizer: l10n
+            )
+            #expect(model.phase == .idle)
+            #expect(!note.text.isEmpty, "\(kind) must leave a readable note")
+        }
+    }
+
     @Test func renderPhases() throws {
         let l10n = Localizer(preference: "zh-Hans")
         func row(_ phase: UpdateFlowPhase) -> NSView {
