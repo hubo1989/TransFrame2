@@ -6,7 +6,8 @@ import SwiftUI
 /// knowledge of Sparkle or the domain so it can be reused by Settings and the status bar menu alike.
 public struct UpdateIconState: Equatable {
     public enum Glyph: Equatable {
-        /// Download arrow — tapping starts a check.
+        /// Check arrows — tapping starts a check. No download glyph here: nothing downloads until the
+        /// user confirms an available update.
         case check
         /// Indeterminate spinner.
         case spinning
@@ -84,8 +85,8 @@ public struct UpdateFlowIcon: View {
     @ViewBuilder private var glyph: some View {
         switch state.glyph {
         case .check:
-            Image(systemName: "arrow.down.circle")
-                .font(.system(size: size.rawValue, weight: .regular))
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.system(size: size.rawValue - 4, weight: .medium))
                 .foregroundStyle(DS.Palette.accent)
         case .spinning:
             ProgressView()

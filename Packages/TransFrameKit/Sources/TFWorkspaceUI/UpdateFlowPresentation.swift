@@ -148,8 +148,10 @@ public enum UpdateFlowPresentation {
 
 /// Native menu row that mirrors the Settings icon: same glyph, same ring, same tap semantics.
 ///
-/// Menu bar extras do not reliably dispatch clicks to embedded SwiftUI (`NSMenuItem.view`), so the row keeps the
-/// native item and re-renders its `image` from the shared icon state whenever the phase changes.
+/// Unlike every other row, tapping it must **not** dismiss the menu — the user wants to watch the check
+/// finish and then confirm, download and restart in place. `NSMenuItem.view` gives the row its own
+/// gesture handling, so the click never reaches the menu's dismiss-on-action path. The row is a
+/// view item (not `NSMenuItem.image`) because it has to re-render live from the shared model.
 @MainActor
 public final class UpdateMenuItem: NSObject {
     public let item: NSMenuItem
@@ -157,6 +159,7 @@ public final class UpdateMenuItem: NSObject {
     private let localizer: Localizer
     private let appVersion: String
     private let onToast: (ToastModel) -> Void
+    private let hosting: NSHostingView<UpdateMenuRow>
     @ObservationIgnored private var observation: Any?
 
     public init(
@@ -166,25 +169,13 @@ public final class UpdateMenuItem: NSObject {
         self.localizer = localizer
         self.appVersion = appVersion
         self.onToast = onToast
-        item = NSMenuItem(title: "", action: #selector(activate), keyEquivalent: "")
+        let row = UpdateMenuRow(model: model, localizer: localizer, appVersion: appVersion)
+        hosting = NSHostingView(rootView: row)
+        hosting.frame.size = NSSize(width: MenuRowMetrics.width, height: MenuRowMetrics.height)
+        item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         super.init()
-        item.target = self
-        render()
+        item.view = hosting
         observe()
-    }
-
-    @objc private func activate() {
-        switch model.phase {
-        case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
-        default: UpdateFlowPresentation.performPrimaryAction(model)
-        }
-    }
-
-    private func render() {
-        let state = UpdateFlowPresentation.iconState(for: model.phase)
-        item.title = UpdateFlowPresentation.iconLabel(for: model.phase, localizer: localizer)
-        item.image = UpdateFlowPresentation.menuImage(for: state)
-        item.isEnabled = state.isEnabled
     }
 
     private func observe() {
@@ -195,15 +186,80 @@ public final class UpdateMenuItem: NSObject {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.render()
-                if let notice = self.model.notice,
+                // Only failures leave the menu: the other outcomes are readable in the row itself.
+                if let notice = self.model.notice, notice.kind == .failed,
                    let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: self.appVersion, localizer: self.localizer)
                 {
                     self.onToast(toast)
                     self.model.clearNotice()
+                } else if self.model.notice != nil {
+                    self.model.clearNotice()
                 }
                 self.observe()
             }
+        }
+    }
+}
+
+enum MenuRowMetrics {
+    /// Matches the native menu row footprint (icon column + title + trailing state).
+    static let width: CGFloat = 260
+    static let height: CGFloat = 22
+}
+
+/// The live row: leading icon, title that follows the phase, and a trailing progress percentage.
+struct UpdateMenuRow: View {
+    let model: UpdateFlowModel
+    let localizer: Localizer
+    let appVersion: String
+
+    var body: some View {
+        let phase = model.phase
+        HStack(spacing: DS.Space.s2) {
+            UpdateFlowIcon(
+                state: UpdateFlowPresentation.iconState(for: phase),
+                label: UpdateFlowPresentation.iconLabel(for: phase, localizer: localizer),
+                size: .compact
+            ) { tap() }
+            .disabled(false)
+            Text(UpdateFlowPresentation.iconLabel(for: phase, localizer: localizer))
+                .font(DS.Typography.body)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            trailing(for: phase)
+        }
+        .padding(.horizontal, DS.Space.s3)
+        .frame(width: MenuRowMetrics.width, height: MenuRowMetrics.height)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: tap)
+    }
+
+    @ViewBuilder private func trailing(for phase: UpdateFlowPhase) -> some View {
+        switch phase {
+        case .downloading(let progress):
+            if let progress {
+                Text(verbatim: "\(Int((progress * 100).rounded()))%")
+                    .font(DS.Typography.secondary.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        case .extracting(let progress):
+            Text(verbatim: "\(Int((progress * 100).rounded()))%")
+                .font(DS.Typography.secondary.monospacedDigit())
+                .foregroundStyle(.secondary)
+        case .available:
+            if let version = model.availableVersion {
+                Text(verbatim: version).font(DS.Typography.secondary).foregroundStyle(.secondary)
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private func tap() {
+        switch model.phase {
+        case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
+        default: UpdateFlowPresentation.performPrimaryAction(model)
         }
     }
 }
