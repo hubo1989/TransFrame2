@@ -28,13 +28,25 @@ struct UpdateMenuRowRenderTests {
             }
             return NSHostingView(rootView: UpdateMenuRow(model: model, localizer: l10n, appVersion: "0.0.010"))
         }
+        func outcomeRow(_ kind: UpdateFlowNotice.Kind) -> NSView {
+            let model = UpdateFlowModel()
+            model.checkStarted()
+            switch kind {
+            case .upToDate: model.upToDate()
+            case .unavailable: model.unavailable()
+            case .failed: model.failed("network unreachable")
+            }
+            model.clearNotice()
+            return NSHostingView(rootView: UpdateMenuRow(model: model, localizer: l10n, appVersion: "0.0.010"))
+        }
         let rows: [NSView] = [
             row(.idle), row(.checking), row(.available), row(.downloading(progress: nil)),
             row(.extracting(progress: 0)), row(.readyToRelaunch),
+            outcomeRow(.upToDate), outcomeRow(.unavailable), outcomeRow(.failed),
         ]
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
-        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 22 * 6)
+        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 22 * 9)
         let icons = NSHostingView(rootView: HStack(spacing: 8) {
             let iconPhases: [UpdateFlowPhase] = [
                 .idle, .checking, .available, .downloading(progress: 0.5), .extracting(progress: 0.5), .readyToRelaunch,
@@ -43,8 +55,8 @@ struct UpdateMenuRowRenderTests {
                 UpdateFlowIcon(state: UpdateFlowPresentation.iconState(for: p), label: "", action: {})
             }
         }.padding(6))
-        icons.frame = NSRect(x: 0, y: 22 * 6, width: 260, height: 34)
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 22 * 6 + 34))
+        icons.frame = NSRect(x: 0, y: 22 * 9, width: 260, height: 34)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 22 * 9 + 34))
         container.wantsLayer = true
         container.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         container.addSubview(stack)

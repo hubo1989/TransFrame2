@@ -54,6 +54,25 @@ public enum UpdateFlowPresentation {
         }
     }
 
+    /// Short trailing note for the last finished outcome, shown by the menu row and the Settings row
+    /// so the result stays readable after the icon has returned to idle.
+    public static func outcomeNote(_ outcome: UpdateFlowNotice, currentVersion: String, localizer l10n: Localizer) -> (
+        text: String, tint: Color, detail: String
+    ) {
+        let short: String = switch outcome.kind {
+        case .upToDate: l10n[.updateOutcomeUpToDate]
+        case .failed: l10n[.updateOutcomeFailed]
+        case .unavailable: l10n[.updateOutcomeUnavailable]
+        }
+        let tint: Color = switch outcome.kind {
+        case .upToDate: DS.Palette.statusOK
+        case .failed: DS.Palette.statusError
+        case .unavailable: DS.Palette.statusWarn
+        }
+        let detail = toast(for: outcome, currentVersion: currentVersion, localizer: l10n)?.message ?? short
+        return (short, tint, detail)
+    }
+
     /// 16 pt menu image mirroring `UpdateFlowIcon` (same glyph and ring) for the native status bar menu row.
     /// AppKit drawing avoids SwiftUI's Metal-backed renderer on headless Intel Macs.
     public static func menuImage(for state: UpdateIconState) -> NSImage {
@@ -250,6 +269,15 @@ struct UpdateMenuRow: View {
         case .available:
             if let version = model.availableVersion {
                 Text(verbatim: version).font(DS.Typography.secondary).foregroundStyle(.secondary)
+            }
+        case .idle:
+            if let outcome = model.outcome {
+                let note = UpdateFlowPresentation.outcomeNote(outcome, currentVersion: appVersion, localizer: localizer)
+                Text(note.text)
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(note.tint)
+                    .lineLimit(1)
+                    .help(note.detail)
             }
         default:
             EmptyView()

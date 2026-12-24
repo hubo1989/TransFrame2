@@ -618,6 +618,9 @@
 "update.icon.extracting" = "Update wird vorbereitet…";
 "update.icon.installing" = "Update wird installiert…";
 "update.icon.ready" = "Update bereit – Zum Neustarten klicken";
+"update.outcome.failed" = "Prüfung fehlgeschlagen";
+"update.outcome.unavailable" = "Nicht verfügbar";
+"update.outcome.upToDate" = "Aktuell";
 "update.restart.confirm" = "Neu starten";
 "update.restart.message" = "TransFrame 2 %@ wurde heruntergeladen. Starte jetzt neu, um es zu installieren.";
 "update.restart.title" = "Zum Aktualisieren neu starten?";
