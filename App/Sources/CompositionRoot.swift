@@ -364,16 +364,24 @@ final class CompositionRoot {
         let snapshotter = pipelines.snapshotter, capture = pipelines.capture
         let history = pipelines.history, colorPick = pipelines.colorPick
         let catalog = pipelines.catalog, glossary = pipelines.glossary
+        // One inline update flow (HUBO-71) shared by Settings → General → Updates and the status bar menu;
+        // the About window keeps Sparkle's standard UI.
+        let updateItem = UpdateMenuItem(
+            model: updater.updateFlow, localizer: localizer, appVersion: environment.version,
+            onToast: { [errors] toast in errors.toast(toast, near: nil) }
+        )
         return AppFeatures(
             menuBar: MenuBarCoordinator(
                 settings: settings, localizer: localizer, router: coordinator,
                 image: NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil),
                 pinCount: { [weak coordinator] in coordinator?.pinCount ?? 0 },
-                canPolish: { [textTranslation] settings in await textTranslation.canPolish(settings: settings) }
+                canPolish: { [textTranslation] settings in await textTranslation.canPolish(settings: settings) },
+                updateItem: RetainedMenuItem(item: updateItem.item, owner: updateItem)
             ),
             settings: SettingsCoordinator(dependencies: SettingsDependencies(
                 settings: settings, localizer: localizer, permissions: permissions, credentials: credentials,
-                unlocker: unlocker, catalog: catalog, glossary: glossary, errors: errors, router: coordinator, pasteboard: pasteboard
+                unlocker: unlocker, catalog: catalog, glossary: glossary, errors: errors, router: coordinator, pasteboard: pasteboard,
+                updateFlow: updater.updateFlow, appVersion: environment.version
             )),
             onboarding: OnboardingCoordinator(
                 permissions: permissions, settings: settings, localizer: localizer, appVersion: environment.version

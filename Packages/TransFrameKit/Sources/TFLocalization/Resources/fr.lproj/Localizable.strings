@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "Copier automatiquement les résultats de reconnaissance";
 "settings.general.autoCopyTranslation" = "Copier automatiquement les résultats de traduction";
 "settings.general.capture" = "Capture";
+"settings.general.checkForUpdates" = "Rechercher les mises à jour";
 "settings.general.choose" = "Choisir…";
 "settings.general.detectWindows" = "Détecter automatiquement les fenêtres";
 "settings.general.detectWindowsNote" = "Pendant la sélection, la fenêtre sous le pointeur est mise en évidence : cliquez pour la sélectionner, double-cliquez pour copier la capture dans le presse-papiers. Tab passe d'une fenêtre superposée à l'autre ; Espace bascule en sélection libre.";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "Mosaïque intelligente";
 "undo.style" = "Modifier le style";
 "unlock.reason" = "déverrouiller vos clés API enregistrées pour cette session";
+"update.icon.available" = "Mise à jour disponible – Cliquer pour télécharger";
+"update.icon.check" = "Rechercher les mises à jour";
+"update.icon.checking" = "Recherche de mises à jour…";
+"update.icon.downloading" = "Téléchargement de la mise à jour…";
+"update.icon.extracting" = "Préparation de la mise à jour…";
+"update.icon.installing" = "Installation de la mise à jour…";
+"update.icon.ready" = "Mise à jour prête – Cliquer pour redémarrer";
+"update.restart.confirm" = "Redémarrer";
+"update.restart.message" = "TransFrame 2 %@ a été téléchargé. Redémarrez maintenant pour l'installer.";
+"update.restart.title" = "Redémarrer pour mettre à jour ?";
+"update.toast.failed" = "Échec de la vérification des mises à jour : %@";
+"update.toast.unavailable" = "La vérification des mises à jour est momentanément indisponible.";
+"update.toast.upToDate" = "Vous êtes à jour — TransFrame 2 %@ est la dernière version.";

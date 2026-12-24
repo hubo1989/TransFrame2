@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "認識結果を自動的にクリップボードにコピー";
 "settings.general.autoCopyTranslation" = "翻訳結果を自動的にクリップボードにコピー";
 "settings.general.capture" = "キャプチャ";
+"settings.general.checkForUpdates" = "アップデートを確認";
 "settings.general.choose" = "選択…";
 "settings.general.detectWindows" = "ウインドウを自動認識";
 "settings.general.detectWindowsNote" = "範囲選択中はポインタの下のウインドウを強調表示します。クリックで選択し、ダブルクリックでスクリーンショットをクリップボードにコピーします。Tab で重なったウインドウを切り替え、スペースで自由選択に切り替えます。";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "スマートモザイク";
 "undo.style" = "スタイルを変更";
 "unlock.reason" = "このセッション用に保存された API キーのロックを解除";
+"update.icon.available" = "アップデートあり — クリックしてダウンロード";
+"update.icon.check" = "アップデートを確認";
+"update.icon.checking" = "アップデートを確認中…";
+"update.icon.downloading" = "アップデートをダウンロード中…";
+"update.icon.extracting" = "アップデートを準備中…";
+"update.icon.installing" = "アップデートをインストール中…";
+"update.icon.ready" = "アップデート準備完了 — クリックして再起動";
+"update.restart.confirm" = "再起動";
+"update.restart.message" = "TransFrame 2 %@ をダウンロードしました。今すぐ再起動してインストールします。";
+"update.restart.title" = "アップデートのために再起動しますか？";
+"update.toast.failed" = "アップデートの確認に失敗しました：%@";
+"update.toast.unavailable" = "現在アップデートを確認できません。";
+"update.toast.upToDate" = "最新のバージョンです（TransFrame 2 %@）。";

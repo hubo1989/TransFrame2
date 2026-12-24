@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "Copia automaticamente i risultati del riconoscimento";
 "settings.general.autoCopyTranslation" = "Copia automaticamente i risultati della traduzione";
 "settings.general.capture" = "Cattura";
+"settings.general.checkForUpdates" = "Cerca aggiornamenti";
 "settings.general.choose" = "Scegli…";
 "settings.general.detectWindows" = "Rileva automaticamente le finestre";
 "settings.general.detectWindowsNote" = "Durante la selezione la finestra sotto il puntatore viene evidenziata: fai clic per selezionarla o doppio clic per copiare l’istantanea negli appunti. Tab passa tra finestre sovrapposte; Spazio passa alla selezione libera.";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "Mosaico intelligente";
 "undo.style" = "Cambia stile";
 "unlock.reason" = "sbloccare le chiavi API salvate per questa sessione";
+"update.icon.available" = "Aggiornamento disponibile: fai clic per scaricare";
+"update.icon.check" = "Cerca aggiornamenti";
+"update.icon.checking" = "Ricerca aggiornamenti…";
+"update.icon.downloading" = "Download dell'aggiornamento…";
+"update.icon.extracting" = "Preparazione dell'aggiornamento…";
+"update.icon.installing" = "Installazione dell'aggiornamento…";
+"update.icon.ready" = "Aggiornamento pronto: fai clic per riavviare";
+"update.restart.confirm" = "Riavvia";
+"update.restart.message" = "TransFrame 2 %@ è stato scaricato. Riavvia ora per installarlo.";
+"update.restart.title" = "Riavviare per aggiornare?";
+"update.toast.failed" = "Verifica degli aggiornamenti non riuscita: %@";
+"update.toast.unavailable" = "La verifica degli aggiornamenti non è disponibile al momento.";
+"update.toast.upToDate" = "Sei aggiornato: TransFrame 2 %@ è l'ultima versione.";

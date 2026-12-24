@@ -490,6 +490,7 @@
 "settings.general.autoCopyRecognition" = "Auto-copy recognition results";
 "settings.general.autoCopyTranslation" = "Auto-copy translation results";
 "settings.general.capture" = "Capture";
+"settings.general.checkForUpdates" = "Check for Updates";
 "settings.general.choose" = "Choose…";
 "settings.general.detectWindows" = "Detect windows automatically";
 "settings.general.detectWindowsNote" = "While selecting, the window under the pointer is highlighted: click to select it, or double-click to copy the screenshot. Tab cycles overlapping windows; Space switches to a free selection.";
@@ -610,3 +611,16 @@
 "undo.smartMosaic" = "Smart Mosaic";
 "undo.style" = "Change Style";
 "unlock.reason" = "unlock your saved API keys for this session";
+"update.icon.available" = "Update Available — Click to Download";
+"update.icon.check" = "Check for Updates";
+"update.icon.checking" = "Checking for Updates…";
+"update.icon.downloading" = "Downloading Update…";
+"update.icon.extracting" = "Preparing Update…";
+"update.icon.installing" = "Installing Update…";
+"update.icon.ready" = "Update Ready — Click to Restart";
+"update.restart.confirm" = "Restart";
+"update.restart.message" = "TransFrame 2 %@ has been downloaded. Restart now to install it.";
+"update.restart.title" = "Restart to Update?";
+"update.toast.failed" = "Update check failed: %@";
+"update.toast.unavailable" = "Update check is unavailable right now.";
+"update.toast.upToDate" = "You're up to date — TransFrame 2 %@ is the latest version.";

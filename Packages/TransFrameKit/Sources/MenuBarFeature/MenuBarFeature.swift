@@ -135,6 +135,17 @@ public extension MenuBarCoordinating {
     func updateBackgroundExport(_ status: BackgroundExportMenuStatus?) {}
 }
 
+/// Keeps a native menu item's target/controller alive for as long as the coordinator owns the item.
+public struct RetainedMenuItem {
+    public let item: NSMenuItem
+    private let owner: AnyObject
+
+    public init(item: NSMenuItem, owner: AnyObject) {
+        self.item = item
+        self.owner = owner
+    }
+}
+
 /// Owns the status item and its native menu (D14). The menu is rebuilt every time it opens, so
 /// language and shortcut changes always show up immediately (APP-03).
 @MainActor
@@ -152,9 +163,14 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
     private let menu = NSMenu()
     public private(set) var currentModel: [MenuItemModel] = []
 
+    /// Native row placed before "About" (HUBO-71); supplied by the composition root so this module stays
+    /// agnostic of the update flow.
+    private let updateItem: RetainedMenuItem?
+
     public init(
         settings: any SettingsProviding, localizer: Localizer, router: any AppRouting, image: NSImage?,
-        pinCount: @escaping () -> Int, canPolish: ((SettingsSnapshot) async -> Bool)? = nil
+        pinCount: @escaping () -> Int, canPolish: ((SettingsSnapshot) async -> Bool)? = nil,
+        updateItem: RetainedMenuItem? = nil
     ) {
         self.settings = settings
         self.localizer = localizer
@@ -162,6 +178,7 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
         self.image = image
         self.pinCount = pinCount
         self.canPolish = canPolish
+        self.updateItem = updateItem
     }
 
     public func install() {
@@ -217,7 +234,10 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
             statusItem?.button?.toolTip = localizer[.appName]
         }
         menu.removeAllItems()
-        for model in currentModel { menu.addItem(makeItem(model)) }
+        for model in currentModel {
+            if let updateItem, model.route == .openAbout { menu.addItem(updateItem.item) }
+            menu.addItem(makeItem(model))
+        }
     }
 
     private func makeItem(_ model: MenuItemModel) -> NSMenuItem {

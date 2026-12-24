@@ -81,13 +81,13 @@ protocol SparkleUpdateControlling: AnyObject {
     func checkForUpdates(_ sender: Any?)
 }
 
-extension SPUStandardUpdaterController: SparkleUpdateControlling {
-    var canCheckForUpdates: Bool { updater.canCheckForUpdates }
-    var isSessionInProgress: Bool { updater.sessionInProgress }
+extension SPUUpdater: SparkleUpdateControlling {
+    var isSessionInProgress: Bool { sessionInProgress }
+    func checkForUpdates(_ sender: Any?) { checkForUpdates() }
 }
 
 @MainActor
-public final class SparkleUpdater: AppUpdating {
+public final class SparkleUpdater: AppUpdating, UpdateFlowDriving {
     private var controller: (any SparkleUpdateControlling)?
     private let delegate: SparkleFeedDelegate
     private let isConfigured: Bool
@@ -95,6 +95,10 @@ public final class SparkleUpdater: AppUpdating {
     private let devFeedURL: URL?
     public private(set) var channel: UpdateChannel
     private let enableSparkleController: Bool
+    /// Inline icon flow shared by Settings → General → Updates and the status bar menu (HUBO-71).
+    public let updateFlow = UpdateFlowModel()
+    private var userDriver: SparkleUserDriver?
+    private var hostBundle: Bundle?
 
     public init(bundle: Bundle, channel: UpdateChannel = .stable) {
         let feed = bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? ""
@@ -108,6 +112,8 @@ public final class SparkleUpdater: AppUpdating {
         self.channel = channel
         delegate = SparkleFeedDelegate(initialFeedURL: channel == .dev ? (devFeedURL ?? stableURL) : stableURL)
         enableSparkleController = true
+        hostBundle = bundle
+        updateFlow.attach(driver: self)
     }
 
     init(
@@ -124,6 +130,7 @@ public final class SparkleUpdater: AppUpdating {
         delegate = SparkleFeedDelegate(initialFeedURL: channel == .dev ? (self.devFeedURL ?? feedURL) : feedURL)
         self.enableSparkleController = enableSparkleController
         self.controller = controller
+        updateFlow.attach(driver: self)
     }
 
     public var activeFeedURL: URL? {
@@ -142,13 +149,40 @@ public final class SparkleUpdater: AppUpdating {
     public func start() {
         guard enableSparkleController, isConfigured, controller == nil else { return }
         delegate.updateFeedURL(activeFeedURL)
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+        let bundle = hostBundle ?? .main
+        let driver = SparkleUserDriver(hostBundle: bundle, model: updateFlow)
+        let updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: delegate)
+        userDriver = driver
+        controller = updater
+        try? updater.start()
     }
 
+    /// About window and app menu: Sparkle's standard update UI (unchanged, HUBO-68).
     public func checkForUpdates() {
         start()
         guard let controller, !controller.isSessionInProgress else { return }
+        userDriver?.pendingMode = .standard
         controller.checkForUpdates(nil)
+    }
+
+    // MARK: Inline flow (HUBO-71)
+
+    public func checkForUpdatesInline() {
+        start()
+        guard let controller, controller.canCheckForUpdates, !controller.isSessionInProgress else {
+            updateFlow.unavailable()
+            return
+        }
+        userDriver?.pendingMode = .inline
+        controller.checkForUpdates(nil)
+    }
+
+    public func installAvailableUpdate() {
+        userDriver?.confirmInstall()
+    }
+
+    public func relaunchToInstallUpdate() {
+        userDriver?.confirmRelaunch()
     }
 
     public var canCheckForUpdates: Bool { controller?.canCheckForUpdates ?? isConfigured }
