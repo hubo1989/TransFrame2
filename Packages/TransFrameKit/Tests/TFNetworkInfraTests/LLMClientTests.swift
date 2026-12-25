@@ -189,18 +189,20 @@ private struct NonStreamingCompatibleTransport: StreamingHTTPTransport {
 
     func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse {
         requests.append(request)
-        return HTTPResponse(status: 200, body: Data(#"{"choices":[{"message":{"content":"translated"},"finish_reason":"stop"}]}"#.utf8))
+        throw .engine(.invalidResponse(engine, detail: "unexpected duplicate request"))
     }
 
     func events(_ request: HTTPRequest, engine: EngineID) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            continuation.finish(throwing: AppError.engine(.invalidResponse(engine, detail: "SSE unsupported")))
+        requests.append(request)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(#"{"choices":[{"message":{"content":"translated"},"finish_reason":"stop"}]}"#)
+            continuation.finish()
         }
     }
 }
 
 extension LLMClientTests {
-    @Test func compatibleEndpointFallsBackWhenSSEIsUnsupported() async throws {
+    @Test func compatibleEndpointUsesCompletedNonSSEResponseWithoutSecondRequest() async throws {
         let transport = NonStreamingCompatibleTransport()
         let client = LLMClient(
             wire: .openAIChat, endpoint: "https://api.example.com/v1", model: "m",
@@ -211,9 +213,6 @@ extension LLMClientTests {
             chunks.append(chunk)
         }
         #expect(chunks == ["translated"])
-        let request = try #require(transport.requests.calls.first)
-        let body = try #require(request.body)
-        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(json["stream"] == nil)
+        #expect(transport.requests.calls.count == 1)
     }
 }

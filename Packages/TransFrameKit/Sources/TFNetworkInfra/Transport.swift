@@ -74,7 +74,17 @@ public final class URLSessionTransport: StreamingHTTPTransport {
                     }
                     try HTTPStatusMapping.check(HTTPResponse(status: status, headers: headers, body: Data()), engine: engine)
                     if http?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") != true {
-                        throw AppError.engine(.invalidResponse(engine, detail: "SSE unsupported"))
+                        var responseText = ""
+                        for try await line in bytes.lines {
+                            try Task.checkCancellation()
+                            responseText += line
+                            guard responseText.utf8.count <= 512 * 1024 else {
+                                throw AppError.engine(.invalidResponse(engine, detail: "response too large"))
+                            }
+                        }
+                        continuation.yield(responseText)
+                        continuation.finish()
+                        return
                     }
                     var lines: [String] = []
                     var frameSize = 0
