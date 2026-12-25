@@ -249,7 +249,10 @@ struct CapturePreRunTests {
         let deps = CaptureDependencies(
             workspace: workspace, capture: CaptureService(snapshotter: FakeSnapshotter(), blocks: nil, performance: perf),
             topology: PreRunTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]), scroll: nil, sound: sound)
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50), preRunDebounce: .milliseconds(25), shouldPreRun: { true }) {}
+        let controller = CaptureController(
+            frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50),
+            preRunDebounce: .milliseconds(25), shouldPreRun: { true }
+        ) {}
         defer { controller.cancel() }
         controller.present()
 

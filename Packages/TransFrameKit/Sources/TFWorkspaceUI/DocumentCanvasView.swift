@@ -69,7 +69,6 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         super.viewDidMoveToWindow()
         if window == nil { surfaces.releaseSpare() }
     }
-
     override public var isFlipped: Bool { true }
     override public var acceptsFirstResponder: Bool { editor != nil }
     override public func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
