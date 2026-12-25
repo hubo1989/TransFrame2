@@ -1589,6 +1589,8 @@ CAP-16 的修正：1.x 固定取主屏（`CaptureSessionController.swift:77`）�
 | INP-13 | 就地状态消息（成功、错误） | `Features/Capture/SelectionOverlayWindow.swift:1583` | TFDesignSystem | S | 3 | 对等 | ☐ |
 | INP-14 | 新一轮识别或翻译取消旧一轮；旧结果不得覆盖新结果 | `Features/Capture/SelectionOverlayWindow.swift:1655-1657` | TFPipelines | I | 4 | 对等 | ☐ |
 
+低功耗模式跳过选区稳定后的静默 OCR 预跑，显式识别不受影响。
+
 INP-08 的修正：1.x 用云端视觉模型做检测，检测时已经把原图发出去了。2.0 默认用本机检测，用户明确选择时才用云端模型增强（ADR-0010）。
 
 ### 6. 标注

@@ -72,6 +72,38 @@ struct AnnotationPerfTests {
         #expect(!commits.isEmpty)
     }
 
+    @Test func canvasKeepsTwoSameSizeSpareSurfaces() throws {
+        let pool = CanvasSurfacePool()
+        let space = CGColorSpaceCreateDeviceRGB()
+        let first = try #require(pool.acquire(width: 256, height: 256, space: space))
+        let second = try #require(pool.acquire(width: 256, height: 256, space: space))
+        pool.recycle(first)
+        pool.recycle(second)
+        #expect(pool.spareCount == 2)
+        _ = try #require(pool.acquire(width: 320, height: 256, space: space))
+        #expect(pool.spareCount == 0)
+    }
+
+    @Test func fiveKSurfaceCanBeReused() throws {
+        let pool = CanvasSurfacePool()
+        let space = CGColorSpaceCreateDeviceRGB()
+        let large = try #require(pool.acquire(width: 5120, height: 2880, space: space))
+        pool.recycle(large)
+        #expect(pool.spareCount == 1)
+        let reused = try #require(pool.acquire(width: 5120, height: 2880, space: space))
+        #expect(reused === large)
+    }
+
+    @Test func removingCanvasReleasesSpareSurfaces() async throws {
+        let h = await CanvasHarness(width: 256, height: 256, scale: 1)
+        defer { h.tearDown() }
+        let spare = try #require(h.canvas.surfaces.acquire(width: 256, height: 256, space: CGColorSpaceCreateDeviceRGB()))
+        h.canvas.surfaces.recycle(spare)
+        #expect(h.canvas.surfaces.spareCount == 1)
+        h.canvas.removeFromSuperview()
+        #expect(h.canvas.surfaces.spareCount == 0)
+    }
+
     @Test func longFreehandStroke() async throws {
         let h = await CanvasHarness(width: 3840, height: 2160, scale: 2)
         defer { h.tearDown() }
