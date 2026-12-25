@@ -114,6 +114,7 @@ public struct LLMClient: Sendable {
                     }
                     var received = false
                     var finished = false
+                    do {
                     for try await data in transport.events(request, engine: engine) {
                         if data == "[DONE]" { finished = true; break }
                         guard let jsonData = data.data(using: .utf8),
@@ -153,6 +154,14 @@ public struct LLMClient: Sendable {
                             delta = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
                         }
                         if let delta, !delta.isEmpty { received = true; continuation.yield(delta) }
+                    }
+                    } catch let error as AppError where error == .engine(.invalidResponse(engine, detail: "SSE unsupported")) &&
+                        !received && wire == .openAIChat {
+                        let result = try await complete(system: system, messages: messages, maxTokens: maxTokens)
+                        guard !result.truncated else { throw AppError.engine(.invalidResponse(engine, detail: "stream truncated")) }
+                        continuation.yield(result.text)
+                        continuation.finish()
+                        return
                     }
                     guard received, finished else { throw AppError.engine(.invalidResponse(engine, detail: "incomplete stream")) }
                     continuation.finish()

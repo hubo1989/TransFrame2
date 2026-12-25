@@ -183,3 +183,37 @@ struct StreamingLLMTests {
         ]) == "Hi")
     }
 }
+
+private struct NonStreamingCompatibleTransport: StreamingHTTPTransport {
+    let requests = CallLog<HTTPRequest>()
+
+    func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse {
+        requests.append(request)
+        return HTTPResponse(status: 200, body: Data(#"{"choices":[{"message":{"content":"translated"},"finish_reason":"stop"}]}"#.utf8))
+    }
+
+    func events(_ request: HTTPRequest, engine: EngineID) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            continuation.finish(throwing: AppError.engine(.invalidResponse(engine, detail: "SSE unsupported")))
+        }
+    }
+}
+
+extension LLMClientTests {
+    @Test func compatibleEndpointFallsBackWhenSSEIsUnsupported() async throws {
+        let transport = NonStreamingCompatibleTransport()
+        let client = LLMClient(
+            wire: .openAIChat, endpoint: "https://api.example.com/v1", model: "m",
+            engine: .openAICompatible, transport: transport
+        ) { () throws(AppError) in "k" }
+        var chunks: [String] = []
+        for try await chunk in client.streamCompletion(system: "s", messages: [LLMMessage(role: .user, text: "u")]) {
+            chunks.append(chunk)
+        }
+        #expect(chunks == ["translated"])
+        let request = try #require(transport.requests.calls.first)
+        let body = try #require(request.body)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["stream"] == nil)
+    }
+}
