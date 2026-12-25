@@ -214,7 +214,10 @@ public final class ResultsModel {
         if !session.presentation.showsTranslationOverlay || session.translation == nil {
             overflowCount = 0
         }
-        if analysisChanged { refreshActions() }
+        if analysisChanged {
+            lastTranslationSelection = nil
+            refreshActions()
+        }
     }
 
     public func updateRenderPlan(_ plan: RenderPlan) {
