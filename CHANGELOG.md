@@ -4,6 +4,7 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Group secondary capture actions in a localized More actions menu while keeping primary actions and existing shortcuts visible.
 - Record screenshot capture stage timings, avoid repeated shareable-content prewarm after each capture, and skip silent OCR pre-run in Low Power Mode.
 - Keep at most two matching reusable IOSurfaces while a canvas is attached, and release spares when it leaves its window.
 
