@@ -53,6 +53,7 @@ final class CaptureController: OverlayViewDelegate {
     init(
         frames: FrozenFrameSet, deps: CaptureDependencies, ratio: CaptureAspectRatio? = nil,
         doubleClickInterval: Duration = .seconds(NSEvent.doubleClickInterval), preRunDebounce: Duration = .milliseconds(200),
+        shouldPreRun: @MainActor @escaping () -> Bool = { !ProcessInfo.processInfo.isLowPowerModeEnabled },
         activation: any CaptureActivationHandling = AppKitCaptureActivationHandler(),
         onFinish: @escaping () -> Void
     ) {
@@ -60,7 +61,7 @@ final class CaptureController: OverlayViewDelegate {
         self.deps = deps
         self.activation = activation
         self.doubleClickInterval = doubleClickInterval
-        self.preRun = CapturePreRun(debounce: preRunDebounce)
+        self.preRun = CapturePreRun(debounce: preRunDebounce, shouldPreRun: shouldPreRun)
         self.doubleClicks = DoubleClickDetector(interval: doubleClickInterval)
         self.onFinish = onFinish
         isRuler = frames.request.intent == .screenRuler

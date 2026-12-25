@@ -136,7 +136,7 @@ final class CompositionRoot {
 
     private func makePipelines() -> Pipelines {
         // Pipelines over infrastructure.
-        let snapshotter = ScreenSnapshotter(topology: topology, windows: WindowEnumerator()) { [settings] in settings.general.hidesDesktopIcons }
+        let snapshotter = ScreenSnapshotter(topology: topology, windows: WindowEnumerator(), performance: performance) { [settings] in settings.general.hidesDesktopIcons }
         let render = RenderService(sessions: sessions, planner: RenderPlanner(measurer: renderer), executor: renderer, performance: performance)
         let history = makeHistory()
         let transport = transport

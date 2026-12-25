@@ -4,6 +4,9 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Record screenshot capture stage timings, avoid repeated shareable-content prewarm after each capture, and skip silent OCR pre-run in Low Power Mode.
+- Keep at most two matching reusable IOSurfaces while a canvas is attached, and release spares when it leaves its window.
+
 - Refine the inline update flow: the status bar update row now keeps the menu open and shows the check result, download progress and restart prompt in place; the idle icon is a check mark rather than a download arrow; every status bar menu row carries a minimal leading icon.
 - Add an inline check-for-updates icon to Settings → General → Updates and the status bar menu: it spins while checking, turns into a confirm mark when an update is found, fills a ring with the download progress, and asks to restart once the update is ready. The About window keeps Sparkle's standard update UI.
 ## 0.0.010 — 2026-12-23

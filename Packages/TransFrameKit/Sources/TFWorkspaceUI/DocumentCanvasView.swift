@@ -65,6 +65,11 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    override public func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { surfaces.releaseSpare() }
+    }
+
     override public var isFlipped: Bool { true }
     override public var acceptsFirstResponder: Bool { editor != nil }
     override public func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -115,7 +120,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private var displayedKey: RenderKey?
     private var inFlightKey: RenderKey?
     private var displayedContents: CanvasContents?
-    private let surfaces = CanvasSurfacePool()
+    let surfaces = CanvasSurfacePool()
 
     private func currentKey(_ session: DocumentSession) -> RenderKey {
         RenderKey(

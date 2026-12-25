@@ -13,6 +13,7 @@ final class CanvasSurfacePool {
     /// Larger canvases (long scroll captures) exceed the GPU texture limit and fall back to a bitmap.
     static let maximumDimension = 16_384
     private var spare: [IOSurface] = []
+    var spareCount: Int { spare.count }
 
     func acquire(width: Int, height: Int, space: CGColorSpace) -> IOSurface? {
         guard width > 0, height > 0, width <= Self.maximumDimension, height <= Self.maximumDimension else { return nil }
@@ -30,9 +31,12 @@ final class CanvasSurfacePool {
     }
 
     func recycle(_ surface: IOSurface) {
+        guard spare.count < 2,
+              spare.allSatisfy({ $0.width == surface.width && $0.height == surface.height }) else { return }
         spare.append(surface)
-        if spare.count > 2 { spare.removeFirst(spare.count - 2) }
     }
+
+    func releaseSpare() { spare.removeAll() }
 
     private static let bgra: UInt32 = 0x4247_5241
 }
