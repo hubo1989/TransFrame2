@@ -128,6 +128,7 @@ public final class ResultsModel {
     @ObservationIgnored public var onTabChanged: ((ResultsTab) -> Void)?
     @ObservationIgnored public var onTranslationPreview: (([BilingualSegment]) -> Void)?
     @ObservationIgnored private var previewSegments: [SegmentID: BilingualSegment] = [:]
+    @ObservationIgnored private var lastTranslationSelection: Set<SegmentID>?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -234,6 +235,7 @@ public final class ResultsModel {
         engine: EngineID? = nil, overridePrivacy: Bool = false, selectedSegments: Set<SegmentID>? = nil
     ) {
         tab = .translation
+        lastTranslationSelection = selectedSegments
         if let sourceLanguages { selectedSourceLanguages = sourceLanguages }
         if let target { selectedTargetLanguage = target }
         if let engine { selectedEngine = engine }
@@ -246,6 +248,10 @@ public final class ResultsModel {
             engine: selectedEngine,
             overridePrivacy: overridePrivacy, selectedSegments: selectedSegments
         )
+    }
+
+    public func retryTranslation() {
+        translate(force: true, selectedSegments: lastTranslationSelection)
     }
 
     private func run(
