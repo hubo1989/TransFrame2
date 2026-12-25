@@ -407,7 +407,7 @@ public actor DocumentSessionStore: SessionManaging {
         if let selectedSegments, let previous = entry.session.translation, previous.target == outcome.target {
             let valid = Dictionary(uniqueKeysWithValues: entry.session.analysis?.segments.map { ($0.id, $0.effectiveText) } ?? [])
             entry.session.translation = Self.mergingTranslation(
-                outcome, with: previous.results, replacing: selectedSegments, valid: valid
+                outcome, with: previous, replacing: selectedSegments, valid: valid
             )
         } else {
             entry.session.translation = outcome
@@ -421,11 +421,11 @@ public actor DocumentSessionStore: SessionManaging {
     }
 
     static func mergingTranslation(
-        _ outcome: TranslationOutcome, with previous: [EngineResult], replacing selected: Set<SegmentID>, valid: [SegmentID: String]
+        _ outcome: TranslationOutcome, with previous: TranslationOutcome, replacing selected: Set<SegmentID>, valid: [SegmentID: String]
     ) -> TranslationOutcome {
         let results = outcome.results.map { result in
             let accepted = Set(result.segments.filter { $0.status == .translated || $0.status == .sameLanguageSkipped }.map(\.id))
-            let retained = (previous.first { $0.id == result.id }?.segments ?? []).filter { old in
+            let retained = ((previous.results.first { $0.id == result.id } ?? previous.effectiveResult)?.segments ?? []).filter { old in
                 valid[old.id] == old.source && (!selected.contains(old.id) || !accepted.contains(old.id))
             }
             let retainedIDs = Set(retained.map(\.id))
