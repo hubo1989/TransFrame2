@@ -245,7 +245,7 @@ struct AnnotationEditorTests {
         defer { h.tearDown() }
         let (_, _) = try await drawRect(h)
         #expect(h.editor.cursor(at: DocumentPoint(x: 200, y: 200)) == .resize(.topLeft))
-        #expect(h.editor.cursor(at: DocumentPoint(x: 900, y: 900)) == .crosshair)
+        #expect(h.editor.cursor(at: DocumentPoint(x: 900, y: 900)) == .arrow)
         h.editor.tool = .text
         #expect(h.editor.cursor(at: DocumentPoint(x: 900, y: 900)) == .iBeam)
         h.editor.tool = nil
