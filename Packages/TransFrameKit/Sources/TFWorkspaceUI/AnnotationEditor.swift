@@ -11,13 +11,7 @@ public final class AnnotationEditor {
     public var tool: AnnotationTool? {
         didSet {
             guard tool != oldValue else { return }
-            if tool != nil {
-                flushStyle()
-                selectedID = nil
-                imageTextSegments = []
-            } else {
-                toolLocked = false
-            }
+            if tool != nil { flushStyle(); selectedID = nil; imageTextSegments = [] } else { toolLocked = false }
             notify(.cursor)
         }
     }
