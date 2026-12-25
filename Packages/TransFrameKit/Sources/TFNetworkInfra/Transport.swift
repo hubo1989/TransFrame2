@@ -73,8 +73,7 @@ public final class URLSessionTransport: StreamingHTTPTransport {
                         if let key = pair.key as? String { result[key] = "\(pair.value)" }
                     }
                     try HTTPStatusMapping.check(HTTPResponse(status: status, headers: headers, body: Data()), engine: engine)
-                    if let contentType = http?.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
-                       !contentType.contains("text/event-stream") {
+                    if http?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") != true {
                         throw AppError.engine(.invalidResponse(engine, detail: "SSE unsupported"))
                     }
                     var lines: [String] = []
