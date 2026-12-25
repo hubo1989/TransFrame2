@@ -84,6 +84,7 @@ struct CapturePreRunTests {
         pipeline: (any DocumentPipelineWorkflow)?,
         blocks: (any ContentBlockDetecting)? = nil,
         preRunDebounce: Duration = .milliseconds(25),
+        shouldPreRun: @MainActor @escaping () -> Bool = { true },
         intent: CaptureIntent = .region
     ) -> (CaptureController, DocumentSessionStore, () -> Void) {
         let display = TestImages.display(1, x: 0, y: 0, width: 1000, height: 700)
@@ -112,7 +113,8 @@ struct CapturePreRunTests {
             topology: PreRunTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]),
             scroll: nil, sound: sound)
         let controller = CaptureController(
-            frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50), preRunDebounce: preRunDebounce) {}
+            frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50), preRunDebounce: preRunDebounce,
+            shouldPreRun: shouldPreRun) {}
         return (controller, sessions, { controller.cancel() })
     }
 
@@ -132,6 +134,35 @@ struct CapturePreRunTests {
         }
         #expect(pipeline.preRunCount.current == 1)
         #expect(!controller.selection.isLocked)
+    }
+
+    @Test func lowPowerPolicySkipsSilentPreRun() async throws {
+        let preRun = CapturePreRun(debounce: .milliseconds(1), shouldPreRun: { false })
+        var executed = false
+        preRun.schedule(isActive: { true }, currentGeometry: nil, matchesGeometry: { _ in true }) {
+            executed = true
+        }
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(!executed)
+        preRun.cancel()
+    }
+
+    @Test func skippedPreRunStillAllowsExplicitRecognition() async throws {
+        let pipeline = RecordingPipeline()
+        let (controller, _, cleanup) = makeController(pipeline: pipeline, shouldPreRun: { false })
+        defer { cleanup() }
+        controller.overlayMouseDown(QuartzPoint(x: 100, y: 100), clickCount: 1)
+        controller.overlayMouseDragged(QuartzPoint(x: 400, y: 300))
+        controller.overlayMouseUp(QuartzPoint(x: 400, y: 300))
+        try await Task.sleep(for: .milliseconds(75))
+        #expect(pipeline.preRunCount.current == 0)
+        controller.perform(.recognize)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while pipeline.recognizeCount.current == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(pipeline.recognizeCount.current == 1)
+        #expect(pipeline.preRunCount.current == 0)
     }
 
     @Test func draggingSelectionCancelsActivePreRunTask() async throws {
@@ -218,7 +249,10 @@ struct CapturePreRunTests {
         let deps = CaptureDependencies(
             workspace: workspace, capture: CaptureService(snapshotter: FakeSnapshotter(), blocks: nil, performance: perf),
             topology: PreRunTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]), scroll: nil, sound: sound)
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50), preRunDebounce: .milliseconds(25)) {}
+        let controller = CaptureController(
+            frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50),
+            preRunDebounce: .milliseconds(25), shouldPreRun: { true }
+        ) {}
         defer { controller.cancel() }
         controller.present()
 

@@ -158,6 +158,19 @@ public struct WindowEnumerator: WindowEnumerating {
     }
 }
 
+// Diagnostic capture stages, separate from SPEC performance budgets.
+private enum CaptureStage {
+    static let topology = "capture.topology"
+    static let windows = "capture.windows"
+    static let windowsAfter = "capture.windows.after"
+    static let windowsFallback = "capture.windows.fallback"
+    static let shareable = "capture.shareable"
+    static let shareableRetry = "capture.shareable.retry"
+    static let displays = "capture.displays"
+    static let displaysFailed = "capture.displays.failed"
+    static let displaysRetry = "capture.displays.retry"
+}
+
 // MARK: - One-shot snapshot of every display (CAP-01, CAP-18)
 
 /// ScreenCaptureKit screenshots of all displays in parallel; all-or-nothing, 2 s timeout, no cursor.
@@ -165,15 +178,17 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
     private let topology: any DisplayTopologyProviding
     private let windows: WindowEnumerator
     private let hidesDesktopIcons: @MainActor @Sendable () -> Bool
+    private let performance: (any PerformanceRecording)?
     private var content: SCShareableContent?
     private let logger = Logger(subsystem: "com.transframe.v2", category: "capture")
 
     public init(
-        topology: any DisplayTopologyProviding, windows: WindowEnumerator,
+        topology: any DisplayTopologyProviding, windows: WindowEnumerator, performance: (any PerformanceRecording)? = nil,
         hidesDesktopIcons: @MainActor @Sendable @escaping () -> Bool = { false }
     ) {
         self.topology = topology
         self.windows = windows
+        self.performance = performance
         self.hidesDesktopIcons = hidesDesktopIcons
     }
 
@@ -184,20 +199,29 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
 
     public func freeze(_ request: CaptureRequest) async throws(AppError) -> FrozenFrameSet {
         guard CGPreflightScreenCaptureAccess() else { throw .permission(.screenRecordingDenied) }
+        let topologyStart = ContinuousClock.now
         let topology = try await topology.topology()
+        record(CaptureStage.topology, since: topologyStart, request: request)
+        let windowsStart = ContinuousClock.now
         let context = await windows.frontmostContext()
         let quartzWindows = WindowEnumerator.selectable(windows.list(excluding: request.excludedWindows), on: topology)
         let useShareableWindows = quartzWindows.isEmpty && request.intent != .fullDisplay
         let before = useShareableWindows ? await shareableWindows(excluding: request.excludedWindows) : quartzWindows
-        let frames = try await captureAll(topology, excluding: request.excludedWindows, hideDesktopIcons: hidesDesktopIcons())
+        record(CaptureStage.windows, since: windowsStart, request: request)
+        let frames = try await captureAll(
+            topology, excluding: request.excludedWindows, hideDesktopIcons: hidesDesktopIcons(), request: request
+        )
+        let afterStart = ContinuousClock.now
         let after = useShareableWindows ? await shareableWindows(excluding: request.excludedWindows) : windows.list(excluding: request.excludedWindows)
         var candidates = WindowEnumerator.compare(before: before, after: WindowEnumerator.selectable(after, on: topology))
+        record(CaptureStage.windowsAfter, since: afterStart, request: request)
         if !useShareableWindows, request.intent != .fullDisplay, !candidates.contains(where: \.isStable) {
+            let fallbackStart = ContinuousClock.now
             let shareable = WindowEnumerator.selectable(await shareableWindows(excluding: request.excludedWindows), on: topology)
             let byID = Dictionary(shareable.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             candidates = WindowEnumerator.compare(before: before, after: before.compactMap { byID[$0.id] })
+            record(CaptureStage.windowsFallback, since: fallbackStart, request: request)
         }
-        Task { await self.prewarm() }
         return FrozenFrameSet(request: request, topology: topology, frames: frames, windows: candidates, context: context)
     }
 
@@ -210,17 +234,35 @@ public actor ScreenSnapshotter: SnapshotCapturing, ScrollCapturing {
         }
     }
 
+    private func record(_ stage: String, since start: ContinuousClock.Instant, request: CaptureRequest, displays: Int? = nil) {
+        performance?.record(PerformanceSample(
+            budget: stage, operation: request.id.shortDescription, duration: .now - start, displays: displays
+        ))
+    }
+
     private func captureAll(
-        _ topology: DisplayTopology, excluding: Set<WindowID>, hideDesktopIcons: Bool
+        _ topology: DisplayTopology, excluding: Set<WindowID>, hideDesktopIcons: Bool, request: CaptureRequest
     ) async throws(AppError) -> [CapturedFrame] {
+        let shareableStart = ContinuousClock.now
         let shareable = try await shareableContent(refresh: hideDesktopIcons || !excluding.isEmpty)
+        record(CaptureStage.shareable, since: shareableStart, request: request)
+        let displaysStart = ContinuousClock.now
         do {
-            return try await capture(topology.displays, using: shareable, excluding: excluding, hideDesktopIcons: hideDesktopIcons)
+            let frames = try await capture(topology.displays, using: shareable, excluding: excluding, hideDesktopIcons: hideDesktopIcons)
+            record(CaptureStage.displays, since: displaysStart, request: request, displays: frames.count)
+            return frames
         } catch where error == .capture(.displayDisconnected("")) || error == .capture(.noDisplays) {
-            return try await capture(
-                topology.displays, using: try await shareableContent(refresh: true),
+            record(CaptureStage.displaysFailed, since: displaysStart, request: request)
+            let retryRefreshStart = ContinuousClock.now
+            let refreshed = try await shareableContent(refresh: true)
+            record(CaptureStage.shareableRetry, since: retryRefreshStart, request: request)
+            let retryStart = ContinuousClock.now
+            let frames = try await capture(
+                topology.displays, using: refreshed,
                 excluding: excluding, hideDesktopIcons: hideDesktopIcons
             )
+            record(CaptureStage.displaysRetry, since: retryStart, request: request, displays: frames.count)
+            return frames
         }
     }
 

@@ -115,7 +115,7 @@ struct CaptureActivationTests {
         )
         let controller = CaptureController(
             frames: frozen, deps: deps, doubleClickInterval: .milliseconds(50),
-            preRunDebounce: .milliseconds(25), activation: activation, onFinish: onFinish
+            preRunDebounce: .milliseconds(25), shouldPreRun: { true }, activation: activation, onFinish: onFinish
         )
         return (controller, pasteboard, router, activation)
     }

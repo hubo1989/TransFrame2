@@ -205,7 +205,7 @@ struct WindowSnapTests {
             workspace: workspace, capture: CaptureService(snapshotter: FakeSnapshotter(), blocks: nil, performance: performance),
             topology: CaptureTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]), scroll: scroll, sound: sound)
         var finished = false
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .milliseconds(75)) { finished = true }
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .milliseconds(75), shouldPreRun: { true }) { finished = true }
         defer { controller.cancel() }
 
         if gesture == .regionDoubleClick {
@@ -262,7 +262,7 @@ struct WindowSnapTests {
             topology: CaptureTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]),
             scroll: RecordingScroll(), sound: sound)
         var finished = false
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1)) { finished = true }
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1), shouldPreRun: { true }) { finished = true }
         defer { controller.cancel() }
         controller.overlayMouseDown(pointer, clickCount: 1)
         controller.overlayMouseUp(pointer)
@@ -328,7 +328,7 @@ struct WindowSnapTests {
             topology: CaptureTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]),
             scroll: RecordingScroll(), sound: sound)
         var finished = false
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1)) { finished = true }
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1), shouldPreRun: { true }) { finished = true }
         defer { controller.cancel() }
         controller.present()
 
@@ -424,7 +424,7 @@ struct WindowSnapTests {
             topology: CaptureTestTopology(frames: frozen), permissions: FakePermissions(granted: [.screenRecording]),
             scroll: RecordingScroll(), sound: sound)
         var finished = false
-        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1)) { finished = true }
+        let controller = CaptureController(frames: frozen, deps: deps, doubleClickInterval: .seconds(1), shouldPreRun: { true }) { finished = true }
         defer { controller.cancel() }
         controller.present()
 
