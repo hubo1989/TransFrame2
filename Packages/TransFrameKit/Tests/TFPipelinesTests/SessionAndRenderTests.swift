@@ -164,11 +164,11 @@ struct SessionRevisionTests {
                 BilingualSegment(id: first, source: "one", translated: "new", status: .translated, from: .english, to: LanguageCode("ja")),
             ])], effective: .mtran, target: LanguageCode("ja")
         )
-        let merged = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one", second: "two"])
+        let merged = DocumentSessionStore.mergingTranslation(new, with: [old], replacing: [first], valid: [first: "one", second: "two"])
         #expect(merged.operation == operation)
         #expect(merged.effectiveResult?.segments.map(\.id) == [second, first])
         #expect(merged.effectiveResult?.segments.map(\.translated) == ["stay", "new"])
-        let cropped = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one"])
+        let cropped = DocumentSessionStore.mergingTranslation(new, with: [old], replacing: [first], valid: [first: "one"])
         #expect(cropped.effectiveResult?.segments.map(\.id) == [first])
         let failed = TranslationOutcome(
             operation: OperationID(), routing: .ordered([.mtran]),
@@ -176,10 +176,24 @@ struct SessionRevisionTests {
                 BilingualSegment(id: first, source: "one", translated: nil, status: .failed(.emptyOutput), from: .english, to: LanguageCode("ja")),
             ])], effective: .mtran, target: LanguageCode("ja")
         )
-        let preserved = DocumentSessionStore.mergingTranslation(failed, with: old, replacing: [first], valid: [first: "one", second: "two"])
+        let preserved = DocumentSessionStore.mergingTranslation(failed, with: [old], replacing: [first], valid: [first: "one", second: "two"])
         #expect(preserved.effectiveResult?.segments.map(\.translated) == ["old", "stay"])
-        let changedSource = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one", second: "revised"])
+        let changedSource = DocumentSessionStore.mergingTranslation(new, with: [old], replacing: [first], valid: [first: "one", second: "revised"])
         #expect(changedSource.effectiveResult?.segments.map(\.id) == [first])
+        let alternative = EngineResult(id: .deepL, segments: [
+            BilingualSegment(id: second, source: "two", translated: "alternative", status: .translated, from: .english, to: LanguageCode("ja"))
+        ])
+        let compared = TranslationOutcome(
+            operation: OperationID(), routing: .compare([.mtran, .deepL]),
+            results: [new.results[0], EngineResult(id: .deepL, segments: [
+                BilingualSegment(id: first, source: "one", translated: "other", status: .translated, from: .english, to: LanguageCode("ja"))
+            ])], effective: .mtran, target: LanguageCode("ja")
+        )
+        let mergedCompare = DocumentSessionStore.mergingTranslation(
+            compared, with: [old, alternative], replacing: [first], valid: [first: "one", second: "two"]
+        )
+        #expect(mergedCompare.results[0].segments.map(\.translated) == ["stay", "new"])
+        #expect(mergedCompare.results[1].segments.map(\.translated) == ["alternative", "other"])
     }
 
     @Test func lastReleaseFreesSessionAndFinishesStreams() async throws {
