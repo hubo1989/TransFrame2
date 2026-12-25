@@ -84,7 +84,8 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             var analysisInput: PixelImage?
             var privacy: PrivacyReport?
             let needsOverlayStyles = settings.presentation.defaultDisplay == .inPlace || session.presentation.showsTranslationOverlay
-            let sourcesChanged = options.sourceLanguages != nil && session.analysis?.languages != sourceLanguages
+            let sourcesChanged = options.selectedSegments == nil && options.sourceLanguages != nil &&
+                session.analysis?.languages != sourceLanguages
             if session.analysis == nil || (options.cache == .forceRefresh && options.selectedSegments == nil) || sourcesChanged {
                 emit(.stage(.recognizing))
                 let provider = settings.recognition.analysisProvider
