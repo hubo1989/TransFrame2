@@ -12,9 +12,12 @@ public final class AnnotationEditor {
         didSet {
             guard tool != oldValue else { return }
             if tool != nil { flushStyle(); selectedID = nil; imageTextSegments = [] }
+            else { toolLocked = false }
             notify(.cursor)
         }
     }
+    /// When enabled, the current tool remains active after creating an annotation.
+    public var toolLocked = false
     public private(set) var style: AnnotationStyle
     public private(set) var selectedID: AnnotationID? { didSet { if selectedID != oldValue { notify(.overlay) } } }
     public private(set) var draft: Annotation? { didSet { notify(.overlay) } }
@@ -172,6 +175,12 @@ public final class AnnotationEditor {
                 draft = selected
                 return
             }
+            if let hit = hitTest(point), let annotation = effectiveAnnotation(hit) {
+                selectedID = hit
+                gesture = .move(original: annotation, start: point)
+                notify(.cursor)
+                return
+            }
             if let tool {
                 switch tool {
                 case .text:
@@ -191,13 +200,7 @@ public final class AnnotationEditor {
                 }
                 return
             }
-            if let hit = hitTest(point), let annotation = effectiveAnnotation(hit) {
-                selectedID = hit
-                gesture = .move(original: annotation, start: point)
-                notify(.cursor)
-            } else {
-                selectedID = nil
-            }
+            selectedID = nil
         }
     }
 
@@ -537,6 +540,7 @@ public final class AnnotationEditor {
         submit(transaction, pending: PendingEdit(annotation: annotation, hidden: nil, baseRevision: session.editRevision))
         selectedID = annotation.id
         strokeID = AnnotationID()
+        if !toolLocked { tool = nil }
     }
 
     /// The inverse restores what the user saw (`old`), even when the store has not echoed an earlier edit yet.

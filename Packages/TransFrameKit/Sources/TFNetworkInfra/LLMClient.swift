@@ -85,6 +85,85 @@ public struct LLMClient: Sendable {
         return try parse(HTTPStatusMapping.json(response, engine: engine))
     }
 
+    /// Streams provider text deltas. Unsupported transports retain the complete-response path without synthetic token events.
+    public func streamCompletion(system: String, messages: [LLMMessage], maxTokens: Int = 8192)
+        -> AsyncThrowingStream<String, any Error>
+    {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard let transport = transport as? any StreamingHTTPTransport else {
+                        let result = try await complete(system: system, messages: messages, maxTokens: maxTokens)
+                        continuation.yield(result.text)
+                        continuation.finish()
+                        return
+                    }
+                    let key = try await authentication.credential(for: engine, read: apiKey)
+                    var request = try buildRequest(system: system, messages: messages, maxTokens: maxTokens, temperature: 0.2, key: key)
+                    var body = (try? JSONSerialization.jsonObject(with: request.body ?? Data())) as? [String: Any] ?? [:]
+                    switch wire {
+                    case .gemini:
+                        let url = request.url.absoluteString.replacingOccurrences(of: ":generateContent", with: ":streamGenerateContent")
+                        guard var parts = URLComponents(string: url) else { throw AppError.engine(.notConfigured(engine)) }
+                        parts.queryItems = (parts.queryItems ?? []) + [URLQueryItem(name: "alt", value: "sse")]
+                        guard let streamURL = parts.url else { throw AppError.engine(.notConfigured(engine)) }
+                        request.url = streamURL
+                    default:
+                        body["stream"] = true
+                        request.body = try JSONSerialization.data(withJSONObject: body)
+                    }
+                    var received = false
+                    var finished = false
+                    for try await data in transport.events(request, engine: engine) {
+                        if data == "[DONE]" { finished = true; break }
+                        guard let jsonData = data.data(using: .utf8),
+                              let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
+                        else { throw AppError.engine(.invalidResponse(engine, detail: "invalid SSE JSON")) }
+                        let delta: String?
+                        switch wire {
+                        case .openAIChat:
+                            let choice = (json["choices"] as? [[String: Any]])?.first
+                            if choice?["finish_reason"] as? String == "length" {
+                                throw AppError.engine(.invalidResponse(engine, detail: "stream truncated"))
+                            }
+                            delta = (choice?["delta"] as? [String: Any])?["content"] as? String
+                        case .openAIResponses:
+                            let type = json["type"] as? String
+                            if type == "response.failed" || type == "response.incomplete" {
+                                throw AppError.engine(.invalidResponse(engine, detail: "stream incomplete"))
+                            }
+                            if type == "response.completed" { finished = true }
+                            delta = type == "response.output_text.delta" ? json["delta"] as? String : nil
+                        case .anthropic:
+                            let change = json["delta"] as? [String: Any]
+                            if json["type"] as? String == "message_stop" { finished = true }
+                            if change?["stop_reason"] as? String == "max_tokens" {
+                                throw AppError.engine(.invalidResponse(engine, detail: "stream truncated"))
+                            }
+                            delta = (json["type"] as? String == "content_block_delta" && change?["type"] as? String == "text_delta")
+                                ? change?["text"] as? String : nil
+                        case .gemini:
+                            let candidate = (json["candidates"] as? [[String: Any]])?.first
+                            if candidate?["finishReason"] as? String == "MAX_TOKENS" {
+                                throw AppError.engine(.invalidResponse(engine, detail: "stream truncated"))
+                            }
+                            if candidate?["finishReason"] as? String == "STOP" { finished = true }
+                            let content = candidate?["content"] as? [String: Any]
+                            let parts = content?["parts"] as? [[String: Any]] ?? []
+                            delta = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
+                        }
+                        if let delta, !delta.isEmpty { received = true; continuation.yield(delta) }
+                    }
+                    guard received, finished else { throw AppError.engine(.invalidResponse(engine, detail: "incomplete stream")) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: AppError.from(error))
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     /// Lists models from the free `/models` endpoint (OCR-14, TRN-12); also used for health probes.
     public func listModels() async throws(AppError) -> [String] {
         let key = try await authentication.credential(for: engine, read: apiKey)

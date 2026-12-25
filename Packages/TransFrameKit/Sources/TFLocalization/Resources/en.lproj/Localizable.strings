@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Drag over an area to highlight it.";
 "tool.line" = "Line";
 "tool.line.hint" = "Drag to draw. Hold ⌘ to snap to 45°.";
+"tool.lock" = "Keep drawing";
 "tool.magnifier" = "Magnifier";
 "tool.magnifier.hint" = "Drag to place a 2× lens.";
 "tool.mosaic" = "Mosaic";

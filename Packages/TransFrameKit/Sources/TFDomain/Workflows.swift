@@ -82,18 +82,22 @@ public struct DocumentPipelineOptions: Sendable {
     /// Overrides the configured routing with a specific translation engine. `nil` uses settings routing.
     public let engine: EngineID?
     public let cache: CachePolicy
+    /// Nil translates every eligible segment; a set limits this pass to selected segment IDs.
+    public let selectedSegments: Set<SegmentID>?
     /// The user undid the privacy guard and asked to resend the original (ADR-0010 §8).
     public let overridePrivacyGuard: Bool
 
     public init(
         settings: SettingsSnapshot, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
-        engine: EngineID? = nil, cache: CachePolicy = .normal, overridePrivacyGuard: Bool = false
+        engine: EngineID? = nil, cache: CachePolicy = .normal, overridePrivacyGuard: Bool = false,
+        selectedSegments: Set<SegmentID>? = nil
     ) {
         self.settings = settings
         self.sourceLanguages = sourceLanguages
         self.target = target
         self.engine = engine
         self.cache = cache
+        self.selectedSegments = selectedSegments
         self.overridePrivacyGuard = overridePrivacyGuard
     }
 }

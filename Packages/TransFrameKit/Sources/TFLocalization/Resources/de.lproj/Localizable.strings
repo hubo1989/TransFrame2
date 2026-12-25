@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Über einen Bereich ziehen, um ihn hervorzuheben.";
 "tool.line" = "Linie";
 "tool.line.hint" = "Zum Zeichnen ziehen. ⌘ gedrückt halten rastet in 45°-Schritten ein.";
+"tool.lock" = "Weiterzeichnen";
 "tool.magnifier" = "Lupe";
 "tool.magnifier.hint" = "Ziehe, um eine 2×-Lupe zu platzieren.";
 "tool.mosaic" = "Mosaik";

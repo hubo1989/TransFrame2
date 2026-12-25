@@ -114,7 +114,7 @@ public struct TranslationService: TranslationWorkflow {
                     continue
                 }
                 emit(.engineStarted(id))
-                let run = await runEngine(id, job: job, settings: settings, overridePrivacy: overridePrivacy)
+                let run = await runEngine(id, job: job, settings: settings, overridePrivacy: overridePrivacy, emit: emit)
                 if Task.isCancelled || run.result.error == .cancelled { throw .cancelled }
                 let result = run.result
                 emit(.engineFinished(result))
@@ -136,7 +136,7 @@ public struct TranslationService: TranslationWorkflow {
                         }
                         if Task.isCancelled { return (index, EngineRun(result: EngineResult(id: id, error: .cancelled), privacy: nil)) }
                         emit(.engineStarted(id))
-                        return (index, await runEngine(id, job: job, settings: settings, overridePrivacy: overridePrivacy))
+                        return (index, await runEngine(id, job: job, settings: settings, overridePrivacy: overridePrivacy, emit: emit))
                     }
                 }
                 var collected: [(Int, EngineRun)] = []
@@ -162,7 +162,10 @@ public struct TranslationService: TranslationWorkflow {
         let privacy: PrivacyReport?
     }
 
-    func runEngine(_ id: EngineID, job: TranslationJob, settings: SettingsSnapshot, overridePrivacy: Bool) async -> EngineRun {
+    func runEngine(
+        _ id: EngineID, job: TranslationJob, settings: SettingsSnapshot, overridePrivacy: Bool,
+        emit: @escaping @Sendable (TranslationEvent) -> Void = { _ in }
+    ) async -> EngineRun {
         guard let engine = engines.engine(id, settings: settings) else { return EngineRun(result: EngineResult(id: id, skipped: .unconfigured), privacy: nil) }
         let descriptor = engine.descriptor
         let start = ContinuousClock.now
@@ -204,6 +207,8 @@ public struct TranslationService: TranslationWorkflow {
             units: sendUnits, from: job.from, sourceLanguages: job.sourceLanguages, to: job.to, prompt: descriptor.isLanguageModel ? prompt : nil,
             glossary: glossary, context: descriptor.isLanguageModel ? context : nil, tone: job.tone
         )
+        let safeGlossaryMaps = glossaryMaps
+        let safeHits = hits
         let key = Self.cacheKey(batch, descriptor: descriptor, glossaryVersion: job.glossary?.version ?? 0)
         do {
             try Task.checkCancellation()
@@ -214,7 +219,12 @@ public struct TranslationService: TranslationWorkflow {
                 (replies, fromCache) = try await cache.value(for: key, force: job.cache == .forceRefresh) {
                     let translated = try await limiter.run(id, local: descriptor.locality == .onDevice) {
                         try await withRetry {
-                            try await Deadline.run(descriptor.limits.timeout, engine: id) { try await engine.translate(batch) }
+                            try await Deadline.run(descriptor.limits.timeout, engine: id) {
+                                try await Self.translateBatch(
+                                    batch, engine: engine, job: job, descriptor: descriptor, plan: textPlan,
+                                    glossary: safeGlossaryMaps, hits: safeHits, emit: emit
+                                )
+                            }
                         }
                     }
                     let byID = Dictionary(translated.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -250,6 +260,31 @@ public struct TranslationService: TranslationWorkflow {
         } catch {
             return EngineRun(result: EngineResult(id: id, error: AppError.from(error), duration: ContinuousClock.now - start), privacy: nil)
         }
+    }
+
+    private static func translateBatch(
+        _ batch: TranslationBatch, engine: any TranslationEngine, job: TranslationJob, descriptor: EngineDescriptor,
+        plan: PrivacyGuard.TextPlan, glossary: [SegmentID: [String: String]], hits: [SegmentID: [GlossaryEntryID]],
+        emit: @escaping @Sendable (TranslationEvent) -> Void
+    ) async throws -> [TranslatedUnit] {
+        guard job.scene == .screenshot, descriptor.isLanguageModel, !job.routing.isCompare else {
+            return try await engine.translate(batch)
+        }
+        var collected: [TranslatedUnit] = []
+        for try await chunk in engine.translateStream(batch) {
+            try Task.checkCancellation()
+            let valid = map(
+                job.units, translated: chunk, to: job.to, from: job.from, withheld: plan.withheld,
+                placeholders: plan.placeholders, glossary: glossary, hits: hits
+            )
+            let received = Set(chunk.map(\.id))
+            for segment in valid where received.contains(segment.id) && segment.status == .translated &&
+                !segment.displayText.contains("⟦") {
+                emit(.segmentCompleted(descriptor.id, segment))
+            }
+            collected += chunk
+        }
+        return collected
     }
 
     private static func cacheKey(_ batch: TranslationBatch, descriptor: EngineDescriptor, glossaryVersion: Int) -> String {

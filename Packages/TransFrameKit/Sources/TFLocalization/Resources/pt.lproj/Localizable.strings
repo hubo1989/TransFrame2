@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Arraste sobre uma área para destacá-la.";
 "tool.line" = "Linha";
 "tool.line.hint" = "Arraste para desenhar. Mantenha ⌘ para alinhar a 45°.";
+"tool.lock" = "Continuar desenhando";
 "tool.magnifier" = "Lupa";
 "tool.magnifier.hint" = "Arraste para posicionar uma lupa 2×.";
 "tool.mosaic" = "Mosaico";

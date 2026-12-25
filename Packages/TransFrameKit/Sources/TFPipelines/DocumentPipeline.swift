@@ -85,7 +85,7 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             var privacy: PrivacyReport?
             let needsOverlayStyles = settings.presentation.defaultDisplay == .inPlace || session.presentation.showsTranslationOverlay
             let sourcesChanged = options.sourceLanguages != nil && session.analysis?.languages != sourceLanguages
-            if session.analysis == nil || options.cache == .forceRefresh || sourcesChanged {
+            if session.analysis == nil || (options.cache == .forceRefresh && options.selectedSegments == nil) || sourcesChanged {
                 emit(.stage(.recognizing))
                 let provider = settings.recognition.analysisProvider
                 let structured = settings.ai.structuredRecognition && (provider == .visionDocument || provider.isLanguageModel)
@@ -109,7 +109,9 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             guard let analysis = session.analysis else { throw AppError.cancelled }
             // JSON lines send only the string value; the key and punctuation are put back afterwards.
             var templates: [SegmentID: (prefix: String, suffix: String, source: String)] = [:]
-            let units = analysis.segments.filter { $0.translatability.isTranslatable }.map { segment -> TranslationUnit in
+            let units = analysis.segments.filter { segment in
+                segment.translatability.isTranslatable && (options.selectedSegments?.contains(segment.id) ?? true)
+            }.map { segment -> TranslationUnit in
                 if let template = CodeLines.jsonValueTemplate(segment.effectiveText) {
                     templates[segment.id] = (template.prefix, template.suffix, segment.effectiveText)
                     return TranslationUnit(id: segment.id, text: template.value, kind: segment.kind)
@@ -129,7 +131,16 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             try Task.checkCancellation()
             var outcome: TranslationOutcome?
             for try await event in translation.translate(job, settings: settings, overridePrivacy: options.overridePrivacyGuard) {
-                emit(.translation(event))
+                if case .segmentCompleted(let engine, let segment) = event, !templates.isEmpty {
+                    let preview = TranslationOutcome(
+                        operation: operation, routing: .ordered([engine]),
+                        results: [EngineResult(id: engine, segments: [segment])], effective: engine, target: target
+                    )
+                    let restored = Self.reassemble(preview, templates: templates)
+                    if let item = restored.effectiveResult?.segments.first { emit(.translation(.segmentCompleted(engine, item))) }
+                } else {
+                    emit(.translation(event))
+                }
                 if case .finished(let finished) = event { outcome = finished }
             }
             guard var outcome else { throw AppError.cancelled }
@@ -137,7 +148,7 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             if outcome.privacy == nil { outcome.privacy = privacy }
             try await sessions.writeTranslation(
                 outcome, to: id, inputRevision: revision, kind: .translation, operation: operation,
-                analysisID: analysis.id, analysisRevision: analysisRevision,
+                analysisID: analysis.id, analysisRevision: analysisRevision, selectedSegments: options.selectedSegments,
                 defaultOverlay: settings.presentation.defaultDisplay == .inPlace && !session.presentation.showsTranslationOverlay
                     ? (settings.presentation.automaticOverlay ? OverlayModeAdvisor.mode(for: analysis) : settings.presentation.overlayMode) : nil
             )
