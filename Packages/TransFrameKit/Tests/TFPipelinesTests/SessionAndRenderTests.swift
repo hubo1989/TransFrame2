@@ -180,12 +180,12 @@ struct SessionRevisionTests {
         #expect(preserved.effectiveResult?.segments.map(\.translated) == ["old", "stay"])
         let changedSource = DocumentSessionStore.mergingTranslation(new, with: [old], replacing: [first], valid: [first: "one", second: "revised"])
         #expect(changedSource.effectiveResult?.segments.map(\.id) == [first])
-        let alternative = EngineResult(id: .deepL, segments: [
+        let alternative = EngineResult(id: .deepl, segments: [
             BilingualSegment(id: second, source: "two", translated: "alternative", status: .translated, from: .english, to: LanguageCode("ja"))
         ])
         let compared = TranslationOutcome(
-            operation: OperationID(), routing: .compare([.mtran, .deepL]),
-            results: [new.results[0], EngineResult(id: .deepL, segments: [
+            operation: OperationID(), routing: .compare([.mtran, .deepl]),
+            results: [new.results[0], EngineResult(id: .deepl, segments: [
                 BilingualSegment(id: first, source: "one", translated: "other", status: .translated, from: .english, to: LanguageCode("ja"))
             ])], effective: .mtran, target: LanguageCode("ja")
         )
