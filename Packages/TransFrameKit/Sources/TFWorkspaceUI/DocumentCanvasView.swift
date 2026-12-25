@@ -105,12 +105,12 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     }
 
     // MARK: Rendering
-
     private struct RenderKey: Equatable {
         let revision: Int
         let excluded: Set<AnnotationID>
         let translation: OperationID?
         let engine: EngineID?
+        let translatedSegments: [BilingualSegment]?
         let overlay: Bool
         let overlayMode: OverlayMode
         let beautify: Bool
@@ -119,21 +119,25 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
     private var displayedKey: RenderKey?
     private var inFlightKey: RenderKey?
     private var displayedContents: CanvasContents?
+    var previewSegments: [BilingualSegment] = []
+    let previewOperation = OperationID()
     let surfaces = CanvasSurfacePool()
 
     private func currentKey(_ session: DocumentSession) -> RenderKey {
         RenderKey(
             revision: session.editRevision, excluded: editor?.renderExclusions(at: session.editRevision) ?? [],
             translation: session.translation?.operation, engine: session.translation?.effective,
+            translatedSegments: session.translation?.effectiveResult?.segments,
             overlay: session.presentation.showsTranslationOverlay, overlayMode: session.presentation.overlayMode,
             beautify: session.presentation.beautify)
     }
 
     /// One render at a time; a request made meanwhile runs when it finishes (latest wins, nothing is drawn twice in parallel).
-    private func scheduleRender() {
+    func scheduleRender() {
         guard let session, inFlightKey == nil else { return }
-        let key = currentKey(session)
-        guard key != displayedKey, let plan = try? render.plan(of: session, purpose: purpose, excluding: key.excluded) else { return }
+        let display = renderSession(session)
+        let key = currentKey(display)
+        guard key != displayedKey, let plan = try? render.plan(of: display, purpose: purpose, excluding: key.excluded) else { return }
         let base = session.baseImage
         let space = Self.colorSpace(of: base)
         let surface = surfaces.acquire(width: plan.canvas.width, height: plan.canvas.height, space: space)
@@ -149,7 +153,7 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         inFlightKey = nil
         guard let contents, let session else { return }
         // A render made for an older state is only worth showing when nothing is on screen yet.
-        guard key == currentKey(session) || displayedKey == nil else {
+        guard key == currentKey(renderSession(session)) || displayedKey == nil else {
             if case .surface(let surface) = contents { surfaces.recycle(surface) }
             scheduleRender()
             return
@@ -169,10 +173,6 @@ public final class DocumentCanvasView: NSView, NSTextFieldDelegate {
         invalidateOverlay(all: true)
         onRender?(plan)
         scheduleRender()
-    }
-
-    nonisolated static func colorSpace(of base: PixelImage) -> CGColorSpace {
-        base.cgImage.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
     }
 
     /// Off the main actor: draws a plan with the shared executor into `surface` (or a bitmap when the canvas is too large

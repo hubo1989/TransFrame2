@@ -43,6 +43,48 @@ struct AnnotationEditorTests {
         #expect(h.editor.selectedID == pending.id)
     }
 
+    @Test func creatingShapeReturnsToSelectionAndCanMoveWithoutAnotherInsert() async throws {
+        let h = await CanvasHarness()
+        defer { h.tearDown() }
+        let (created, id) = try await drawRect(h)
+        #expect(h.editor.tool == nil)
+        h.down(CGPoint(x: 125, y: 100))
+        h.drag(CGPoint(x: 135, y: 110))
+        h.up(CGPoint(x: 135, y: 110))
+        let moved = try await h.waitForRevision(created.editRevision + 1)
+        #expect(moved.annotations.count == 1)
+        #expect(rect(moved, id)?.rect.origin == DocumentPoint(x: 220, y: 220))
+    }
+
+    @Test func lockedToolKeepsDrawingUntilExplicitlyReleased() async throws {
+        let h = await CanvasHarness()
+        defer { h.tearDown() }
+        h.editor.tool = .rectangle
+        h.editor.toolLocked = true
+        _ = try await h.drawGesture(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 200, y: 160))
+        #expect(h.editor.tool == .rectangle)
+        _ = try await h.drawGesture(from: CGPoint(x: 300, y: 100), to: CGPoint(x: 400, y: 160))
+        #expect(try await h.session().annotations.count == 2)
+        h.editor.toolLocked = false
+        h.editor.tool = nil
+    }
+
+    @Test func translationPreviewNeverChangesTheExportSession() async throws {
+        let h = await CanvasHarness()
+        defer { h.tearDown() }
+        let segment = BilingualSegment(
+            id: SegmentID(), source: "Hello", translated: "Bonjour", status: .translated,
+            from: .english, to: LanguageCode("fr")
+        )
+        let original = try await h.session()
+        h.canvas.setTranslationPreview([segment])
+        #expect(try await h.session().translation == nil)
+        #expect(h.canvas.renderSession(original).translation?.effectiveResult?.segments == [segment])
+        h.canvas.setTranslationPreview([])
+        #expect(h.canvas.renderSession(original).translation == nil)
+        #expect(try await h.session().editRevision == original.editRevision)
+    }
+
     @Test func imageTextEditingPrefillsRecognizedTextAndUndoRedoRestoreTheRetouch() async throws {
         let h = await CanvasHarness(width: 400, height: 300, scale: 1)
         defer { h.tearDown() }
@@ -145,6 +187,7 @@ struct AnnotationEditorTests {
         let h = await CanvasHarness()
         defer { h.tearDown() }
         h.editor.tool = .numberLabel
+        h.editor.toolLocked = true
         h.down(CGPoint(x: 50, y: 50))
         h.up(CGPoint(x: 50, y: 50))
         h.down(CGPoint(x: 120, y: 50))

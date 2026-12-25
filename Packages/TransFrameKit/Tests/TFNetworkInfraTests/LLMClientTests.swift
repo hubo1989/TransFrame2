@@ -132,3 +132,54 @@ extension LLMClientTests {
         }
     }
 }
+
+private struct SSEFixtureTransport: StreamingHTTPTransport {
+    let frames: [String]
+
+    func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse {
+        throw .engine(.invalidResponse(engine, detail: "unexpected buffered request"))
+    }
+
+    func events(_ request: HTTPRequest, engine: EngineID) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            for frame in frames { continuation.yield(frame) }
+            continuation.finish()
+        }
+    }
+}
+
+@Suite("Streaming provider deltas")
+struct StreamingLLMTests {
+    private func output(_ wire: LLMWire, frames: [String]) async throws -> String {
+        let client = LLMClient(
+            wire: wire, endpoint: "https://api.example.com/v1", model: "m", engine: .openAICompatible,
+            transport: SSEFixtureTransport(frames: frames)
+        ) { "test-key" }
+        var result = ""
+        for try await delta in client.streamCompletion(system: "s", messages: [LLMMessage(role: .user, text: "u")]) {
+            result += delta
+        }
+        return result
+    }
+
+    @Test func chatDeltasNeedFinalMarker() async throws {
+        let frames = [
+            #"{"choices":[{"delta":{"content":"Hel"}}]}"#,
+            #"{"choices":[{"delta":{"content":"lo"}}]}"#,
+            "[DONE]",
+        ]
+        #expect(try await output(.openAIChat, frames: frames) == "Hello")
+        await #expect(throws: AppError.self) { try await output(.openAIChat, frames: Array(frames.dropLast())) }
+    }
+
+    @Test func anthropicAndGeminiDeltas() async throws {
+        #expect(try await output(.anthropic, frames: [
+            #"{"type":"content_block_delta","delta":{"type":"text_delta","text":"Bonjour"}}"#,
+            #"{"type":"message_stop"}"#,
+        ]) == "Bonjour")
+        #expect(try await output(.gemini, frames: [
+            #"{"candidates":[{"content":{"parts":[{"text":"Hi"}]}}]}"#,
+            #"{"candidates":[{"finishReason":"STOP"}]}"#,
+        ]) == "Hi")
+    }
+}

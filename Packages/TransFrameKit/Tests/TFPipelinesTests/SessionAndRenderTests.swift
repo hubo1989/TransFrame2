@@ -151,6 +151,37 @@ struct SessionRevisionTests {
         }
     }
 
+    @Test func selectedPassPreservesOtherSuccessfulSegments() {
+        let first = SegmentID(), second = SegmentID()
+        let old = EngineResult(id: .mtran, segments: [
+            BilingualSegment(id: first, source: "one", translated: "old", status: .translated, from: .english, to: LanguageCode("ja")),
+            BilingualSegment(id: second, source: "two", translated: "stay", status: .translated, from: .english, to: LanguageCode("ja")),
+        ])
+        let operation = OperationID()
+        let new = TranslationOutcome(
+            operation: operation, routing: .ordered([.mtran]),
+            results: [EngineResult(id: .mtran, segments: [
+                BilingualSegment(id: first, source: "one", translated: "new", status: .translated, from: .english, to: LanguageCode("ja")),
+            ])], effective: .mtran, target: LanguageCode("ja")
+        )
+        let merged = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one", second: "two"])
+        #expect(merged.operation == operation)
+        #expect(merged.effectiveResult?.segments.map(\.id) == [second, first])
+        #expect(merged.effectiveResult?.segments.map(\.translated) == ["stay", "new"])
+        let cropped = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one"])
+        #expect(cropped.effectiveResult?.segments.map(\.id) == [first])
+        let failed = TranslationOutcome(
+            operation: OperationID(), routing: .ordered([.mtran]),
+            results: [EngineResult(id: .mtran, segments: [
+                BilingualSegment(id: first, source: "one", translated: nil, status: .failed(.emptyOutput), from: .english, to: LanguageCode("ja")),
+            ])], effective: .mtran, target: LanguageCode("ja")
+        )
+        let preserved = DocumentSessionStore.mergingTranslation(failed, with: old, replacing: [first], valid: [first: "one", second: "two"])
+        #expect(preserved.effectiveResult?.segments.map(\.translated) == ["old", "stay"])
+        let changedSource = DocumentSessionStore.mergingTranslation(new, with: old, replacing: [first], valid: [first: "one", second: "revised"])
+        #expect(changedSource.effectiveResult?.segments.map(\.id) == [first])
+    }
+
     @Test func lastReleaseFreesSessionAndFinishesStreams() async throws {
         let id = await store.insert(makeSession())
         let editor = SessionOwner.editor(UUID())

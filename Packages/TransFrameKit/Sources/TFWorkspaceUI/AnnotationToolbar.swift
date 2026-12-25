@@ -106,6 +106,15 @@ public struct AnnotationToolbar: View {
                 AnnotationToolButtons(active: editor.tool, reservedKeys: reservedKeys) { tool in
                     editor.tool = editor.tool == tool ? nil : tool
                 }
+                if editor.tool != nil {
+                    Button { editor.toolLocked.toggle() } label: {
+                        Image(systemName: editor.toolLocked ? "lock.fill" : "lock.open")
+                            .frame(minWidth: DS.Size.iconButton, minHeight: DS.Size.iconButton)
+                    }
+                    .buttonStyle(IconButtonStyle(isActive: editor.toolLocked))
+                    .help(l10n[.toolLock])
+                    .accessibilityLabel(l10n[.toolLock])
+                }
                 ToolbarDivider()
             }
             Button { editor.stylePinned.toggle() } label: {

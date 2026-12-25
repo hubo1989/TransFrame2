@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Faites glisser sur une zone pour la surligner.";
 "tool.line" = "Ligne";
 "tool.line.hint" = "Faites glisser pour dessiner. Maintenez ⌘ pour aligner à 45°.";
+"tool.lock" = "Dessin continu";
 "tool.magnifier" = "Loupe";
 "tool.magnifier.hint" = "Faites glisser pour placer une loupe 2×.";
 "tool.mosaic" = "Mosaïque";

@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Arrastra sobre una zona para resaltarla.";
 "tool.line" = "Línea";
 "tool.line.hint" = "Arrastra para dibujar. Mantén ⌘ para ajustar a 45°.";
+"tool.lock" = "Seguir dibujando";
 "tool.magnifier" = "Lupa";
 "tool.magnifier.hint" = "Arrastra para colocar una lupa de 2×.";
 "tool.mosaic" = "Mosaico";

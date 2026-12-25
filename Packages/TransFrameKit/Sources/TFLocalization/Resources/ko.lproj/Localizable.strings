@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "드래그한 영역을 강조 표시";
 "tool.line" = "선";
 "tool.line.hint" = "드래그하여 그리기. ⌘를 누르면 45° 단위로 맞춤";
+"tool.lock" = "연속 그리기";
 "tool.magnifier" = "돋보기";
 "tool.magnifier.hint" = "드래그하여 2배 돋보기를 배치하세요.";
 "tool.mosaic" = "모자이크";

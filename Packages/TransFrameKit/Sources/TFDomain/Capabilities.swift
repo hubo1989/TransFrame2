@@ -167,6 +167,24 @@ public protocol MarkdownExportEngineProviding: Sendable {
 public protocol TranslationEngine: Sendable {
     var descriptor: EngineDescriptor { get }
     func translate(_ batch: TranslationBatch) async throws(AppError) -> [TranslatedUnit]
+    /// Emits only complete provider-validated batches, never unparsed token fragments.
+    func translateStream(_ batch: TranslationBatch) -> AsyncThrowingStream<[TranslatedUnit], any Error>
+}
+
+public extension TranslationEngine {
+    func translateStream(_ batch: TranslationBatch) -> AsyncThrowingStream<[TranslatedUnit], any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    continuation.yield(try await translate(batch))
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }
 
 public protocol TranslationEngineProviding: Sendable {
@@ -249,6 +267,11 @@ public struct HTTPResponse: Sendable, Equatable {
 public protocol HTTPTransport: Sendable {
     /// Network failures map to `.engine(.unreachable)` / `.engine(.timedOut)` for `engine`; cancellation to `.cancelled`.
     func send(_ request: HTTPRequest, engine: EngineID) async throws(AppError) -> HTTPResponse
+}
+
+/// Server-sent events, emitted only after a complete SSE data frame has arrived.
+public protocol StreamingHTTPTransport: HTTPTransport {
+    func events(_ request: HTTPRequest, engine: EngineID) -> AsyncThrowingStream<String, any Error>
 }
 
 // MARK: Render
