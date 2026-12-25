@@ -257,7 +257,25 @@ struct LLMTranslationEngine: TranslationEngine {
         return results
     }
 
-    private func translateChunk(_ units: [TranslationUnit], batch: TranslationBatch) async throws(AppError) -> [TranslatedUnit] {
+    func translateStream(_ batch: TranslationBatch) -> AsyncThrowingStream<[TranslatedUnit], any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for chunk in LLMBatching.chunks(batch.units, maxCharacters: 4_000, maxUnits: 12) {
+                        try Task.checkCancellation()
+                        continuation.yield(try await translateChunk(chunk, batch: batch, streaming: true))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: AppError.from(error))
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func translateChunk(_ units: [TranslationUnit], batch: TranslationBatch, streaming: Bool = false)
+        async throws(AppError) -> [TranslatedUnit] {
         let system = LLMPrompt.system(batch: batch)
         let payload = units.enumerated().map { ["id": "\($0.offset + 1)", "text": $0.element.text] }
         let encoded = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
@@ -267,7 +285,24 @@ struct LLMTranslationEngine: TranslationEngine {
         in the same order and with the same ids.
         \(json)
         """
-        let output = try await client.completeWithContinuation(system: system, messages: [LLMMessage(role: .user, text: user)], maxTokens: 8192)
+        let messages = [LLMMessage(role: .user, text: user)]
+        let output: String
+        if streaming {
+            var received = ""
+            do {
+                for try await delta in client.streamCompletion(system: system, messages: messages, maxTokens: 8192) {
+                    guard received.utf8.count + delta.utf8.count <= 512 * 1024 else {
+                        throw AppError.engine(.invalidResponse(descriptor.id, detail: "translation stream too large"))
+                    }
+                    received += delta
+                }
+            } catch {
+                throw AppError.from(error)
+            }
+            output = received
+        } else {
+            output = try await client.completeWithContinuation(system: system, messages: messages, maxTokens: 8192)
+        }
         let parsed = LLMResponseParser.translations(from: output)
         guard !parsed.isEmpty || units.isEmpty else { throw .engine(.invalidResponse(descriptor.id, detail: "unparseable translation")) }
         return units.enumerated().map { index, unit in
@@ -277,12 +312,12 @@ struct LLMTranslationEngine: TranslationEngine {
 }
 
 enum LLMBatching {
-    static func chunks(_ units: [TranslationUnit], maxCharacters: Int) -> [[TranslationUnit]] {
+    static func chunks(_ units: [TranslationUnit], maxCharacters: Int, maxUnits: Int = .max) -> [[TranslationUnit]] {
         var chunks: [[TranslationUnit]] = []
         var current: [TranslationUnit] = []
         var size = 0
         for unit in units {
-            if !current.isEmpty, size + unit.text.count > maxCharacters {
+            if !current.isEmpty, size + unit.text.count > maxCharacters || current.count >= maxUnits {
                 chunks.append(current)
                 current = []
                 size = 0

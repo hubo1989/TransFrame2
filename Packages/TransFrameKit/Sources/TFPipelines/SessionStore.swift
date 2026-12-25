@@ -397,19 +397,48 @@ public actor DocumentSessionStore: SessionManaging {
 
     public func writeTranslation(
         _ outcome: TranslationOutcome, to id: SessionID, inputRevision: Int, kind: SessionTaskKind, operation: OperationID,
-        analysisID: AnalysisResultID? = nil, analysisRevision: Int? = nil, defaultOverlay: OverlayMode? = nil
+        analysisID: AnalysisResultID? = nil, analysisRevision: Int? = nil, selectedSegments: Set<SegmentID>? = nil,
+        defaultOverlay: OverlayMode? = nil
     ) throws(AppError) {
         guard !Task.isCancelled, var entry = entries[id], entry.operations[kind] == operation,
               entry.session.analysisInputRevision == inputRevision,
               analysisID.map({ entry.session.analysis?.id == $0 }) ?? true,
               analysisRevision.map({ entry.analysisRevision == $0 }) ?? true else { throw .cancelled }
-        entry.session.translation = outcome
+        if let selectedSegments, let previous = entry.session.translation, previous.target == outcome.target {
+            let valid = Dictionary(uniqueKeysWithValues: entry.session.analysis?.segments.map { ($0.id, $0.effectiveText) } ?? [])
+            entry.session.translation = Self.mergingTranslation(
+                outcome, with: previous, replacing: selectedSegments, valid: valid
+            )
+        } else {
+            entry.session.translation = outcome
+        }
         if let defaultOverlay, !entry.session.presentation.showsTranslationOverlay {
             entry.session.presentation.showsTranslationOverlay = true
             entry.session.presentation.overlayMode = defaultOverlay
         }
         entries[id] = entry
         broadcast(id)
+    }
+
+    static func mergingTranslation(
+        _ outcome: TranslationOutcome, with previous: TranslationOutcome, replacing selected: Set<SegmentID>, valid: [SegmentID: String]
+    ) -> TranslationOutcome {
+        let results = outcome.results.map { result in
+            let accepted = Set(result.segments.filter { $0.status == .translated || $0.status == .sameLanguageSkipped }.map(\.id))
+            let retained = ((previous.results.first { $0.id == result.id } ?? previous.effectiveResult)?.segments ?? []).filter { old in
+                valid[old.id] == old.source && (!selected.contains(old.id) || !accepted.contains(old.id))
+            }
+            let retainedIDs = Set(retained.map(\.id))
+            let merged = retained + result.segments.filter { !retainedIDs.contains($0.id) }
+            return EngineResult(
+                id: result.id, segments: merged, error: result.error, skipped: result.skipped,
+                duration: result.duration, fromCache: result.fromCache
+            )
+        }
+        return TranslationOutcome(
+            operation: outcome.operation, routing: outcome.routing, results: results, effective: outcome.effective,
+            target: outcome.target, privacy: outcome.privacy
+        )
     }
 
     func correctTranslation(

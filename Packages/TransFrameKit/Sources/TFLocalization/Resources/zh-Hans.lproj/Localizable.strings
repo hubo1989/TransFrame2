@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "拖拽框选需要高亮的区域";
 "tool.line" = "直线";
 "tool.line.hint" = "拖拽绘制，按住 ⌘ 按 45° 吸附";
+"tool.lock" = "连续绘制";
 "tool.magnifier" = "局部放大";
 "tool.magnifier.hint" = "拖拽放置 2 倍放大镜。";
 "tool.mosaic" = "马赛克";

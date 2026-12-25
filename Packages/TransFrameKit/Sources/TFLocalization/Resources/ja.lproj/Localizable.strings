@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "ドラッグした範囲をハイライト";
 "tool.line" = "直線";
 "tool.line.hint" = "ドラッグで描画。⌘ を押すと 45° 単位に吸着";
+"tool.lock" = "連続描画";
 "tool.magnifier" = "拡大鏡";
 "tool.magnifier.hint" = "ドラッグして 2 倍の拡大鏡を配置します。";
 "tool.mosaic" = "モザイク";

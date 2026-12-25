@@ -19,7 +19,7 @@ final class InPlaceTextState {
     var dragOrigin: DocumentPoint?
     var dragRect: DocumentRect?
     var onCopyText: ((String) -> Void)?
-    var onRequestTranslate: (() -> Void)?
+    var onRequestTranslate: ((Set<SegmentID>) -> Void)?
     var onSelectionChange: ((Set<SegmentID>) -> Void)?
     var localizer: Localizer?
     let popover = InPlaceTranslationPopoverPresenter()
@@ -53,7 +53,7 @@ extension DocumentCanvasView {
         set { inPlaceText.onCopyText = newValue }
     }
 
-    public var onRequestTranslate: (() -> Void)? {
+    public var onRequestTranslate: ((Set<SegmentID>) -> Void)? {
         get { inPlaceText.onRequestTranslate }
         set { inPlaceText.onRequestTranslate = newValue }
     }
@@ -358,6 +358,12 @@ extension DocumentCanvasView {
                     self?.inPlaceText.onCopyText?(allTrans)
                 })
             }
+            if !targets.isEmpty, inPlaceText.onRequestTranslate != nil {
+                menu.addItem(.separator())
+                menu.addItem(makeMenuItem(l10n?[.actionTranslate] ?? "Translate") { [weak self] in
+                    self?.inPlaceText.onRequestTranslate?(targets)
+                })
+            }
         } else {
             if !targets.isEmpty, let text = inPlaceTextForSegments(targets, scope: .source), !text.isEmpty {
                 menu.addItem(makeMenuItem(l10n?[.resultsCopyLine] ?? "Copy Line") { [weak self] in
@@ -372,7 +378,7 @@ extension DocumentCanvasView {
             if inPlaceText.onRequestTranslate != nil {
                 menu.addItem(.separator())
                 menu.addItem(makeMenuItem(l10n?[.actionTranslate] ?? "Translate") { [weak self] in
-                    self?.inPlaceText.onRequestTranslate?()
+                    self?.inPlaceText.onRequestTranslate?(targets)
                 })
             }
         }

@@ -141,11 +141,11 @@ final class EditorModel {
         results.recognize()
     }
 
-    func translate() {
+    func translate(segments: Set<SegmentID>? = nil) {
         showsInPlaceResults = true
         if services.settings.presentation.defaultDisplay == .textDrawer { showsResults = true }
         canvas?.inPlaceTextMode = .translation
-        results.translate()
+        results.translate(selectedSegments: segments)
     }
 
     func closeResults() {
@@ -272,7 +272,8 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         model.canvas = canvas
         canvas.inPlaceLocalizer = services.localizer
         canvas.onCopyText = { [weak model] text in model?.results.copyText(text) }
-        canvas.onRequestTranslate = { [weak model] in model?.translate() }
+        canvas.onRequestTranslate = { [weak model] segments in model?.translate(segments: segments) }
+        model.results.onTranslationPreview = { [weak canvas] segments in canvas?.setTranslationPreview(segments) }
         model.results.onRunningChanged = { [weak canvas, weak model] running in
             guard let canvas else { return }
             if running {

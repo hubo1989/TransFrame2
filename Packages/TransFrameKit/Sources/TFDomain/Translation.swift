@@ -238,6 +238,8 @@ public struct TranslationOutcome: Sendable, Equatable {
 public enum TranslationEvent: Sendable {
     case engineStarted(EngineID)
     case engineFinished(EngineResult)
+    /// A complete, cleaned segment for temporary display; formal state is written only after success.
+    case segmentCompleted(EngineID, BilingualSegment)
     case finished(TranslationOutcome)
 }
 

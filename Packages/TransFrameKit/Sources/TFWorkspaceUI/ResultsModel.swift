@@ -126,6 +126,9 @@ public final class ResultsModel {
     @ObservationIgnored public let sessionID: SessionID
     @ObservationIgnored public var onRunningChanged: ((Bool) -> Void)?
     @ObservationIgnored public var onTabChanged: ((ResultsTab) -> Void)?
+    @ObservationIgnored public var onTranslationPreview: (([BilingualSegment]) -> Void)?
+    @ObservationIgnored private var previewSegments: [SegmentID: BilingualSegment] = [:]
+    @ObservationIgnored private var lastTranslationSelection: Set<SegmentID>?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -211,7 +214,10 @@ public final class ResultsModel {
         if !session.presentation.showsTranslationOverlay || session.translation == nil {
             overflowCount = 0
         }
-        if analysisChanged { refreshActions() }
+        if analysisChanged {
+            lastTranslationSelection = nil
+            refreshActions()
+        }
     }
 
     public func updateRenderPlan(_ plan: RenderPlan) {
@@ -229,9 +235,10 @@ public final class ResultsModel {
 
     public func translate(
         force: Bool = false, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
-        engine: EngineID? = nil, overridePrivacy: Bool = false
+        engine: EngineID? = nil, overridePrivacy: Bool = false, selectedSegments: Set<SegmentID>? = nil
     ) {
         tab = .translation
+        lastTranslationSelection = selectedSegments
         if let sourceLanguages { selectedSourceLanguages = sourceLanguages }
         if let target { selectedTargetLanguage = target }
         if let engine { selectedEngine = engine }
@@ -242,18 +249,24 @@ public final class ResultsModel {
             sourceLanguages: selectedSourceLanguages,
             target: selectedTargetLanguage,
             engine: selectedEngine,
-            overridePrivacy: overridePrivacy
+            overridePrivacy: overridePrivacy, selectedSegments: selectedSegments
         )
+    }
+
+    public func retryTranslation() {
+        translate(force: true, selectedSegments: lastTranslationSelection)
     }
 
     private func run(
         _ kind: RunKind,
         _ start: @escaping (any DocumentPipelineWorkflow, DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error>,
         force: Bool, sourceLanguages: [LanguageCode]? = nil, target: LanguageCode? = nil,
-        engine: EngineID? = nil, overridePrivacy: Bool = false
+        engine: EngineID? = nil, overridePrivacy: Bool = false, selectedSegments: Set<SegmentID>? = nil
     ) {
         guard let pipeline = services.pipeline else { return }
         task?.cancel()
+        previewSegments = [:]
+        onTranslationPreview?([])
         error = nil
         if kind == .recognition { recognitionDuration = nil }
         let started = ContinuousClock.now
@@ -264,7 +277,7 @@ public final class ResultsModel {
             target: target,
             engine: engine,
             cache: force ? .forceRefresh : .normal,
-            overridePrivacyGuard: overridePrivacy
+            overridePrivacyGuard: overridePrivacy, selectedSegments: selectedSegments
         )
         let stream = start(pipeline, options)
         generation += 1
@@ -275,6 +288,12 @@ public final class ResultsModel {
                     guard let self, self.generation == current else { return }
                     switch event {
                     case .stage(let stage): self.stage = stage
+                    case .translation(.engineStarted):
+                        self.previewSegments = [:]
+                        self.onTranslationPreview?([])
+                    case .translation(.segmentCompleted(_, let segment)):
+                        self.previewSegments[segment.id] = segment
+                        self.onTranslationPreview?(Array(self.previewSegments.values))
                     case .recognized:
                         if kind == .translation { self.recognitionDuration = ContinuousClock.now - started }
                     case .privacy(let report) where report.applied:
@@ -290,10 +309,14 @@ public final class ResultsModel {
                     self.recognitionDuration = ContinuousClock.now - started
                 }
                 self.stage = nil
-                self.autoCopyIfEnabled(for: kind)
+                self.previewSegments = [:]
+                self.onTranslationPreview?([])
+                if selectedSegments == nil { self.autoCopyIfEnabled(for: kind) }
             } catch {
                 guard let self, self.generation == current else { return }
                 self.stage = nil
+                self.previewSegments = [:]
+                self.onTranslationPreview?([])
                 let appError = AppError.from(error)
                 if appError != .cancelled { self.error = appError }
             }
@@ -315,6 +338,8 @@ public final class ResultsModel {
     public func cancel() {
         generation += 1
         task?.cancel()
+        previewSegments = [:]
+        onTranslationPreview?([])
         stage = nil
         let pipeline = services.pipeline, id = sessionID
         Task { await pipeline?.cancel(id) }

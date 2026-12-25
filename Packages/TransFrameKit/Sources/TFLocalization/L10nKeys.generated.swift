@@ -585,6 +585,7 @@ public extension L10nKey {
     static let toolHighlightHint = L10nKey("tool.highlight.hint")
     static let toolLine = L10nKey("tool.line")
     static let toolLineHint = L10nKey("tool.line.hint")
+    static let toolLock = L10nKey("tool.lock")
     static let toolMagnifier = L10nKey("tool.magnifier")
     static let toolMagnifierHint = L10nKey("tool.magnifier.hint")
     static let toolMosaic = L10nKey("tool.mosaic")
