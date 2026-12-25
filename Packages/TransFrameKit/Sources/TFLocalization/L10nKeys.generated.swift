@@ -21,6 +21,7 @@ public extension L10nKey {
     static let actionExportMarkdown = L10nKey("action.exportMarkdown")
     static let actionExportMarkdownHint = L10nKey("action.exportMarkdown.hint")
     static let actionHide = L10nKey("action.hide")
+    static let actionMore = L10nKey("action.more")
     static let actionOk = L10nKey("action.ok")
     static let actionOpen = L10nKey("action.open")
     static let actionOpenSettings = L10nKey("action.openSettings")

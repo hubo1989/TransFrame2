@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "导出 Markdown";
 "action.exportMarkdown.hint" = "后台异步高精度识别并导出结构化 Markdown";
 "action.hide" = "隐藏";
+"action.more" = "更多操作";
 "action.ok" = "好";
 "action.open" = "打开";
 "action.openSettings" = "打开设置";
