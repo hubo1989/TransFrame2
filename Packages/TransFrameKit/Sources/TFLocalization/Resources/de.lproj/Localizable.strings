@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "Markdown exportieren";
 "action.exportMarkdown.hint" = "Auswahl im Hintergrund als strukturiertes Markdown exportieren";
 "action.hide" = "Ausblenden";
+"action.more" = "Weitere Aktionen";
 "action.ok" = "OK";
 "action.open" = "Öffnen";
 "action.openSettings" = "Einstellungen öffnen";

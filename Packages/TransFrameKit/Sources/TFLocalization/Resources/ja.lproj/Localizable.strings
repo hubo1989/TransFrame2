@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "Markdown を書き出す";
 "action.exportMarkdown.hint" = "選択範囲をバックグラウンドで構造化 Markdown に書き出す";
 "action.hide" = "非表示";
+"action.more" = "その他の操作";
 "action.ok" = "OK";
 "action.open" = "開く";
 "action.openSettings" = "設定を開く";

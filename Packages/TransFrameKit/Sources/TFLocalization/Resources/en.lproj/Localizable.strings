@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "Export Markdown";
 "action.exportMarkdown.hint" = "Export selection as structured Markdown in background";
 "action.hide" = "Hide";
+"action.more" = "More actions";
 "action.ok" = "OK";
 "action.open" = "Open";
 "action.openSettings" = "Open Settings";

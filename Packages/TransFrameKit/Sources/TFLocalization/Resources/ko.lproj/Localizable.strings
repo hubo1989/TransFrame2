@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "Markdown 내보내기";
 "action.exportMarkdown.hint" = "선택 영역을 백그라운드에서 구조화된 Markdown으로 내보내기";
 "action.hide" = "가리기";
+"action.more" = "추가 동작";
 "action.ok" = "확인";
 "action.open" = "열기";
 "action.openSettings" = "설정 열기";
