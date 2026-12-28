@@ -366,11 +366,11 @@ final class CompositionRoot {
         let snapshotter = pipelines.snapshotter, capture = pipelines.capture
         let history = pipelines.history, colorPick = pipelines.colorPick
         let catalog = pipelines.catalog, glossary = pipelines.glossary
-        // One inline update flow (HUBO-71) shared by Settings → General → Updates and the status bar menu;
-        // the About window keeps Sparkle's standard UI.
+        // Status bar update row opens Settings → General → Updates and runs an inline check.
         let updateItem = UpdateMenuItem(
             model: updater.updateFlow, localizer: localizer, appVersion: environment.version,
-            onToast: { [errors] toast in errors.toast(toast, near: nil) }
+            onToast: { [errors] toast in errors.toast(toast, near: nil) },
+            onSelect: { [weak coordinator] in coordinator?.openUpdateSettingsAndCheck() }
         )
         return AppFeatures(
             menuBar: MenuBarCoordinator(

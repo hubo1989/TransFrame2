@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "Mosaico inteligente";
 "undo.style" = "Alterar estilo";
 "unlock.reason" = "desbloquear suas chaves de API salvas para esta sessão";
+"update.action.download" = "Baixar atualização";
 "update.icon.available" = "Atualização disponível — clique para baixar";
 "update.icon.check" = "Verificar atualizações";
 "update.icon.checking" = "Verificando atualizações…";

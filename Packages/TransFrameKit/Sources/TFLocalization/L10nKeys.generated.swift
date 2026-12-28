@@ -614,6 +614,7 @@ public extension L10nKey {
     static let undoSmartMosaic = L10nKey("undo.smartMosaic")
     static let undoStyle = L10nKey("undo.style")
     static let unlockReason = L10nKey("unlock.reason")
+    static let updateActionDownload = L10nKey("update.action.download")
     static let updateIconAvailable = L10nKey("update.icon.available")
     static let updateIconCheck = L10nKey("update.icon.check")
     static let updateIconChecking = L10nKey("update.icon.checking")

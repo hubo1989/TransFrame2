@@ -8,6 +8,13 @@ import TFWorkspaceUI
 @MainActor
 public protocol SettingsCoordinating: AnyObject {
     func show(page: SettingsPage?)
+    func show(page: SettingsPage?, section: SettingsSection?)
+}
+
+public extension SettingsCoordinating {
+    func show(page: SettingsPage?, section: SettingsSection?) {
+        show(page: page)
+    }
 }
 
 /// Dependencies of the settings window, all Domain protocols (SPEC §01 §3.3).
@@ -63,13 +70,20 @@ public final class SettingsCoordinator: NSObject, SettingsCoordinating, NSWindow
     }
 
     public func show(page: SettingsPage?) {
+        show(page: page, section: nil)
+    }
+
+    public func show(page: SettingsPage?, section: SettingsSection?) {
         if let window, let model {
             if let page { model.selection = page }
+            if let section { model.requestScroll(to: section) }
             WindowFactory.present(window)
+            if section == .updates { scrollDetailToUpdates() }
             return
         }
         let model = SettingsViewModel(dependencies: dependencies)
         if let page { model.selection = page }
+        if let section { model.requestScroll(to: section) }
         let root = SettingsRootView(model: model).localized(dependencies.localizer)
         let window = WindowFactory.makeWindow(
             title: dependencies.localizer[.settingsTitle], content: root, size: NSSize(width: 760, height: 560),
@@ -80,7 +94,36 @@ public final class SettingsCoordinator: NSObject, SettingsCoordinating, NSWindow
         self.window = window
         self.model = model
         WindowFactory.present(window)
+        if section == .updates { scrollDetailToUpdates() }
         observeTitle()
+    }
+
+    /// Scrolls the detail grouped `Form` to its bottom where the Updates section lives, since SwiftUI's
+    /// `ScrollViewReader` does not reliably scroll `Form(.grouped)` on macOS.
+    private func scrollDetailToUpdates() {
+        Task { @MainActor [weak self] in
+            for delay in [120, 220] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard let self, let content = self.window?.contentView else { return }
+                guard let scrollView = Self.detailScrollView(in: content), let document = scrollView.documentView else { continue }
+                let maxY = max(0, document.bounds.height - scrollView.contentView.bounds.height)
+                guard maxY > 0 else { continue }
+                let bottomRect = NSRect(x: 0, y: document.isFlipped ? max(0, document.bounds.height - 40) : 0, width: 1, height: 40)
+                document.scrollToVisible(bottomRect)
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? maxY : 0))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
+        }
+    }
+
+    private static func detailScrollView(in root: NSView) -> NSScrollView? {
+        var found: [NSScrollView] = []
+        func walk(_ view: NSView) {
+            if let scroll = view as? NSScrollView { found.append(scroll) }
+            for sub in view.subviews { walk(sub) }
+        }
+        walk(root)
+        return found.max { $0.bounds.width < $1.bounds.width }
     }
 
     private func observeTitle() {

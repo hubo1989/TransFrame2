@@ -8,6 +8,11 @@ public enum SettingsPage: String, Sendable, Equatable, Hashable, CaseIterable, C
     case general, engines, prompts, languages, shortcuts, annotations, privacy, ai, glossary, imageHost
 }
 
+/// Sub-section target inside a settings page (used to scroll directly to an entry such as Updates).
+public enum SettingsSection: String, Sendable, Equatable, Hashable {
+    case updates
+}
+
 public indirect enum AppRoute: Sendable, Equatable {
     case capture(CaptureIntent)
     case captureAfter(CaptureDelay)

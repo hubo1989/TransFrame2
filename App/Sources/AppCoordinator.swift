@@ -149,6 +149,12 @@ final class AppCoordinator: AppRouting {
         services.updater.checkForUpdates()
     }
 
+    /// Opens Settings → General scrolled to the Updates section and triggers an inline update check when idle.
+    func openUpdateSettingsAndCheck() {
+        features.settings.show(page: .general, section: .updates)
+        services.updater.updateFlow.check()
+    }
+
     // MARK: Coexistence with 1.x (N-14, D24)
 
     private func checkCoexistence(failedActions: [HotkeyAction]) async {

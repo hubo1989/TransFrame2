@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "스마트 모자이크";
 "undo.style" = "스타일 변경";
 "unlock.reason" = "이 세션에 저장된 API 키의 잠금을 해제";
+"update.action.download" = "업데이트 다운로드";
 "update.icon.available" = "업데이트 가능 — 클릭하여 다운로드";
 "update.icon.check" = "업데이트 확인";
 "update.icon.checking" = "업데이트 확인 중…";
