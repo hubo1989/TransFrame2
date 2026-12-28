@@ -201,13 +201,21 @@ public final class UpdateMenuItem: NSObject {
         let hosting = NSHostingView(rootView: row)
         let container = MenuRowHostView(contentView: hosting, highlight: highlight)
         self.container = container
-        item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        item = NSMenuItem(
+            title: UpdateFlowPresentation.iconLabel(for: model.phase, localizer: localizer),
+            action: #selector(handleMenuAction),
+            keyEquivalent: ""
+        )
         super.init()
+        item.target = self
         container.onActivate = { [weak self] in self?.activate() }
+        container.accessibleLabel = { [weak self] in self?.accessibleTitle }
         item.view = container
+        consumeFailureNoticeIfNeeded()
+        observe()
     }
 
-    /// Invoked on click (or by tests): closes the menu and opens Settings → General → Updates + triggers check.
+    /// Invoked on click, VoiceOver press, menu action, or tests: closes the menu and opens Settings → General → Updates.
     public func activate() {
         highlight.isHighlighted = false
         item.menu?.cancelTracking()
@@ -217,6 +225,59 @@ public final class UpdateMenuItem: NSObject {
             switch model.phase {
             case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
             default: UpdateFlowPresentation.performPrimaryAction(model)
+            }
+        }
+    }
+
+    @objc private func handleMenuAction() {
+        activate()
+    }
+
+    private var accessibleTitle: String {
+        let title = UpdateFlowPresentation.iconLabel(for: model.phase, localizer: localizer)
+        let detail: String? = switch model.phase {
+        case .downloading(let progress):
+            progress.map { "\(Int(($0 * 100).rounded()))%" }
+        case .extracting(let progress):
+            "\(Int((progress * 100).rounded()))%"
+        case .available, .readyToRelaunch:
+            model.availableVersion
+        case .idle:
+            model.outcome.map {
+                UpdateFlowPresentation.outcomeNote($0, currentVersion: appVersion, localizer: localizer).text
+            }
+        case .checking, .installing:
+            nil
+        }
+        if let detail, !detail.isEmpty { return "\(title), \(detail)" }
+        return title
+    }
+
+    private func syncAccessibility() {
+        item.title = UpdateFlowPresentation.iconLabel(for: model.phase, localizer: localizer)
+    }
+
+    private func consumeFailureNoticeIfNeeded() {
+        guard let notice = model.notice, notice.kind == .failed else { return }
+        if let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: appVersion, localizer: localizer) {
+            onToast(toast)
+        }
+        model.clearNotice()
+    }
+
+    private func observe() {
+        withObservationTracking {
+            _ = model.phase
+            _ = model.notice
+            _ = model.availableVersion
+            _ = model.outcome
+            _ = localizer.language
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.syncAccessibility()
+                self.consumeFailureNoticeIfNeeded()
+                self.observe()
             }
         }
     }
@@ -235,6 +296,7 @@ final class MenuRowHostView: NSView {
     private let content: NSView
     private let highlight: MenuRowHighlight
     var onActivate: (() -> Void)?
+    var accessibleLabel: (() -> String?)?
 
     init(contentView: NSView, highlight: MenuRowHighlight) {
         self.content = contentView
@@ -251,6 +313,18 @@ final class MenuRowHostView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         bounds.contains(convert(point, from: superview)) ? self : nil
+    }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .menuItem }
+    override func accessibilityLabel() -> String? { accessibleLabel?() }
+    override func accessibilityTitle() -> String? { accessibleLabel?() }
+    override func accessibilityChildren() -> [Any]? { nil }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onActivate else { return false }
+        onActivate()
+        return true
     }
 
     override func updateTrackingAreas() {
