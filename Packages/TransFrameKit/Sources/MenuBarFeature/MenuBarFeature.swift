@@ -174,7 +174,7 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
     private var backgroundExportStatus: BackgroundExportMenuStatus?
     private var polishTask: Task<Void, Never>?
     private var statusItem: NSStatusItem?
-    private let menu = NSMenu()
+    let menu = NSMenu()
     public private(set) var currentModel: [MenuItemModel] = []
 
     /// Native row placed before "About" (HUBO-71); supplied by the composition root so this module stays
@@ -264,7 +264,6 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
             return item
         case .submenu(let children):
             let item = NSMenuItem(title: model.title, action: nil, keyEquivalent: "")
-            item.image = MenuIcons.menuImage(model.systemImage)
             let submenu = NSMenu(title: model.title)
             submenu.autoenablesItems = false
             for child in children { submenu.addItem(makeItem(child)) }
@@ -275,7 +274,6 @@ public final class MenuBarCoordinator: NSObject, MenuBarCoordinating, NSMenuDele
             item.target = self
             item.representedObject = RouteBox(route)
             item.isEnabled = model.isEnabled
-            item.image = MenuIcons.menuImage(model.systemImage)
             if let shortcut = model.shortcut, let key = shortcut.keyEquivalent {
                 item.keyEquivalent = key
                 item.keyEquivalentModifierMask = shortcut.modifiers.eventFlags

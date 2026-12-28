@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "智能马赛克";
 "undo.style" = "修改样式";
 "unlock.reason" = "在本次运行中解锁已保存的 API 密钥";
+"update.action.download" = "下载更新";
 "update.icon.available" = "有可用更新，点击下载";
 "update.icon.check" = "检查更新";
 "update.icon.checking" = "正在检查更新…";

@@ -9,7 +9,18 @@ import TFWorkspaceUI
 @MainActor
 @Observable
 public final class SettingsViewModel {
+    public struct ScrollRequest: Equatable {
+        public let id: UUID
+        public let section: SettingsSection
+
+        public init(id: UUID = UUID(), section: SettingsSection) {
+            self.id = id
+            self.section = section
+        }
+    }
+
     public var selection: SettingsPage = .general
+    public private(set) var scrollRequest: ScrollRequest?
     public private(set) var permissionStates: [PermissionKind: Bool] = [:]
     public private(set) var recording: HotkeyAction?
     public private(set) var shortcutMessage: (action: HotkeyAction, text: String)?
@@ -40,6 +51,14 @@ public final class SettingsViewModel {
         if deps.glossary != nil { pages.append(.glossary) }
         if deps.catalog != nil { pages.append(.imageHost) }
         return pages
+    }
+
+    public func requestScroll(to section: SettingsSection) {
+        scrollRequest = ScrollRequest(section: section)
+    }
+
+    public func clearScrollRequest(_ id: UUID) {
+        if scrollRequest?.id == id { scrollRequest = nil }
     }
 
     // MARK: Permissions (SET-02)

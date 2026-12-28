@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import TFDesignSystem
 import TFDomain
@@ -130,6 +132,49 @@ struct SettingsViewModelTests {
     @Test func pagesWithoutWorkflowsAreHidden() {
         let (model, _, _) = makeModel()
         #expect(model.pages == [.general, .languages, .shortcuts, .annotations])
+    }
+
+    @Test func scrollRequestTargetsUpdatesAndClearsByID() {
+        let (model, _, _) = makeModel()
+        #expect(model.scrollRequest == nil)
+        model.requestScroll(to: .updates)
+        let first = model.scrollRequest
+        #expect(first?.section == .updates)
+        model.requestScroll(to: .updates)
+        let second = model.scrollRequest
+        #expect(second?.section == .updates)
+        #expect(second?.id != first?.id)
+        if let first { model.clearScrollRequest(first.id) }
+        #expect(model.scrollRequest == second)
+        if let second { model.clearScrollRequest(second.id) }
+        #expect(model.scrollRequest == nil)
+    }
+
+    @Test func updateSettingsRowRendersAcrossAllPhasesAndOutcomes() {
+        let l10n = Localizer(preference: "en")
+        func render(_ setup: (UpdateFlowModel) -> Void) -> NSSize {
+            let flow = UpdateFlowModel()
+            setup(flow)
+            let host = NSHostingView(rootView: UpdateSettingsRow(flow: flow, appVersion: "0.0.012").environment(l10n))
+            host.layoutSubtreeIfNeeded()
+            return host.fittingSize
+        }
+        let sizes: [NSSize] = [
+            render { _ in },
+            render { $0.checkStarted(); $0.upToDate(); $0.clearNotice() },
+            render { $0.checkStarted(); $0.failed("offline"); $0.clearNotice() },
+            render { $0.checkStarted(); $0.unavailable(); $0.clearNotice() },
+            render { $0.checkStarted() },
+            render { $0.checkStarted(); $0.updateFound(version: "0.0.013") },
+            render {
+                $0.checkStarted(); $0.updateFound(version: "0.0.013")
+                $0.downloadStarted(); $0.downloadProgress(received: 500, expected: 1_000)
+            },
+            render { $0.checkStarted(); $0.updateFound(version: "0.0.013"); $0.extractionStarted(); $0.extractionProgress(0.5) },
+            render { $0.checkStarted(); $0.updateFound(version: "0.0.013"); $0.readyToRelaunch() },
+            render { $0.checkStarted(); $0.updateFound(version: "0.0.013"); $0.readyToRelaunch(); $0.installing() },
+        ]
+        #expect(sizes.allSatisfy { $0.width > 0 && $0.height > 0 })
     }
 }
 

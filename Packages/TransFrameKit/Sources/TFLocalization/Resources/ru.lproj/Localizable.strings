@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "Умная мозаика";
 "undo.style" = "Изменить стиль";
 "unlock.reason" = "разблокировать сохранённые ключи API для этого сеанса";
+"update.action.download" = "Загрузить обновление";
 "update.icon.available" = "Доступно обновление — нажмите, чтобы скачать";
 "update.icon.check" = "Проверить обновления";
 "update.icon.checking" = "Проверка обновлений…";

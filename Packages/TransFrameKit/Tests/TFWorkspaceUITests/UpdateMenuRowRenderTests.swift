@@ -66,7 +66,7 @@ struct UpdateMenuRowRenderTests {
         ]
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
-        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 22 * 9)
+        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 24 * 9)
         let icons = NSHostingView(rootView: HStack(spacing: 8) {
             let iconPhases: [UpdateFlowPhase] = [
                 .idle, .checking, .available, .downloading(progress: 0.5), .extracting(progress: 0.5), .readyToRelaunch,
@@ -75,8 +75,8 @@ struct UpdateMenuRowRenderTests {
                 UpdateFlowIcon(state: UpdateFlowPresentation.iconState(for: p), label: "", action: {})
             }
         }.padding(6))
-        icons.frame = NSRect(x: 0, y: 22 * 9, width: 260, height: 34)
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 22 * 9 + 34))
+        icons.frame = NSRect(x: 0, y: 24 * 9, width: 260, height: 34)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 24 * 9 + 34))
         container.wantsLayer = true
         container.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         container.addSubview(stack)

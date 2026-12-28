@@ -29,8 +29,30 @@ struct UpdateMenuItemLifetimeTests {
         controller = nil
 
         #expect(weakController != nil)
-        // The row is a view item (it must not dismiss the menu on tap); its hosted view is what stays alive.
         #expect(weakController?.item.view != nil)
         withExtendedLifetime(coordinator) {}
+    }
+
+    @Test func activatingUpdateRowInvokesSelectCallback() {
+        let model = UpdateFlowModel()
+        var selected = 0
+        let controller = UpdateMenuItem(
+            model: model, localizer: Localizer(preference: "en"), appVersion: "1.0",
+            onSelect: { selected += 1 }
+        )
+
+        controller.activate()
+
+        #expect(selected == 1)
+    }
+
+    @Test func statusBarMenuItemsStayIconlessForTextAlignment() {
+        let coordinator = MenuBarCoordinator(
+            settings: FakeSettings(), localizer: Localizer(preference: "en"), router: MenuRouter(), image: nil,
+            pinCount: { 0 }, canPolish: { _ in false }
+        )
+        coordinator.rebuild()
+        #expect(!coordinator.menu.items.isEmpty)
+        #expect(coordinator.menu.items.allSatisfy { $0.image == nil })
     }
 }

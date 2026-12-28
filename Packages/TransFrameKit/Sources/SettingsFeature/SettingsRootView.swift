@@ -75,6 +75,7 @@ struct GeneralPage: View {
     var body: some View {
         let settings = model.bindings
         let current = model.settings
+        ScrollViewReader { proxy in
         Form {
             Section(l10n[.settingsGeneralPermissions]) {
                 ForEach(PermissionKind.allCases, id: \.self) { kind in
@@ -150,39 +151,37 @@ struct GeneralPage: View {
                     }
                 }
             }
-            Section(l10n[.settingsGeneralUpdates]) {
+            Section {
                 if let flow = model.updateFlow {
-                    LabeledContent(l10n[.settingsGeneralCheckForUpdates]) {
-                        HStack(spacing: DS.Space.s2) {
-                            UpdateFlowIcon(
-                                state: UpdateFlowPresentation.iconState(for: flow.phase),
-                                label: UpdateFlowPresentation.iconLabel(for: flow.phase, localizer: l10n)
-                            ) {
-                                if flow.phase == .readyToRelaunch {
-                                    UpdateFlowPresentation.confirmRestart(flow, localizer: l10n)
-                                } else {
-                                    UpdateFlowPresentation.performPrimaryAction(flow)
-                                }
-                            }
-                            if flow.phase == .idle, let outcome = flow.outcome {
-                                let note = UpdateFlowPresentation.outcomeNote(outcome, currentVersion: model.appVersion, localizer: l10n)
-                                Text(note.text).font(DS.Typography.caption).foregroundStyle(note.tint).lineLimit(1)
-                                    .help(note.detail)
-                            }
-                        }
-                    }
+                    UpdateSettingsRow(flow: flow, appVersion: model.appVersion)
+                        .id(SettingsSection.updates)
                 }
                 Picker(l10n[.settingsGeneralUpdateChannel], selection: settings.general.updateChannel) {
                     Text(l10n[.settingsGeneralUpdateChannelStable]).tag(UpdateChannel.stable)
                     Text(l10n[.settingsGeneralUpdateChannelDev]).tag(UpdateChannel.dev)
                 }
-                Text(l10n[.settingsGeneralUpdateChannelNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
+            } header: {
+                Text(l10n[.settingsGeneralUpdates])
+            } footer: {
+                Text(l10n[.settingsGeneralUpdateChannelNote])
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
             }
             Section {
                 Button(l10n[.settingsGeneralResetAll], role: .destructive) { model.confirmingReset = true }
             }
         }
         .formStyle(.grouped)
+        .onChange(of: model.scrollRequest, initial: true) { _, request in
+            guard let request, request.section == .updates else { return }
+            Task { @MainActor in
+                await Task.yield()
+                try? await Task.sleep(for: .milliseconds(80))
+                proxy.scrollTo(SettingsSection.updates, anchor: .center)
+                model.clearScrollRequest(request.id)
+            }
+        }
+        }
         .onChange(of: model.updateFlow?.notice, initial: false) { _, notice in
             guard let notice, let flow = model.updateFlow else { return }
             if let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: model.appVersion, localizer: l10n) {
@@ -219,6 +218,101 @@ struct QualitySlider: View {
                 Slider(value: $value, in: 0.3...1, step: 0.05).frame(maxWidth: 220)
                 Text(value, format: .percent.precision(.fractionLength(0))).font(DS.Typography.mono).frame(width: 48, alignment: .trailing)
             }
+        }
+    }
+}
+
+struct UpdateSettingsRow: View {
+    let flow: UpdateFlowModel
+    let appVersion: String
+    @Environment(Localizer.self) private var l10n
+
+    private var subtitle: String? {
+        switch flow.phase {
+        case .downloading, .extracting, .installing:
+            if let version = flow.availableVersion, !version.isEmpty {
+                return appVersion.isEmpty ? version : "\(appVersion) → \(version)"
+            }
+            return appVersion.isEmpty ? nil : appVersion
+        case .idle, .checking, .available, .readyToRelaunch:
+            return appVersion.isEmpty ? nil : appVersion
+        }
+    }
+
+    var body: some View {
+        LabeledContent {
+            trailing
+        } label: {
+            VStack(alignment: .leading, spacing: DS.Space.s1 / 2) {
+                Text(l10n[.appName])
+                if let subtitle {
+                    Text(subtitle)
+                        .font(DS.Typography.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch flow.phase {
+        case .idle:
+            HStack(spacing: DS.Space.s2) {
+                if let outcome = flow.outcome {
+                    let note = UpdateFlowPresentation.outcomeNote(outcome, currentVersion: appVersion, localizer: l10n)
+                    StatusDot(UpdateFlowPresentation.statusLevel(for: outcome.kind), label: note.text, detail: note.detail)
+                }
+                Button(l10n[.settingsGeneralCheckForUpdates]) { flow.check() }
+            }
+        case .checking:
+            HStack(spacing: DS.Space.s2) {
+                StatusDot(.busy, label: l10n[.updateIconChecking])
+                Button(l10n[.settingsGeneralCheckForUpdates]) {}
+                    .disabled(true)
+            }
+        case .available:
+            HStack(spacing: DS.Space.s2) {
+                if let version = flow.availableVersion {
+                    StatusDot(.ok, label: version, detail: l10n[.updateIconAvailable])
+                }
+                Button(l10n[.updateActionDownload]) { flow.confirmUpdate() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .downloading(let progress):
+            if let progress {
+                progressColumn(label: l10n[.updateIconDownloading], progress: progress)
+            } else {
+                StatusDot(.busy, label: l10n[.updateIconDownloading])
+            }
+        case .extracting(let progress):
+            progressColumn(label: l10n[.updateIconExtracting], progress: progress)
+        case .readyToRelaunch:
+            HStack(spacing: DS.Space.s2) {
+                if let version = flow.availableVersion {
+                    StatusDot(.ok, label: version, detail: l10n[.updateIconReady])
+                }
+                Button(l10n[.updateRestartConfirm]) { UpdateFlowPresentation.confirmRestart(flow, localizer: l10n) }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .installing:
+            StatusDot(.busy, label: l10n[.updateIconInstalling])
+        }
+    }
+
+    private func progressColumn(label: String, progress: Double) -> some View {
+        VStack(alignment: .trailing, spacing: DS.Space.s1) {
+            HStack(spacing: DS.Space.s2) {
+                Text(label).font(DS.Typography.caption).foregroundStyle(.secondary)
+                Text(verbatim: "\(Int((progress * 100).rounded()))%")
+                    .font(DS.Typography.monoCaption)
+                    .foregroundStyle(.secondary)
+            }
+            ProgressView(value: progress)
+                .progressViewStyle(.linear)
+                .frame(width: DS.Size.formLabel)
         }
     }
 }

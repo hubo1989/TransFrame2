@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "Smart Mosaic";
 "undo.style" = "Change Style";
 "unlock.reason" = "unlock your saved API keys for this session";
+"update.action.download" = "Download Update";
 "update.icon.available" = "Update Available — Click to Download";
 "update.icon.check" = "Check for Updates";
 "update.icon.checking" = "Checking for Updates…";

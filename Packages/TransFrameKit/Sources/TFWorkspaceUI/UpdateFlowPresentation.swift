@@ -73,6 +73,14 @@ public enum UpdateFlowPresentation {
         return (short, tint, detail)
     }
 
+    public static func statusLevel(for kind: UpdateFlowNotice.Kind) -> StatusLevel {
+        switch kind {
+        case .upToDate: .ok
+        case .failed: .error
+        case .unavailable: .warn
+        }
+    }
+
     /// 16 pt menu image mirroring `UpdateFlowIcon` (same glyph and ring) for the native status bar menu row.
     /// AppKit drawing avoids SwiftUI's Metal-backed renderer on headless Intel Macs.
     public static func menuImage(for state: UpdateIconState) -> NSImage {
@@ -165,12 +173,9 @@ public enum UpdateFlowPresentation {
 
 // MARK: - Status bar menu row (HUBO-71)
 
-/// Native menu row that mirrors the Settings icon: same glyph, same ring, same tap semantics.
-///
-/// Unlike every other row, tapping it must **not** dismiss the menu — the user wants to watch the check
-/// finish and then confirm, download and restart in place. `NSMenuItem.view` gives the row its own
-/// gesture handling, so the click never reaches the menu's dismiss-on-action path. The row is a
-/// view item (not `NSMenuItem.image`) because it has to re-render live from the shared model.
+/// Native-styled status bar menu row for updates: no leading icon (aligns with macOS 27 text-only
+/// menu items), secondary monochrome trailing status (with a 6 pt status dot when helpful), and
+/// AppKit-tracked hover highlight. Clicking dismisses the menu and routes to Settings → General → Updates.
 @MainActor
 public final class UpdateMenuItem: NSObject {
     public let item: NSMenuItem
@@ -178,118 +183,189 @@ public final class UpdateMenuItem: NSObject {
     private let localizer: Localizer
     private let appVersion: String
     private let onToast: (ToastModel) -> Void
-    private let hosting: NSHostingView<UpdateMenuRow>
-    @ObservationIgnored private var observation: Any?
+    private let onSelect: (() -> Void)?
+    private let highlight = MenuRowHighlight()
+    private let container: MenuRowHostView
 
     public init(
-        model: UpdateFlowModel, localizer: Localizer, appVersion: String, onToast: @escaping (ToastModel) -> Void
+        model: UpdateFlowModel, localizer: Localizer, appVersion: String,
+        onToast: @escaping (ToastModel) -> Void = { _ in },
+        onSelect: (() -> Void)? = nil
     ) {
         self.model = model
         self.localizer = localizer
         self.appVersion = appVersion
         self.onToast = onToast
-        let row = UpdateMenuRow(model: model, localizer: localizer, appVersion: appVersion)
-        hosting = NSHostingView(rootView: row)
-        hosting.frame.size = NSSize(width: MenuRowMetrics.width, height: MenuRowMetrics.height)
+        self.onSelect = onSelect
+        let row = UpdateMenuRow(model: model, localizer: localizer, appVersion: appVersion, highlight: highlight)
+        let hosting = NSHostingView(rootView: row)
+        let container = MenuRowHostView(contentView: hosting, highlight: highlight)
+        self.container = container
         item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         super.init()
-        item.view = hosting
-        observe()
+        container.onActivate = { [weak self] in self?.activate() }
+        item.view = container
     }
 
-    private func observe() {
-        observation = withObservationTracking {
-            _ = model.phase
-            _ = model.notice
-            return Any.self
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                // Every outcome is readable in the row: the model keeps it as `outcome` (rendered as the
-                // trailing note) until the next check starts. `notice` is the one-shot toast channel — a
-                // failure also leaves the menu as a toast, the other outcomes are consumed silently here.
-                if let notice = self.model.notice {
-                    if notice.kind == .failed,
-                       let toast = UpdateFlowPresentation.toast(for: notice, currentVersion: self.appVersion, localizer: self.localizer)
-                    {
-                        self.onToast(toast)
-                    }
-                    self.model.clearNotice()
-                }
-                self.observe()
+    /// Invoked on click (or by tests): closes the menu and opens Settings → General → Updates + triggers check.
+    public func activate() {
+        highlight.isHighlighted = false
+        item.menu?.cancelTracking()
+        if let onSelect {
+            onSelect()
+        } else {
+            switch model.phase {
+            case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
+            default: UpdateFlowPresentation.performPrimaryAction(model)
             }
         }
+    }
+}
+
+@MainActor
+@Observable
+final class MenuRowHighlight {
+    var isHighlighted = false
+}
+
+/// Hosts the SwiftUI menu row with an `NSTrackingArea` so hover highlight works reliably inside
+/// `NSMenu`'s event-tracking loop, and stretches to the menu's actual width.
+@MainActor
+final class MenuRowHostView: NSView {
+    private let content: NSView
+    private let highlight: MenuRowHighlight
+    var onActivate: (() -> Void)?
+
+    init(contentView: NSView, highlight: MenuRowHighlight) {
+        self.content = contentView
+        self.highlight = highlight
+        super.init(frame: NSRect(x: 0, y: 0, width: MenuRowMetrics.minimumWidth, height: MenuRowMetrics.height))
+        autoresizingMask = [.width]
+        content.frame = bounds
+        content.autoresizingMask = [.width, .height]
+        addSubview(content)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        bounds.contains(convert(point, from: superview)) ? self : nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(
+            rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil
+        ))
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { highlight.isHighlighted = false }
+    }
+
+    override func mouseEntered(with event: NSEvent) { highlight.isHighlighted = true }
+    override func mouseExited(with event: NSEvent) { highlight.isHighlighted = false }
+
+    override func mouseDown(with event: NSEvent) {
+        highlight.isHighlighted = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        highlight.isHighlighted = false
+        if bounds.contains(point) { onActivate?() }
     }
 }
 
 enum MenuRowMetrics {
-    /// Matches the native menu row footprint (icon column + title + trailing state).
-    static let width: CGFloat = 260
-    static let height: CGFloat = 22
+    /// Matches native macOS 27 status bar menu item metrics (14 pt text inset = 5 pt outer + 9 pt inner).
+    static let minimumWidth: CGFloat = 240
+    static let height: CGFloat = DS.Space.s6
+    static let outerInset: CGFloat = DS.Space.s1 + 1
+    static let innerInset: CGFloat = DS.Space.s2 + 1
+    static let statusDotSize: CGFloat = 6
 }
 
-/// The live row: leading icon, title that follows the phase, and a trailing progress percentage.
+/// Text-aligned status bar update row: no leading icon, trailing secondary monochrome status, native hover pill.
 struct UpdateMenuRow: View {
     let model: UpdateFlowModel
     let localizer: Localizer
     let appVersion: String
+    var highlight: MenuRowHighlight = MenuRowHighlight()
+
+    private var primaryColor: Color {
+        highlight.isHighlighted ? Color(nsColor: .selectedMenuItemTextColor) : DS.Palette.primary
+    }
+
+    private var secondaryColor: Color {
+        highlight.isHighlighted ? Color(nsColor: .selectedMenuItemTextColor).opacity(0.85) : DS.Palette.secondary
+    }
 
     var body: some View {
         let phase = model.phase
         HStack(spacing: DS.Space.s2) {
-            UpdateFlowIcon(
-                state: UpdateFlowPresentation.iconState(for: phase),
-                label: UpdateFlowPresentation.iconLabel(for: phase, localizer: localizer),
-                size: .compact
-            ) { tap() }
-            .disabled(false)
             Text(UpdateFlowPresentation.iconLabel(for: phase, localizer: localizer))
                 .font(DS.Typography.body)
-                .foregroundStyle(.primary)
+                .foregroundStyle(primaryColor)
                 .lineLimit(1)
-            Spacer(minLength: 0)
+            Spacer(minLength: DS.Space.s2)
             trailing(for: phase)
         }
-        .padding(.horizontal, DS.Space.s3)
-        .frame(width: MenuRowMetrics.width, height: MenuRowMetrics.height)
+        .padding(.horizontal, MenuRowMetrics.innerInset)
+        .frame(maxWidth: .infinity, minHeight: MenuRowMetrics.height, maxHeight: MenuRowMetrics.height)
+        .background(
+            highlight.isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : .clear,
+            in: Capsule(style: .continuous)
+        )
+        .padding(.horizontal, MenuRowMetrics.outerInset)
         .contentShape(Rectangle())
-        .onTapGesture(perform: tap)
     }
 
     @ViewBuilder private func trailing(for phase: UpdateFlowPhase) -> some View {
         switch phase {
+        case .checking, .installing:
+            ProgressView().controlSize(.mini)
         case .downloading(let progress):
             if let progress {
                 Text(verbatim: "\(Int((progress * 100).rounded()))%")
-                    .font(DS.Typography.secondary.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(DS.Typography.caption.monospacedDigit())
+                    .foregroundStyle(secondaryColor)
+            } else {
+                ProgressView().controlSize(.mini)
             }
         case .extracting(let progress):
             Text(verbatim: "\(Int((progress * 100).rounded()))%")
-                .font(DS.Typography.secondary.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(DS.Typography.caption.monospacedDigit())
+                .foregroundStyle(secondaryColor)
         case .available:
             if let version = model.availableVersion {
-                Text(verbatim: version).font(DS.Typography.secondary).foregroundStyle(.secondary)
+                trailingBadge(dot: DS.Palette.accent, text: version)
+            }
+        case .readyToRelaunch:
+            if let version = model.availableVersion {
+                trailingBadge(dot: DS.Palette.statusOK, text: version)
             }
         case .idle:
             if let outcome = model.outcome {
                 let note = UpdateFlowPresentation.outcomeNote(outcome, currentVersion: appVersion, localizer: localizer)
-                Text(note.text)
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(note.tint)
-                    .lineLimit(1)
+                trailingBadge(dot: note.tint, text: note.text)
                     .help(note.detail)
             }
-        default:
-            EmptyView()
         }
     }
 
-    private func tap() {
-        switch model.phase {
-        case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
-        default: UpdateFlowPresentation.performPrimaryAction(model)
+    private func trailingBadge(dot: Color, text: String) -> some View {
+        HStack(spacing: DS.Space.s1 + 2) {
+            Circle()
+                .fill(highlight.isHighlighted ? Color(nsColor: .selectedMenuItemTextColor) : dot)
+                .frame(width: MenuRowMetrics.statusDotSize, height: MenuRowMetrics.statusDotSize)
+            Text(text)
+                .font(DS.Typography.caption)
+                .foregroundStyle(secondaryColor)
+                .lineLimit(1)
         }
     }
 }

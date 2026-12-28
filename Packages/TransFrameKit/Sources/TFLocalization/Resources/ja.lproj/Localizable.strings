@@ -611,6 +611,7 @@
 "undo.smartMosaic" = "スマートモザイク";
 "undo.style" = "スタイルを変更";
 "unlock.reason" = "このセッション用に保存された API キーのロックを解除";
+"update.action.download" = "アップデートをダウンロード";
 "update.icon.available" = "アップデートあり — クリックしてダウンロード";
 "update.icon.check" = "アップデートを確認";
 "update.icon.checking" = "アップデートを確認中…";

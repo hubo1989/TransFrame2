@@ -4,6 +4,9 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Align the status bar menu with macOS 27's text-only native style: remove the oversized icon on the Check for Updates row, align its label with neighboring rows, show trailing update status in muted monochrome text with a subtle status dot, and add native capsule hover highlighting. Clicking Check for Updates now opens Settings → General scrolled to the Updates section and runs an update check.
+- Redesign Settings → General → Updates to match native macOS Settings rows: show the current/target version subtitle, monochrome status dot, standard action buttons (Check for Updates, Download Update, Restart), and a linear progress bar while downloading or preparing an update.
+
 ## 0.0.012 — 2026-12-25
 
 - Add an inline check-for-updates icon to Settings → General → Updates and the status bar menu: it spins while checking, turns into a confirm mark when an update is found, fills a ring with the download progress, and asks to restart once the update is ready. The About window keeps Sparkle's standard update UI.
