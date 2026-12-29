@@ -33,9 +33,9 @@ final class ToolbarModel {
 /// Letters the capture overlay keeps for its own actions (T translates, P pins, C copies a color, M exports Markdown, S starts scroll capture).
 let captureReservedKeys: Set<Character> = ["t", "p", "c", "m", "s"]
 
-/// Floating toolbar under the selection (INP-01): tools, undo/redo, beautify, smart mosaic, recognize,
-/// translate, pin, upload, save, copy, cancel; the style bar opens under it for a tool or selection. Every control
-/// has a hover hint drawn above the overlay.
+/// Floating toolbar under the selection (INP-01): tools, undo/redo, recognize, translate, smart mosaic,
+/// save, copy and cancel stay visible; beautify, Markdown, scroll capture, pin and upload live in More actions.
+/// The style bar opens under it for a tool or selection.
 struct InPlaceToolbarView: View {
     let model: ToolbarModel
     let perform: (CaptureController.Action) -> Void
@@ -95,14 +95,7 @@ struct InPlaceToolbarView: View {
 
     @ViewBuilder
     private var actions: some View {
-        IconButton(l10n[.actionBeautify], systemImage: "sparkles.rectangle.stack", detail: l10n[.actionBeautifyHint], isActive: model.beautify) {
-            perform(.beautify)
-        }
         if model.pipelineEnabled {
-            IconButton(
-                l10n[.actionSmartMosaic], systemImage: "eye.trianglebadge.exclamationmark", detail: l10n[.actionSmartMosaicHint],
-                isActive: model.scanning
-            ) { perform(.smartMosaic) }
             IconButton(
                 l10n[.actionRecognize], systemImage: "text.viewfinder", detail: l10n[.actionRecognizeHint],
                 isActive: model.results?.tab == .recognition
@@ -110,24 +103,42 @@ struct InPlaceToolbarView: View {
             IconButton(
                 l10n[.actionTranslate], glyph: "T", shortcutHint: "T", detail: l10n[.actionTranslateHint],
                 isActive: model.results?.tab == .translation
-            ) {
-                perform(.translate)
+            ) { perform(.translate) }
+            IconButton(
+                l10n[.actionSmartMosaic], systemImage: "eye.trianglebadge.exclamationmark", detail: l10n[.actionSmartMosaicHint],
+                isActive: model.scanning
+            ) { perform(.smartMosaic) }
+        }
+        Menu {
+            Toggle(isOn: Binding(get: { model.beautify }, set: { _ in perform(.beautify) })) {
+                Label(l10n[.actionBeautify], systemImage: "sparkles.rectangle.stack")
             }
-        }
-        if model.markdownExportEnabled {
-            IconButton(l10n[.actionExportMarkdown], systemImage: "doc.richtext", shortcutHint: "M", detail: l10n[.actionExportMarkdownHint]) {
-                perform(.exportMarkdown)
+            .help(l10n[.actionBeautifyHint])
+            if model.markdownExportEnabled {
+                Button(l10n[.actionExportMarkdown], systemImage: "doc.richtext") { perform(.exportMarkdown) }
+                    .keyboardShortcut("m", modifiers: [])
+                    .help(l10n[.actionExportMarkdownHint])
             }
-        }
-        if model.scrollEnabled {
-            IconButton(l10n[.actionScrollCapture], systemImage: "arrow.down.doc", shortcutHint: "S", detail: l10n[.actionScrollCaptureHint]) {
-                perform(.scroll)
+            if model.scrollEnabled {
+                Button(l10n[.actionScrollCapture], systemImage: "arrow.down.doc") { perform(.scroll) }
+                    .keyboardShortcut("s", modifiers: [])
+                    .help(l10n[.actionScrollCaptureHint])
             }
+            Button(l10n[.actionPin], systemImage: "pin") { perform(.pin) }
+                .keyboardShortcut("p", modifiers: [])
+                .help(l10n[.actionPinHint])
+            if model.uploadEnabled {
+                Button(l10n[.actionUpload], systemImage: "icloud.and.arrow.up") { perform(.upload) }
+                    .help(l10n[.actionUploadHint])
+            }
+        } label: {
+            Label(l10n[.actionMore], systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .accessibilityLabel(l10n[.actionMore])
         }
-        IconButton(l10n[.actionPin], systemImage: "pin", shortcutHint: "P", detail: l10n[.actionPinHint]) { perform(.pin) }
-        if model.uploadEnabled {
-            IconButton(l10n[.actionUpload], systemImage: "icloud.and.arrow.up", detail: l10n[.actionUploadHint]) { perform(.upload) }
-        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .hoverHint(l10n[.actionMore])
         IconButton(l10n[.actionSave], systemImage: "square.and.arrow.down", shortcutHint: "⌘S", detail: l10n[.actionSaveHint]) { perform(.save) }
         IconButton(l10n[.actionCancel], systemImage: "xmark", shortcutHint: "Esc", detail: l10n[.actionCancelHint]) { perform(.cancel) }
         Button(l10n[.actionCopy]) { perform(.copy) }

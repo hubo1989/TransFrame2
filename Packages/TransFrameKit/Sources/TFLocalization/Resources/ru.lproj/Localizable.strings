@@ -18,6 +18,7 @@
 "action.exportMarkdown" = "Экспорт в Markdown";
 "action.exportMarkdown.hint" = "Экспортировать выделение в структурированный Markdown в фоне";
 "action.hide" = "Скрыть";
+"action.more" = "Другие действия";
 "action.ok" = "ОК";
 "action.open" = "Открыть";
 "action.openSettings" = "Открыть настройки";
