@@ -3,7 +3,7 @@ import os
 import TFDomain
 
 /// URLSession transport (SPEC §01 §3.2). Maps network failures to `AppError`; cancellation propagates to the request.
-public final class URLSessionTransport: HTTPTransport {
+public final class URLSessionTransport: StreamingHTTPTransport {
     private let session: URLSession
     private let updateFeedSession: URLSession
     private let logger = Logger(subsystem: "com.transframe.v2", category: "network")
@@ -52,6 +52,75 @@ public final class URLSessionTransport: HTTPTransport {
             throw .engine(.unreachable(engine))
         }
     }
+    public func events(_ request: HTTPRequest, engine: EngineID) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                guard Endpoint.origin(request.url) != nil else {
+                    continuation.finish(throwing: AppError.engine(.notConfigured(engine)))
+                    return
+                }
+                var urlRequest = URLRequest(url: request.url)
+                urlRequest.httpMethod = request.method.rawValue
+                urlRequest.httpBody = request.body
+                let seconds = Double(request.timeout.components.seconds) + Double(request.timeout.components.attoseconds) / 1e18
+                urlRequest.timeoutInterval = max(seconds, 1)
+                for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
+                do {
+                    let (bytes, response) = try await session.bytes(for: urlRequest)
+                    let http = response as? HTTPURLResponse
+                    let status = http?.statusCode ?? 0
+                    let headers = (http?.allHeaderFields ?? [:]).reduce(into: [String: String]()) { result, pair in
+                        if let key = pair.key as? String { result[key] = "\(pair.value)" }
+                    }
+                    try HTTPStatusMapping.check(HTTPResponse(status: status, headers: headers, body: Data()), engine: engine)
+                    if http?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") != true {
+                        var responseText = ""
+                        for try await line in bytes.lines {
+                            try Task.checkCancellation()
+                            responseText += line
+                            guard responseText.utf8.count <= 512 * 1024 else {
+                                throw AppError.engine(.invalidResponse(engine, detail: "response too large"))
+                            }
+                        }
+                        continuation.yield(responseText)
+                        continuation.finish()
+                        return
+                    }
+                    var lines: [String] = []
+                    var frameSize = 0
+                    for try await line in bytes.lines {
+                        try Task.checkCancellation()
+                        if line.isEmpty {
+                            if !lines.isEmpty { continuation.yield(lines.joined(separator: "\n")) }
+                            lines = []
+                            frameSize = 0
+                        } else if line.hasPrefix("data:") {
+                            let value = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+                            frameSize += value.utf8.count
+                            guard frameSize <= 256 * 1024 else {
+                                throw AppError.engine(.invalidResponse(engine, detail: "SSE frame too large"))
+                            }
+                            lines.append(value)
+                        }
+                    }
+                    if !lines.isEmpty { continuation.yield(lines.joined(separator: "\n")) }
+                    continuation.finish()
+                } catch let error as URLError {
+                    switch error.code {
+                    case .cancelled: continuation.finish(throwing: AppError.cancelled)
+                    case .timedOut: continuation.finish(throwing: AppError.engine(.timedOut(engine)))
+                    default: continuation.finish(throwing: AppError.engine(.unreachable(engine)))
+                    }
+                } catch is CancellationError {
+                    continuation.finish(throwing: AppError.cancelled)
+                } catch {
+                    continuation.finish(throwing: AppError.from(error))
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
 }
 
 final class OriginBoundRedirects: NSObject, URLSessionTaskDelegate {

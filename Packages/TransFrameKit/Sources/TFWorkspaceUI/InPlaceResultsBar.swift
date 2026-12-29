@@ -35,7 +35,7 @@ public struct InPlaceResultsBar: View {
                     Text(text.title).font(DS.Typography.caption).lineLimit(1)
                     Spacer(minLength: 0)
                     Button(l10n[.actionRetry]) {
-                        model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
+                        model.tab == .translation ? model.retryTranslation() : model.recognize(force: true)
                     }
                     .controlSize(.small)
                     IconButton(l10n[.actionClose], systemImage: "xmark") { model.dismissError() }
@@ -100,7 +100,7 @@ public struct InPlaceResultsBar: View {
                 ToolbarDivider()
                 copyMenu
                 IconButton(l10n[.resultsRerun], systemImage: "arrow.clockwise") {
-                    model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
+                    model.tab == .translation ? model.retryTranslation() : model.recognize(force: true)
                 }
                 .disabled(model.isRunning)
 

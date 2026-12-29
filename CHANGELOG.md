@@ -4,6 +4,8 @@ All notable changes to TransFrame 2.
 
 ## Unreleased
 
+- Stream validated translation batches to a temporary canvas preview, add selected-segment retranslation without replacing other results, and return annotation tools to selection after drawing unless locked.
+
 - Group secondary capture actions in a localized More actions menu while keeping primary actions and existing shortcuts visible.
 - Align the status bar menu with macOS 27's text-only native style: remove the oversized icon on the Check for Updates row, align its label with neighboring rows, show trailing update status in muted monochrome text with a subtle status dot, and add native capsule hover highlighting. Clicking Check for Updates now opens Settings → General scrolled to the Updates section and runs an update check.
 - Redesign Settings → General → Updates to match native macOS Settings rows: show the current/target version subtitle, monochrome status dot, standard action buttons (Check for Updates, Download Update, Restart), and a linear progress bar while downloading or preparing an update.

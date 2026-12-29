@@ -1,5 +1,6 @@
 import AppKit
 import QuartzCore
+import TFDomain
 
 /// What the image layer shows.
 enum CanvasContents: Sendable {
@@ -87,5 +88,40 @@ extension CanvasCursor {
             case .start, .end, .pointer: .crosshair
             }
         }
+    }
+}
+
+@MainActor
+extension DocumentCanvasView {
+    /// Uncommitted segments render only here, never through the export session.
+    public func setTranslationPreview(_ segments: [BilingualSegment]) {
+        previewSegments = segments
+        scheduleRender()
+    }
+
+    func renderSession(_ session: DocumentSession) -> DocumentSession {
+        CanvasTranslationPreview.session(session, segments: previewSegments, operation: previewOperation)
+    }
+
+    nonisolated static func colorSpace(of base: PixelImage) -> CGColorSpace {
+        base.cgImage.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+    }
+}
+
+@MainActor
+enum CanvasTranslationPreview {
+    static func session(_ session: DocumentSession, segments: [BilingualSegment], operation: OperationID) -> DocumentSession {
+        guard let first = segments.first else { return session }
+        var display = session
+        let previous = session.translation?.target == first.to ? session.translation?.effectiveResult?.segments ?? [] : []
+        let newIDs = Set(segments.map(\.id))
+        let engine = session.translation?.effective ?? .openAICompatible
+        let combined = previous.filter { !newIDs.contains($0.id) } + segments
+        display.translation = TranslationOutcome(
+            operation: operation, routing: .ordered([engine]),
+            results: [EngineResult(id: engine, segments: combined)], effective: engine, target: first.to
+        )
+        display.presentation.showsTranslationOverlay = true
+        return display
     }
 }

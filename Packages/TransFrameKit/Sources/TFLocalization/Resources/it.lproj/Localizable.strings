@@ -582,6 +582,7 @@
 "tool.highlight.hint" = "Trascina su un'area per evidenziarla.";
 "tool.line" = "Linea";
 "tool.line.hint" = "Trascina per disegnare. Tieni premuto ⌘ per agganciare a 45°.";
+"tool.lock" = "Continua a disegnare";
 "tool.magnifier" = "Lente";
 "tool.magnifier.hint" = "Trascina per posizionare una lente 2×.";
 "tool.mosaic" = "Mosaico";

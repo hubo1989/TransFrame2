@@ -119,13 +119,18 @@ extension CaptureController {
             }
             if let session = self.observer?.session { model.update(session) }
             self.results = model
+            model.onTranslationPreview = { [weak self] segments in
+                self?.canvases.forEach { $0.setTranslationPreview(segments) }
+            }
             self.toolbarModel.results = model
             self.toolbarModel.onCloseResults = { [weak self] in self?.closeResults() }
             self.toolbarModel.onToggleDrawer = { [weak self] in self?.toggleDrawer() }
             for canvas in self.canvases {
                 canvas.inPlaceLocalizer = self.l10n
                 canvas.onCopyText = { [weak model] text in model?.copyText(text) }
-                canvas.onRequestTranslate = { [weak self] in self?.perform(.translate) }
+                canvas.onRequestTranslate = { [weak self] segments in
+                    self?.openDrawer { $0.translate(selectedSegments: segments) }
+                }
             }
             start(model)
             self.syncInPlaceTextMode()

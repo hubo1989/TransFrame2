@@ -24,7 +24,7 @@ public struct ResultsDrawerView: View {
             if let error = model.error {
                 let text = LocalizedErrorText(error, localizer: l10n)
                 BannerView(title: text.title, message: text.suggestion, actionTitle: l10n[.actionRetry], action: {
-                    model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
+                    model.tab == .translation ? model.retryTranslation() : model.recognize(force: true)
                 }, dismissTitle: l10n[.actionClose], onDismiss: { model.dismissError() })
             }
             if let stage = model.stage {
@@ -66,7 +66,7 @@ public struct ResultsDrawerView: View {
                     }
                 }
                 IconButton(l10n[.resultsRerun], systemImage: "arrow.clockwise") {
-                    model.tab == .translation ? model.translate(force: true) : model.recognize(force: true)
+                    model.tab == .translation ? model.retryTranslation() : model.recognize(force: true)
                 }
                 .disabled(model.isRunning)
                 Menu {
