@@ -219,6 +219,49 @@ struct SessionRevisionTests {
         #expect(mergedFallback.effectiveResult?.segments.map(\.id) == [second, first])
     }
 
+    @Test func comparePartialPassDoesNotCopyOtherEngineSegments() {
+        let first = SegmentID(), second = SegmentID(), ja = LanguageCode("ja")
+        let mtranOld = EngineResult(id: .mtran, segments: [
+            BilingualSegment(id: first, source: "one", translated: "m1", status: .translated, from: .english, to: ja),
+            BilingualSegment(id: second, source: "two", translated: "m2", status: .translated, from: .english, to: ja),
+        ])
+        let previous = TranslationOutcome(
+            operation: OperationID(), routing: .ordered([.mtran]), results: [mtranOld], effective: .mtran, target: ja
+        )
+        let mtranNew = EngineResult(id: .mtran, segments: [
+            BilingualSegment(id: first, source: "one", translated: "m1-new", status: .translated, from: .english, to: ja),
+        ])
+        let deeplNew = EngineResult(id: .deepl, segments: [
+            BilingualSegment(id: first, source: "one", translated: "d1", status: .translated, from: .english, to: ja),
+        ])
+        let valid = [first: "one", second: "two"]
+        let merged = DocumentSessionStore.mergingTranslation(
+            TranslationOutcome(
+                operation: OperationID(), routing: .compare([.mtran, .deepl]),
+                results: [mtranNew, deeplNew], effective: .mtran, target: ja
+            ), with: previous, replacing: [first], valid: valid
+        )
+        #expect(merged.results[0].segments.map(\.translated) == ["m2", "m1-new"])
+        #expect(merged.results[1].segments.map(\.id) == [first])
+        #expect(merged.results[1].segments.map(\.translated) == ["d1"])
+        let mergedNewEffective = DocumentSessionStore.mergingTranslation(
+            TranslationOutcome(
+                operation: OperationID(), routing: .compare([.deepl, .mtran]),
+                results: [deeplNew, mtranNew], effective: .deepl, target: ja
+            ), with: previous, replacing: [first], valid: valid
+        )
+        #expect(mergedNewEffective.effectiveResult?.segments.map(\.id) == [first])
+        #expect(mergedNewEffective.results[1].segments.map(\.translated) == ["m2", "m1-new"])
+        let mergedOrdered = DocumentSessionStore.mergingTranslation(
+            TranslationOutcome(
+                operation: OperationID(), routing: .ordered([.google, .deepl]),
+                results: [EngineResult(id: .google, error: .engine(.timedOut(.google))), deeplNew], effective: .deepl, target: ja
+            ), with: previous, replacing: [first], valid: valid
+        )
+        #expect(mergedOrdered.results[0].segments.isEmpty)
+        #expect(mergedOrdered.effectiveResult?.segments.map(\.translated) == ["m2", "d1"])
+    }
+
     @Test func lastReleaseFreesSessionAndFinishesStreams() async throws {
         let id = await store.insert(makeSession())
         let editor = SessionOwner.editor(UUID())
