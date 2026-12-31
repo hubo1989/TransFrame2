@@ -300,4 +300,44 @@ struct DocumentWorkflowTests {
         #expect(result.to == LanguageCode("fr"))
         #expect(result.outcome.effective == EngineID.google)
     }
+
+    @Test func partialRetranslateAfterAddingCompareEngineKeepsUnselectedSegmentsOutOfNewEngine() async throws {
+        let mtran = FakeTranslationEngine(.mtran, behavior: .translate { "mtran:\($0)" })
+        let deepl = FakeTranslationEngine(.deepl, behavior: .translate { "deepl:\($0)" })
+        let pipeline = fixture.pipeline(recognition: fixture.recognition([]), translators: [mtran, deepl])
+        let first = TextSegment(text: "One", box: DocumentRect(x: 4, y: 4, width: 40, height: 14))
+        let second = TextSegment(text: "Two", box: DocumentRect(x: 4, y: 24, width: 40, height: 14))
+        let id = await fixture.sessions.insert(fixture.session(segments: [first, second]))
+
+        var settings = SettingsSnapshot()
+        settings.languages.capture.source = .english
+        settings.languages.capture.target = .specific(LanguageCode("ja"))
+        settings.engines.mode = .ordered
+        settings.engines.orderedChain = [.mtran]
+        _ = try await collect(pipeline.translate(id, options: DocumentPipelineOptions(settings: settings)))
+
+        settings.engines.mode = .compare
+        settings.engines.compareGroup = [.mtran, .deepl]
+        let partialOptions = DocumentPipelineOptions(
+            settings: settings, cache: .forceRefresh, selectedSegments: [first.id]
+        )
+        _ = try await collect(pipeline.translate(id, options: partialOptions))
+
+        let snapshot = try await fixture.sessions.snapshot(of: id)
+        let mtranResult = try #require(snapshot.translation?.results.first { $0.id == .mtran })
+        let deeplResult = try #require(snapshot.translation?.results.first { $0.id == .deepl })
+        #expect(Set(mtranResult.segments.map(\.id)) == [first.id, second.id])
+        #expect(mtranResult.segments.first { $0.id == second.id }?.translated == "mtran:Two")
+        #expect(deeplResult.segments.map(\.id) == [first.id])
+        #expect(deeplResult.segments.map(\.translated) == ["deepl:One"])
+
+        try await pipeline.selectEffectiveEngine(.deepl, in: id)
+        let switched = try await fixture.sessions.snapshot(of: id)
+        #expect(switched.effectiveTranslation?.map(\.id) == [first.id])
+        #expect(switched.effectiveTranslation?.map(\.translated) == ["deepl:One"])
+
+        try await pipeline.selectEffectiveEngine(.mtran, in: id)
+        let restored = try await fixture.sessions.snapshot(of: id)
+        #expect(Set(restored.effectiveTranslation?.map(\.id) ?? []) == [first.id, second.id])
+    }
 }

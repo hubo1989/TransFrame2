@@ -423,9 +423,12 @@ public actor DocumentSessionStore: SessionManaging {
     static func mergingTranslation(
         _ outcome: TranslationOutcome, with previous: TranslationOutcome, replacing selected: Set<SegmentID>, valid: [SegmentID: String]
     ) -> TranslationOutcome {
+        let allowEffectiveFallback = !outcome.routing.isCompare
         let results = outcome.results.map { result in
             let accepted = Set(result.segments.filter { $0.status == .translated || $0.status == .sameLanguageSkipped }.map(\.id))
-            let retained = ((previous.results.first { $0.id == result.id } ?? previous.effectiveResult)?.segments ?? []).filter { old in
+            let prior = previous.results.first { $0.id == result.id && !$0.segments.isEmpty }
+                ?? (allowEffectiveFallback && result.id == outcome.effective ? previous.effectiveResult : nil)
+            let retained = (prior?.segments ?? []).filter { old in
                 valid[old.id] == old.source && (!selected.contains(old.id) || !accepted.contains(old.id))
             }
             let retainedIDs = Set(retained.map(\.id))
