@@ -37,14 +37,35 @@ struct UpdateMenuItemLifetimeTests {
     @Test func activatingUpdateRowInvokesSelectCallback() {
         let model = UpdateFlowModel()
         var selected = 0
+        var restarted = 0
         let controller = UpdateMenuItem(
             model: model, localizer: Localizer(preference: "en"), appVersion: "1.0",
-            onSelect: { selected += 1 }
+            onSelect: { selected += 1 },
+            onRestart: { restarted += 1 }
         )
 
         controller.activate()
 
         #expect(selected == 1)
+        #expect(restarted == 0)
+    }
+
+    @Test func readyToRelaunchActivatesRestartInPlaceWithoutOpeningSettings() {
+        let model = UpdateFlowModel()
+        var selected = 0
+        var restarted = 0
+        let controller = UpdateMenuItem(
+            model: model, localizer: Localizer(preference: "en"), appVersion: "0.0.012",
+            onSelect: { selected += 1 },
+            onRestart: { restarted += 1 }
+        )
+
+        model.updateFound(version: "0.0.013")
+        model.readyToRelaunch()
+        controller.activate()
+
+        #expect(restarted == 1)
+        #expect(selected == 0)
     }
 
     @Test func statusBarMenuItemsStayIconlessForTextAlignment() {

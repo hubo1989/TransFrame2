@@ -175,7 +175,8 @@ public enum UpdateFlowPresentation {
 
 /// Native-styled status bar menu row for updates: no leading icon (aligns with macOS 27 text-only
 /// menu items), secondary monochrome trailing status (with a 6 pt status dot when helpful), and
-/// AppKit-tracked hover highlight. Clicking dismisses the menu and routes to Settings → General → Updates.
+/// AppKit-tracked hover highlight. Clicking confirms restart in place when `readyToRelaunch`;
+/// otherwise dismisses the menu and routes to Settings → General → Updates.
 @MainActor
 public final class UpdateMenuItem: NSObject {
     public let item: NSMenuItem
@@ -184,19 +185,22 @@ public final class UpdateMenuItem: NSObject {
     private let appVersion: String
     private let onToast: (ToastModel) -> Void
     private let onSelect: (() -> Void)?
+    private let onRestart: (() -> Void)?
     private let highlight = MenuRowHighlight()
     private let container: MenuRowHostView
 
     public init(
         model: UpdateFlowModel, localizer: Localizer, appVersion: String,
         onToast: @escaping (ToastModel) -> Void = { _ in },
-        onSelect: (() -> Void)? = nil
+        onSelect: (() -> Void)? = nil,
+        onRestart: (() -> Void)? = nil
     ) {
         self.model = model
         self.localizer = localizer
         self.appVersion = appVersion
         self.onToast = onToast
         self.onSelect = onSelect
+        self.onRestart = onRestart
         let row = UpdateMenuRow(model: model, localizer: localizer, appVersion: appVersion, highlight: highlight)
         let hosting = NSHostingView(rootView: row)
         let container = MenuRowHostView(contentView: hosting, highlight: highlight)
@@ -215,17 +219,23 @@ public final class UpdateMenuItem: NSObject {
         observe()
     }
 
-    /// Invoked on click, VoiceOver press, menu action, or tests: closes the menu and opens Settings → General → Updates.
+    /// Invoked on click, VoiceOver press, menu action, or tests: closes the menu, confirms restart
+    /// in place when `readyToRelaunch`, and otherwise opens Settings → General → Updates.
     public func activate() {
         highlight.isHighlighted = false
         item.menu?.cancelTracking()
+        if model.phase == .readyToRelaunch {
+            if let onRestart {
+                onRestart()
+            } else {
+                UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
+            }
+            return
+        }
         if let onSelect {
             onSelect()
         } else {
-            switch model.phase {
-            case .readyToRelaunch: UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
-            default: UpdateFlowPresentation.performPrimaryAction(model)
-            }
+            UpdateFlowPresentation.performPrimaryAction(model)
         }
     }
 
