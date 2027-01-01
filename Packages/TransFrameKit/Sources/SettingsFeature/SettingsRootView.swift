@@ -294,7 +294,7 @@ struct UpdateSettingsRow: View {
                 if let version = flow.availableVersion {
                     StatusDot(.ok, label: version, detail: l10n[.updateIconReady])
                 }
-                Button(l10n[.updateRestartConfirm]) { UpdateFlowPresentation.confirmRestart(flow, localizer: l10n) }
+                Button(l10n[.updateRestartConfirm]) { flow.confirmRestart() }
                     .buttonStyle(.borderedProminent)
             }
         case .installing:

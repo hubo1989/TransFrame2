@@ -655,8 +655,6 @@ public extension L10nKey {
     static let updateOutcomeUnavailable = L10nKey("update.outcome.unavailable")
     static let updateOutcomeUpToDate = L10nKey("update.outcome.upToDate")
     static let updateRestartConfirm = L10nKey("update.restart.confirm")
-    static let updateRestartMessage = L10nKey("update.restart.message")
-    static let updateRestartTitle = L10nKey("update.restart.title")
     static let updateToastFailed = L10nKey("update.toast.failed")
     static let updateToastUnavailable = L10nKey("update.toast.unavailable")
     static let updateToastUpToDate = L10nKey("update.toast.upToDate")

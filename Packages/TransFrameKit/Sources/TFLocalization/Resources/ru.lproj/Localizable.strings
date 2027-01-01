@@ -652,8 +652,6 @@
 "update.outcome.unavailable" = "Недоступно";
 "update.outcome.upToDate" = "Актуально";
 "update.restart.confirm" = "Перезапустить";
-"update.restart.message" = "TransFrame 2 %@ загружено. Перезапустите приложение, чтобы установить обновление.";
-"update.restart.title" = "Перезапустить для установки обновления?";
 "update.toast.failed" = "Не удалось проверить обновления: %@";
 "update.toast.unavailable" = "Проверка обновлений сейчас недоступна.";
 "update.toast.upToDate" = "У вас последняя версия — TransFrame 2 %@.";

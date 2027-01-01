@@ -652,8 +652,6 @@
 "update.outcome.unavailable" = "利用できません";
 "update.outcome.upToDate" = "最新です";
 "update.restart.confirm" = "再起動";
-"update.restart.message" = "TransFrame 2 %@ をダウンロードしました。今すぐ再起動してインストールします。";
-"update.restart.title" = "アップデートのために再起動しますか？";
 "update.toast.failed" = "アップデートの確認に失敗しました：%@";
 "update.toast.unavailable" = "現在アップデートを確認できません。";
 "update.toast.upToDate" = "最新のバージョンです（TransFrame 2 %@）。";

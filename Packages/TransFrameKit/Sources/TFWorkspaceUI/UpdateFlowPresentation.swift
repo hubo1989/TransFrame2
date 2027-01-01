@@ -159,15 +159,9 @@ public enum UpdateFlowPresentation {
         arc.stroke()
     }
 
-    /// Restart confirmation shown when the user taps the relaunch icon; `install` runs the relaunch.
+    /// Triggers an immediate relaunch without a second confirmation alert.
     public static func confirmRestart(_ model: UpdateFlowModel, localizer l10n: Localizer) {
-        let version = model.availableVersion ?? ""
-        let choice = SystemAlert.present(
-            title: l10n[.updateRestartTitle],
-            message: l10n.string(.updateRestartMessage, version),
-            buttons: [AlertButton(l10n[.updateRestartConfirm]), AlertButton(l10n[.actionCancel], role: .cancel)]
-        )
-        if choice == 0 { model.confirmRestart() }
+        model.confirmRestart()
     }
 }
 
@@ -175,7 +169,7 @@ public enum UpdateFlowPresentation {
 
 /// Native-styled status bar menu row for updates: no leading icon (aligns with macOS 27 text-only
 /// menu items), secondary monochrome trailing status (with a 6 pt status dot when helpful), and
-/// AppKit-tracked hover highlight. Clicking confirms restart in place when `readyToRelaunch`;
+/// AppKit-tracked hover highlight. Clicking relaunches directly when `readyToRelaunch`;
 /// otherwise dismisses the menu and routes to Settings → General → Updates.
 @MainActor
 public final class UpdateMenuItem: NSObject {
@@ -219,8 +213,8 @@ public final class UpdateMenuItem: NSObject {
         observe()
     }
 
-    /// Invoked on click, VoiceOver press, menu action, or tests: closes the menu, confirms restart
-    /// in place when `readyToRelaunch`, and otherwise opens Settings → General → Updates.
+    /// Invoked on click, VoiceOver press, menu action, or tests: closes the menu, relaunches
+    /// directly when `readyToRelaunch`, and otherwise opens Settings → General → Updates.
     public func activate() {
         highlight.isHighlighted = false
         item.menu?.cancelTracking()
@@ -228,7 +222,7 @@ public final class UpdateMenuItem: NSObject {
             if let onRestart {
                 onRestart()
             } else {
-                UpdateFlowPresentation.confirmRestart(model, localizer: localizer)
+                model.confirmRestart()
             }
             return
         }

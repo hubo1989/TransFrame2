@@ -12,6 +12,14 @@ private final class MenuRouter: AppRouting {
     func route(_ route: AppRoute) {}
 }
 
+@MainActor
+private final class StubUpdateDriver: UpdateFlowDriving {
+    var relaunchCount = 0
+    func checkForUpdatesInline() {}
+    func installAvailableUpdate() {}
+    func relaunchToInstallUpdate() { relaunchCount += 1 }
+}
+
 @Suite("Menu update item lifetime")
 @MainActor
 struct UpdateMenuItemLifetimeTests {
@@ -66,6 +74,27 @@ struct UpdateMenuItemLifetimeTests {
 
         #expect(restarted == 1)
         #expect(selected == 0)
+    }
+
+    @Test func readyToRelaunchTriggersDirectRelaunchWithoutAlert() {
+        let driver = StubUpdateDriver()
+        let model = UpdateFlowModel(driver: driver)
+        let l10n = Localizer(preference: "en")
+        var selected = 0
+        let controller = UpdateMenuItem(
+            model: model, localizer: l10n, appVersion: "0.001.001",
+            onSelect: { selected += 1 }
+        )
+
+        model.updateFound(version: "0.001.002")
+        model.readyToRelaunch()
+        controller.activate()
+
+        #expect(driver.relaunchCount == 1)
+        #expect(selected == 0)
+
+        UpdateFlowPresentation.confirmRestart(model, localizer: l10n)
+        #expect(driver.relaunchCount == 2)
     }
 
     @Test func statusBarMenuItemsStayIconlessForTextAlignment() {
