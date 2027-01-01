@@ -310,48 +310,13 @@ private struct RecognitionSection: View {
             .onChange(of: current.recognition.analysisProvider) { _, newValue in
                 if newValue == .paddle { model.ensurePaddleModelsIfNeeded() }
             }
-            if let config = current.recognition.config(for: current.recognition.analysisProvider), current.recognition.analysisProvider.isLanguageModel {
-                let provider = current.recognition.analysisProvider
-                if provider == .local {
-                    LocalLoopbackEndpointField(model: model)
-                } else {
-                    TextField(
-                        l10n[.enginesEndpoint],
-                        text: Binding(get: { config.endpoint }, set: { value in model.updateAnalysis(provider) { $0.endpoint = value } })
-                    )
-                        .textFieldStyle(.roundedBorder).font(DS.Typography.mono)
-                }
-                TextField(l10n[.enginesModel], text: Binding(get: { config.model }, set: { value in model.updateAnalysis(provider) { $0.model = value } }))
-                    .textFieldStyle(.roundedBorder).font(DS.Typography.mono)
-                HStack {
-                    Button(l10n[.enginesFetchModels]) { model.fetchAnalysisModels(provider) }
-                    if let names = model.analysisModels[provider], !names.isEmpty {
-                        Menu(l10n[.enginesModel]) {
-                            ForEach(names, id: \.self) { name in Button(name) { model.updateAnalysis(provider) { $0.model = name } } }
-                        }
-                    }
-                    if let message = model.testResult["analysisModels-" + provider.rawValue] {
-                        Text(message).font(DS.Typography.caption).foregroundStyle(.secondary)
-                    }
-                }
-                if provider == .openAI || provider == .local {
-                    Picker(
-                        l10n[.enginesApiMode],
-                        selection: Binding(get: { config.apiMode }, set: { value in model.updateAnalysis(provider) { $0.apiMode = value } })
-                    ) {
-                        Text(verbatim: "Chat Completions").tag(OpenAIAPIMode.chat)
-                        Text(verbatim: "Responses").tag(OpenAIAPIMode.responses)
-                    }
-                }
-                HStack {
-                    SecretField(l10n[.enginesApiKey], text: model.secretBinding(config.credential), showLabel: l10n[.actionShow], hideLabel: l10n[.actionHide])
-                    Button(l10n[.actionSave]) { model.saveSecret(config.credential) }
-                }
-                .task(id: config.credential) { model.loadSecret(config.credential) }
-            }
             HStack {
                 Button(l10n[.enginesTest]) { model.testAnalysis() }
                 if let result = model.testResult["analysis"] { Text(result).font(DS.Typography.caption).foregroundStyle(.secondary) }
+            }
+            Text(l10n[.enginesAnalysisModels]).font(DS.Typography.caption).foregroundStyle(.secondary)
+            ForEach(AnalysisProvider.languageModels, id: \.self) { provider in
+                AnalysisProviderCard(model: model, provider: provider)
             }
             PaddleSettingsSection(model: model)
         }

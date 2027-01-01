@@ -345,20 +345,29 @@ public final class EnginesModel {
             testResult["analysisModels-" + provider.rawValue] = nil
         }
         testResult["analysis"] = nil
+        testResult["analysis-" + provider.rawValue] = nil
         testResult["privacyDetection"] = nil
     }
 
-    func testAnalysis() {
+    func testAnalysis(_ target: AnalysisProvider? = nil) {
         guard let catalog = deps.catalog else { return }
-        let provider = settings.recognition.analysisProvider, snapshot = settings.snapshot
-        testResult["analysis"] = l10n[.enginesTesting]
+        let provider = target ?? settings.recognition.analysisProvider
+        let key = target.map { "analysis-" + $0.rawValue } ?? "analysis"
+        let snapshot = settings.snapshot
+        testResult[key] = l10n[.enginesTesting]
         Task {
             do {
                 let result = try await catalog.testAnalysis(provider, settings: snapshot)
-                if settings.recognition == snapshot.recognition { testResult["analysis"] = "✓ " + result }
+                let stillMatches = target == nil
+                    ? settings.recognition == snapshot.recognition
+                    : settings.recognition.config(for: provider) == snapshot.recognition.config(for: provider)
+                if stillMatches { testResult[key] = "✓ " + result }
             } catch {
-                if settings.recognition == snapshot.recognition {
-                    testResult["analysis"] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
+                let stillMatches = target == nil
+                    ? settings.recognition == snapshot.recognition
+                    : settings.recognition.config(for: provider) == snapshot.recognition.config(for: provider)
+                if stillMatches {
+                    testResult[key] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
                 }
             }
         }

@@ -119,6 +119,7 @@
 "engine.skipped" = "Ignoré";
 "engines.addInstance" = "Ajouter un moteur compatible";
 "engines.addToChain" = "Ajouter un moteur…";
+"engines.analysisModels" = "Identifiants des modèles de vision (Confidentialité et export Markdown)";
 "engines.analysisProvider" = "Analyse pour la traduction de captures";
 "engines.apiKey" = "Clé API";
 "engines.apiMode" = "Mode API";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "Réseau local";
 "privacy.localityOnDevice" = "Sur l’appareil";
 "privacy.modelActive" = "Actif : %@ (%@)";
+"privacy.modelConnection" = "Point de terminaison et clé API";
 "privacy.modelEndpointInvalid" = "Le point de terminaison est invalide. Les modèles locaux acceptent uniquement des adresses loopback avec un port valide.";
 "privacy.modelFollowUnavailable" = "Le moteur d’analyse actuel n’est pas un modèle de vision. Choisissez un fournisseur ci-dessus ou configurez-le dans Moteurs.";
 "privacy.modelMissingKey" = "Aucune clé API n’est configurée pour ce moteur.";

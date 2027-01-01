@@ -119,6 +119,7 @@
 "engine.skipped" = "已跳过";
 "engines.addInstance" = "添加兼容引擎";
 "engines.addToChain" = "添加引擎…";
+"engines.analysisModels" = "视觉模型配置（供识别分析、隐私增强与 Markdown 导出共用）";
 "engines.analysisProvider" = "截图翻译分析引擎";
 "engines.apiKey" = "API 密钥";
 "engines.apiMode" = "接口模式";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "局域网";
 "privacy.localityOnDevice" = "本机";
 "privacy.modelActive" = "当前生效：%@（%@）";
+"privacy.modelConnection" = "端点与 API Key";
 "privacy.modelEndpointInvalid" = "端点地址无效；本机模型仅允许回环地址及有效端口。";
 "privacy.modelFollowUnavailable" = "当前识别分析引擎不是视觉大模型，请在上方指定引擎，或前往「引擎」页配置。";
 "privacy.modelMissingKey" = "该引擎尚未配置 API Key。";

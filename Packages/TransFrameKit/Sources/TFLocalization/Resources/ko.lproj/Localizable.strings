@@ -119,6 +119,7 @@
 "engine.skipped" = "건너뜀";
 "engines.addInstance" = "호환 엔진 추가";
 "engines.addToChain" = "엔진 추가…";
+"engines.analysisModels" = "비전 모델 설정 (개인정보 보호 및 Markdown 내보내기와 공유)";
 "engines.analysisProvider" = "스크린샷 번역 분석";
 "engines.apiKey" = "API 키";
 "engines.apiMode" = "API 모드";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "로컬 네트워크";
 "privacy.localityOnDevice" = "로컬";
 "privacy.modelActive" = "사용 중: %@ (%@)";
+"privacy.modelConnection" = "엔드포인트 및 API 키";
 "privacy.modelEndpointInvalid" = "엔드포인트가 올바르지 않습니다. 로컬 모델은 유효한 포트의 루프백 주소만 허용합니다.";
 "privacy.modelFollowUnavailable" = "현재 분석 엔진은 비전 모델이 아닙니다. 위에서 지정하거나 엔진 설정에서 구성하세요.";
 "privacy.modelMissingKey" = "이 엔진의 API 키가 설정되지 않았습니다.";

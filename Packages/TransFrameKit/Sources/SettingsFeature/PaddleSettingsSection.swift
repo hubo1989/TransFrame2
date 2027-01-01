@@ -8,8 +8,6 @@ struct PaddleSettingsSection: View {
     @Bindable var model: EnginesModel
     @Environment(Localizer.self) private var l10n
 
-    private static let vlmProviders: [AnalysisProvider] = [.openAI, .claude, .gemini, .local]
-
     var body: some View {
         let s = model.bindings
         let current = model.settings.snapshot
@@ -62,14 +60,16 @@ struct PaddleSettingsSection: View {
             }
         case .cloudVLM:
             Picker(l10n[.enginesMarkdownVlmProvider], selection: s.recognition.markdownVLMProvider) {
-                ForEach(Self.vlmProviders, id: \.self) { provider in
+                ForEach(AnalysisProvider.languageModels, id: \.self) { provider in
                     Text(l10n.string(rawKey: "analysis.\(provider.rawValue)")).tag(provider)
                 }
             }
-            if let config = current.recognition.config(for: current.recognition.markdownVLMProvider),
-               config.locality != .onDevice,
-               (model.secrets[config.credential] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                StatusDot(.warn, label: l10n[.enginesMarkdownVlmUnconfigured])
+            if let config = current.recognition.config(for: current.recognition.markdownVLMProvider) {
+                if config.locality != .onDevice,
+                   (model.secrets[config.credential] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    StatusDot(.warn, label: l10n[.enginesMarkdownVlmUnconfigured])
+                        .task(id: config.credential) { model.loadSecret(config.credential) }
+                }
             }
         }
     }
