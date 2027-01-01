@@ -2,6 +2,13 @@
 
 All notable changes to TransFrame 2.
 
+## 0.001.001 — 2027-01-01
+
+- Add on-device face and avatar redaction (Vision) to privacy detection and smart mosaic, expand sensitive-text rules (JWT, Bearer tokens, credentialed database URLs), and detect all privacy categories in smart mosaic by default.
+- Wire optional vision-model enhancement into smart mosaic with automatic fallback to on-device detection, reusing configured recognition analysis endpoints and credentials while allowing a specific provider and optional model override in Settings → Privacy.
+- Burn existing user redactions into the cropped analysis input before smart mosaic and mask high-confidence on-device findings before sending screenshots to remote vision models.
+- Restrict local analysis model endpoints to loopback (`http://127.0.0.1:<port><path>`) with port + optional path inputs that automatically normalize empty paths to `/v1`.
+
 ## 0.0.013 — 2026-12-31
 
 - Stream validated translation batches to a temporary canvas preview, add selected-segment retranslation without replacing other results, and return annotation tools to selection after drawing unless locked.
