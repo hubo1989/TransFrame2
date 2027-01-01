@@ -42,6 +42,20 @@ public protocol RecognitionEngineProviding: Sendable {
 
 public protocol SensitiveContentDetecting: Sendable {
     func detect(in image: PixelImage) async throws(AppError) -> [SensitiveFinding]
+    func detect(in image: PixelImage, options: SensitiveDetectionOptions) async throws(AppError) -> [SensitiveFinding]
+}
+
+public extension SensitiveContentDetecting {
+    func detect(in image: PixelImage, options: SensitiveDetectionOptions) async throws(AppError) -> [SensitiveFinding] {
+        try await detect(in: image)
+    }
+}
+
+/// Optional VLM-backed enhanced detector used only by smart mosaic (never by outbound PrivacyGuard).
+public protocol EnhancedSensitiveContentDetecting: Sendable {
+    func detect(
+        in image: PixelImage, categories: Set<SensitiveCategory>, settings: SettingsSnapshot
+    ) async throws(AppError) -> [SensitiveFinding]
 }
 
 public protocol ContentBlockDetecting: Sendable {

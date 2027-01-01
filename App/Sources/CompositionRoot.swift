@@ -145,6 +145,7 @@ final class CompositionRoot {
         let credentials = credentials
         let secrets: @Sendable (CredentialRef) async throws(AppError) -> String? = { ref throws(AppError) in try await credentials.secret(for: ref) }
         let detector = LocalSensitiveContentDetector(preparation: visionPreparation)
+        let enhancedPrivacyDetector = VLMSensitiveContentDetector(transport: transport, secrets: secrets)
         let guardian = PrivacyGuard(detector: detector)
         let uploader = ImageUploader(transport: transport, secrets: secrets)
         let translationEngines = TranslationEngineFactory(transport: transport, secrets: secrets)
@@ -170,7 +171,7 @@ final class CompositionRoot {
         let glossary = GlossaryService(store: glossaryStore, sessions: sessions)
         let pipeline = DocumentPipelineService(
             sessions: sessions, recognition: recognition, translation: translation, history: history, thumbnails: codec,
-            glossary: glossaryStore, codes: VisionCodeDetector(), detector: detector
+            glossary: glossaryStore, codes: VisionCodeDetector(), detector: detector, render: render, enhancedDetector: enhancedPrivacyDetector
         )
         Task { await snapshotter.prewarm() }
         let markdownEngines = MarkdownExportEngineFactory(
@@ -196,7 +197,8 @@ final class CompositionRoot {
         let catalog = EngineCatalogService(
             translation: translationEngines, discovery: translationEngines,
             health: EngineHealthProber(factory: translationEngines, transport: transport), recognition: recognitionEngines,
-            paddle: PaddleInstallationService(modelStore: paddleModelStore), generators: generators, uploader: uploader, encoder: codec
+            paddle: PaddleInstallationService(modelStore: paddleModelStore), generators: generators, uploader: uploader, encoder: codec,
+            privacyDetector: enhancedPrivacyDetector
         )
         return Pipelines(
             snapshotter: snapshotter, capture: capture, colorPick: colorPick, history: history, workspace: workspace,

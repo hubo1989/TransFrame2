@@ -312,11 +312,15 @@ private struct RecognitionSection: View {
             }
             if let config = current.recognition.config(for: current.recognition.analysisProvider), current.recognition.analysisProvider.isLanguageModel {
                 let provider = current.recognition.analysisProvider
-                TextField(
-                    l10n[.enginesEndpoint],
-                    text: Binding(get: { config.endpoint }, set: { value in model.updateAnalysis(provider) { $0.endpoint = value } })
-                )
-                    .textFieldStyle(.roundedBorder).font(DS.Typography.mono)
+                if provider == .local {
+                    LocalLoopbackEndpointField(model: model)
+                } else {
+                    TextField(
+                        l10n[.enginesEndpoint],
+                        text: Binding(get: { config.endpoint }, set: { value in model.updateAnalysis(provider) { $0.endpoint = value } })
+                    )
+                        .textFieldStyle(.roundedBorder).font(DS.Typography.mono)
+                }
                 TextField(l10n[.enginesModel], text: Binding(get: { config.model }, set: { value in model.updateAnalysis(provider) { $0.model = value } }))
                     .textFieldStyle(.roundedBorder).font(DS.Typography.mono)
                 HStack {
@@ -383,48 +387,6 @@ struct PromptsPage: View {
                 }
                 Spacer()
                 Button(l10n[.promptsReset]) { model.settings.prompts.custom[key] = nil }
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-// MARK: - Privacy (ADR-0010)
-
-struct PrivacyPage: View {
-    @Bindable var model: SettingsViewModel
-    @Environment(Localizer.self) private var l10n
-
-    var body: some View {
-        let s = model.bindings
-        let current = model.settings
-        Form {
-            Section {
-                Toggle(l10n[.privacyGuardEnabled], isOn: s.privacy.guardEnabled)
-                Text(l10n[.privacyGuardNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
-            }
-            Section(l10n[.privacyCategories]) {
-                ForEach(SensitiveCategory.allCases, id: \.self) { category in
-                    Toggle(l10n.string(rawKey: "sensitive.\(category.rawValue)"), isOn: Binding(
-                        get: { current.privacy.redactedCategories.contains(category) },
-                            set: { on in
-                                if on {
-                                    current.privacy.redactedCategories.insert(category)
-                                } else {
-                                    current.privacy.redactedCategories.remove(category)
-                                }
-                            }
-                    ))
-                }
-                LabeledSlider(
-                    title: l10n[.privacyThreshold],
-                    value: Binding(get: { current.privacy.confidenceThreshold * 100 }, set: { current.privacy.confidenceThreshold = $0 / 100 }),
-                    range: 50...99, step: 1)
-                Toggle(l10n[.privacyLocalNetwork], isOn: s.privacy.guardLocalNetwork)
-            }
-            Section {
-                Toggle(l10n[.privacySendContext], isOn: s.privacy.sendContext)
-                Toggle(l10n[.privacyCloudDetection], isOn: s.privacy.cloudEnhancedDetection)
             }
         }
         .formStyle(.grouped)

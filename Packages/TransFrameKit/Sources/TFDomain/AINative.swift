@@ -127,12 +127,23 @@ public struct GenerationRequest: Sendable {
 // MARK: - Privacy guard (SPEC §02 §11.5)
 
 public enum SensitiveCategory: String, Sendable, Codable, CaseIterable, Hashable {
-    case apiKey, paymentCard, nationalID, privateKey, password, email, phone
+    case apiKey, paymentCard, nationalID, privateKey, password, email, phone, face, personalInfo
 
     /// Auto-redacted by default (high confidence categories).
     public static let defaultRedacted: Set<SensitiveCategory> = [.apiKey, .paymentCard, .nationalID, .privateKey, .password]
     /// Hinted but not redacted by default.
     public static let defaultHintOnly: Set<SensitiveCategory> = [.email, .phone]
+    /// Smart mosaic detects every privacy category by default.
+    public static let defaultSmartMosaic: Set<SensitiveCategory> = Set(allCases)
+}
+
+public struct SensitiveDetectionOptions: Sendable, Equatable {
+    public var categories: Set<SensitiveCategory>
+    public var includeFaces: Bool { categories.contains(.face) }
+
+    public init(categories: Set<SensitiveCategory> = SensitiveCategory.defaultSmartMosaic) {
+        self.categories = categories
+    }
 }
 
 public struct SensitiveFinding: Sendable, Equatable {

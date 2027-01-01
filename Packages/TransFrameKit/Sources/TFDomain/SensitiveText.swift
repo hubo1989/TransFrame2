@@ -17,6 +17,9 @@ public enum SensitiveTextClassifier {
                 #"xox[baprs]-[A-Za-z0-9\-]{10,}|AIza[0-9A-Za-z_\-]{35}|glpat-[A-Za-z0-9_\-]{20})\b"#,
             0.97
         ),
+        (.apiKey, #"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"#, 0.95),
+        (.apiKey, #"(?i)\bBearer\s+[A-Za-z0-9._\-+/=]{20,}"#, 0.93),
+        (.password, #"(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp|mssql)://[^/\s:@]+:[^/\s@]+@[^\s]+"#, 0.96),
         (.email, #"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"#, 0.9),
         (.phone, #"(?<![\d])(?:\+?\d{1,3}[\s\-]?)?(?:\(?\d{2,4}\)?[\s\-]?)\d{3,4}[\s\-]?\d{4}(?![\d])"#, 0.6),
         (.password, #"(?i)(?:password|passwd|pwd|密码|口令)\s*[:：=]\s*\S+"#, 0.9),

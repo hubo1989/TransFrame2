@@ -33,11 +33,13 @@ struct CatalogWorkflowTests {
 
     private func catalog(
         engines: [FakeTranslationEngine] = [], skipped: [EngineID: SkipReason] = [:], recognition: [FakeRecognitionEngine] = [],
-        generators: FakeTextGenerators? = nil, uploader: FakeImageUploader? = nil, codec: FakeImageCodec = FakeImageCodec()
+        generators: FakeTextGenerators? = nil, uploader: FakeImageUploader? = nil, codec: FakeImageCodec = FakeImageCodec(),
+        privacyDetector: (any EnhancedSensitiveContentDetecting)? = nil
     ) -> any EngineCatalogProviding {
         EngineCatalogService(
             translation: FakeTranslationEngines(engines, skipped: skipped), discovery: dependencies, health: dependencies,
-            recognition: FakeRecognitionEngines(recognition), paddle: dependencies, generators: generators, uploader: uploader, encoder: codec
+            recognition: FakeRecognitionEngines(recognition), paddle: dependencies, generators: generators, uploader: uploader, encoder: codec,
+            privacyDetector: privacyDetector
         )
     }
 
@@ -123,6 +125,35 @@ struct CatalogWorkflowTests {
         #expect(receipt.url.lastPathComponent == name)
         #expect(codec.encoded.calls.first?.0 == .png && codec.encoded.calls.first?.1 == 1)
         #expect(codec.encodedSizes.calls == [PixelSize(width: 1, height: 1)])
+    }
+
+    @Test func privacyDetectionProbeValidatesConfigAndReturnsModel() async throws {
+        let probe = StubPrivacyDetector()
+        let service = catalog(privacyDetector: probe)
+        var settings = SettingsSnapshot()
+        settings.recognition.analysisProvider = .vision
+        await #expect(throws: AppError.engine(.notConfigured(.openAICompatible))) {
+            _ = try await service.testPrivacyDetection(settings: settings)
+        }
+        settings.privacy.enhancedDetectionProvider = .local
+        settings.recognition.analysisConfigs[.local]?.endpoint = "http://192.168.1.2:11434/v1"
+        await #expect(throws: AppError.engine(.notConfigured(.openAICompatible))) {
+            _ = try await service.testPrivacyDetection(settings: settings)
+        }
+        settings.recognition.analysisConfigs[.local]?.endpoint = "http://127.0.0.1:11434"
+        settings.privacy.enhancedDetectionModelOverride = "llava:latest"
+        #expect(try await service.testPrivacyDetection(settings: settings) == "llava:latest")
+        #expect(probe.calls.calls.count == 1)
+    }
+}
+
+private struct StubPrivacyDetector: EnhancedSensitiveContentDetecting {
+    let calls = CallLog<Set<SensitiveCategory>>()
+    func detect(
+        in image: PixelImage, categories: Set<SensitiveCategory>, settings: SettingsSnapshot
+    ) async throws(AppError) -> [SensitiveFinding] {
+        calls.append(categories)
+        return []
     }
 }
 

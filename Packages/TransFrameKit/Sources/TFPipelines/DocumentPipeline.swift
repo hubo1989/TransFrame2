@@ -14,11 +14,14 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
     private let glossary: (any GlossaryStoring)?
     private let codes: (any CodeDetecting)?
     private let detector: (any SensitiveContentDetecting)?
+    private let render: RenderService?
+    private let enhancedDetector: (any EnhancedSensitiveContentDetecting)?
     private let preferredLanguages: @Sendable () -> [String]
 
     public init(
         sessions: DocumentSessionStore, recognition: RecognitionService, translation: TranslationService, history: any HistoryWorkflow,
         thumbnails: any Thumbnailing, glossary: (any GlossaryStoring)?, codes: (any CodeDetecting)?, detector: (any SensitiveContentDetecting)?,
+        render: RenderService? = nil, enhancedDetector: (any EnhancedSensitiveContentDetecting)? = nil,
         preferredLanguages: @escaping @Sendable () -> [String] = { Locale.preferredLanguages }
     ) {
         self.sessions = sessions
@@ -29,6 +32,8 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
         self.glossary = glossary
         self.codes = codes
         self.detector = detector
+        self.render = render
+        self.enhancedDetector = enhancedDetector
         self.preferredLanguages = preferredLanguages
     }
 
@@ -244,20 +249,71 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
         return actions
     }
 
-    /// Smart mosaic: local detection on the safe input; findings become privacy mosaics in one transaction (INP-08).
+    /// Smart mosaic: local L1/L2 detection plus optional L3 VLM enhancement; findings become privacy mosaics in one transaction (INP-08).
     public func smartMosaic(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> Int {
-        guard let detector else { return 0 }
+        try await smartMosaicDetailed(id, settings: settings).count
+    }
+
+    public func smartMosaicDetailed(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> SmartMosaicOutcome {
+        let categories = settings.privacy.smartMosaicCategories
+        guard !categories.isEmpty else { return SmartMosaicOutcome(count: 0) }
         let session = try await sessions.snapshot(of: id)
-        let visible = session.visibleRect
-        let findings = try await detector.detect(in: session.baseImage)
-        let block = max(12 * session.baseImage.scale, 8)
-        let mosaics = findings.filter { $0.confidence >= 0.5 }.compactMap { finding -> Annotation? in
-            let rect = DocumentRect(finding.box.raw).intersection(visible)
-            return rect.map { .mosaic(MosaicAnnotation(rect: $0, blockSize: block, isPrivacy: true)) }
+        let visible = session.visibleRect.integralOutward.intersection(session.imageBounds) ?? session.imageBounds
+        let safeInput: PixelImage
+        let origin: CGPoint
+        if let render {
+            safeInput = try await render.image(of: session, purpose: .analysisInput(.safe))
+            origin = CGPoint(x: visible.minX, y: visible.minY)
+        } else {
+            safeInput = session.baseImage
+            origin = .zero
         }
-        guard let transaction = EditTransaction.insertAll(mosaics, into: session, label: "undo.smartMosaic") else { return 0 }
+        let localFindings: [SensitiveFinding] = if let detector {
+            try await detector.detect(in: safeInput, options: SensitiveDetectionOptions(categories: categories))
+        } else {
+            []
+        }
+        var enhancedFindings: [SensitiveFinding] = []
+        var usedModel: String?
+        var fallbackError: AppError?
+        if settings.privacy.cloudEnhancedDetection {
+            if let enhancedDetector,
+               let resolved = PrivacyModelResolver.resolve(settings: settings),
+               resolved.isEndpointValid, !resolved.model.isEmpty {
+                let vlmInput: PixelImage
+                if PrivacyGuard.applies(to: resolved.locality, settings: settings.privacy, overridden: false) {
+                    let sensitiveBoxes = localFindings
+                        .filter { settings.privacy.redactedCategories.contains($0.category) && $0.confidence >= settings.privacy.confidenceThreshold }
+                        .map(\.box)
+                    vlmInput = try PrivacyGuard.redact(safeInput, boxes: sensitiveBoxes)
+                } else {
+                    vlmInput = safeInput
+                }
+                do {
+                    enhancedFindings = try await enhancedDetector.detect(in: vlmInput, categories: categories, settings: settings)
+                    usedModel = resolved.model
+                } catch {
+                    let appError = AppError.from(error)
+                    if appError == .cancelled { throw .cancelled }
+                    fallbackError = appError
+                }
+            } else {
+                let engineID = PrivacyModelResolver.targetProvider(for: settings)?.engineID ?? .openAICompatible
+                fallbackError = .engine(.notConfigured(engineID))
+            }
+        }
+        let merged = SensitiveFindingMerger.merge(local: localFindings, enhanced: enhancedFindings, allowed: categories, minimumConfidence: 0.5)
+        let block = max(12 * session.baseImage.scale, 8)
+        let mosaics = merged.compactMap { finding -> Annotation? in
+            let shifted = finding.box.raw.offsetBy(dx: origin.x, dy: origin.y)
+            guard let rect = DocumentRect(shifted).intersection(visible), rect.width >= 1, rect.height >= 1 else { return nil }
+            return .mosaic(MosaicAnnotation(rect: rect, blockSize: block, isPrivacy: true))
+        }
+        guard let transaction = EditTransaction.insertAll(mosaics, into: session, label: "undo.smartMosaic") else {
+            return SmartMosaicOutcome(count: 0, usedModel: usedModel, enhancedFallbackError: fallbackError)
+        }
         try await sessions.apply(transaction, to: id)
-        return mosaics.count
+        return SmartMosaicOutcome(count: mosaics.count, usedModel: usedModel, enhancedFallbackError: fallbackError)
     }
 
     // MARK: Plumbing
@@ -299,6 +355,36 @@ public struct DocumentPipelineService: DocumentPipelineWorkflow {
             continuation.onTermination = { _ in work.cancel() }
 
         }
+    }
+}
+
+/// Merges local and VLM privacy findings, preferring higher-precision local hits over overlapping candidates.
+public enum SensitiveFindingMerger {
+    public static func merge(
+        local: [SensitiveFinding], enhanced: [SensitiveFinding], allowed: Set<SensitiveCategory>, minimumConfidence: Double = 0.5
+    ) -> [SensitiveFinding] {
+        func filtered(_ items: [SensitiveFinding]) -> [SensitiveFinding] {
+            items
+                .filter { allowed.contains($0.category) && $0.confidence >= minimumConfidence && $0.box.width > 0 && $0.box.height > 0 }
+                .sorted { $0.confidence > $1.confidence }
+        }
+        var kept: [SensitiveFinding] = []
+        for candidate in filtered(local) + filtered(enhanced) where !kept.contains(where: { overlaps($0.box.raw, candidate.box.raw) }) {
+            kept.append(candidate)
+        }
+        return kept
+    }
+
+    private static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
+        let intersection = a.intersection(b)
+        guard !intersection.isNull, !intersection.isEmpty else { return false }
+        let interArea = intersection.width * intersection.height
+        let areaA = a.width * a.height
+        let areaB = b.width * b.height
+        let unionArea = areaA + areaB - interArea
+        if unionArea > 0, interArea / unionArea >= 0.45 { return true }
+        let minArea = min(areaA, areaB)
+        return minArea > 0 && interArea / minArea >= 0.8
     }
 }
 

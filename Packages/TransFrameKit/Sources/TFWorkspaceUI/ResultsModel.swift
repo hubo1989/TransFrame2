@@ -62,22 +62,29 @@ public struct WorkspaceServices {
                 element: canvas, notification: .announcementRequested, userInfo: [.announcement: localizer[.feedbackSmartMosaicScanning]])
         }
         let before = Set(((try? await sessions.snapshot(of: id))?.annotations ?? []).map(\.id))
-        let count: Int
+        let outcome: SmartMosaicOutcome
         do {
-            count = try await pipeline.smartMosaic(id, settings: settings.snapshot)
+            outcome = try await pipeline.smartMosaicDetailed(id, settings: settings.snapshot)
         } catch {
             canvas?.finishScanning(found: [])
             throw error
         }
+        let count = outcome.count
         let remaining = Self.minimumScan - (ContinuousClock.now - started)
         if remaining > .zero { try? await Task.sleep(for: remaining) }
         let found = ((try? await sessions.snapshot(of: id))?.annotations ?? []).filter { !before.contains($0.id) }.map(\.bounds)
         canvas?.finishScanning(found: found)
-        errors.toast(
-            count > 0
+        let toast: ToastModel
+        if outcome.enhancedFallbackError != nil {
+            toast = count > 0
+                ? ToastModel(.info, message: localizer.string(.feedbackSmartMosaicFallback, count))
+                : ToastModel(.info, message: localizer[.feedbackSmartMosaicFallbackNone])
+        } else {
+            toast = count > 0
                 ? ToastModel(.success, message: localizer.string(.feedbackSmartMosaic, count))
-                : ToastModel(.info, message: localizer[.feedbackSmartMosaicNone]),
-            near: anchor)
+                : ToastModel(.info, message: localizer[.feedbackSmartMosaicNone])
+        }
+        errors.toast(toast, near: anchor)
         return count
     }
 
