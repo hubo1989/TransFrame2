@@ -2,6 +2,10 @@
 
 All notable changes to TransFrame 2.
 
+## Unreleased
+
+- Relaunch immediately when clicking Restart after downloading an update (in both Settings → General → Updates and the status bar menu) instead of showing a second confirmation dialog.
+
 ## 0.001.002 — 2027-01-01
 
 - Keep vision analysis model cards (OpenAI, Claude, Gemini, and local loopback) accessible in Settings → Engines → Recognition even when the active screenshot translation provider is Apple Vision, Vision Document, or PaddleOCR, with per-provider testing.

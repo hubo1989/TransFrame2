@@ -652,8 +652,6 @@
 "update.outcome.unavailable" = "Indisponível";
 "update.outcome.upToDate" = "Atualizado";
 "update.restart.confirm" = "Reiniciar";
-"update.restart.message" = "TransFrame 2 %@ foi baixado. Reinicie agora para instalá-lo.";
-"update.restart.title" = "Reiniciar para atualizar?";
 "update.toast.failed" = "Falha ao verificar atualizações: %@";
 "update.toast.unavailable" = "A verificação de atualizações não está disponível no momento.";
 "update.toast.upToDate" = "Você está atualizado — TransFrame 2 %@ é a versão mais recente.";

@@ -652,8 +652,6 @@
 "update.outcome.unavailable" = "暂不可用";
 "update.outcome.upToDate" = "已是最新版本";
 "update.restart.confirm" = "确认重启";
-"update.restart.message" = "已下载 TransFrame 2 %@，现在重启以安装。";
-"update.restart.title" = "重启以完成更新？";
 "update.toast.failed" = "检查更新失败：%@";
 "update.toast.unavailable" = "暂时无法检查更新。";
 "update.toast.upToDate" = "当前已是最新版本（TransFrame 2 %@）。";
