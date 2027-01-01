@@ -2,6 +2,11 @@
 
 All notable changes to TransFrame 2.
 
+## 0.001.002 — 2027-01-01
+
+- Keep vision analysis model cards (OpenAI, Claude, Gemini, and local loopback) accessible in Settings → Engines → Recognition even when the active screenshot translation provider is Apple Vision, Vision Document, or PaddleOCR, with per-provider testing.
+- Add an inline collapsible Endpoint and API key section in Settings → Privacy for remote enhancement providers (auto-expanding when credentials are missing or invalid), and load saved credentials before showing the Cloud VLM warning in Markdown export settings.
+
 ## 0.001.001 — 2027-01-01
 
 - Add on-device face and avatar redaction (Vision) to privacy detection and smart mosaic, expand sensitive-text rules (JWT, Bearer tokens, credentialed database URLs), and detect all privacy categories in smart mosaic by default.

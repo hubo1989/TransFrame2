@@ -119,6 +119,7 @@
 "engine.skipped" = "Übersprungen";
 "engines.addInstance" = "Kompatible Engine hinzufügen";
 "engines.addToChain" = "Engine hinzufügen…";
+"engines.analysisModels" = "Zugangsdaten für Vision-Modelle (für Datenschutz & Markdown-Export)";
 "engines.analysisProvider" = "Analyse für Bildschirmfoto-Übersetzung";
 "engines.apiKey" = "API-Schlüssel";
 "engines.apiMode" = "API-Modus";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "Lokales Netzwerk";
 "privacy.localityOnDevice" = "Lokal";
 "privacy.modelActive" = "Aktiv: %@ (%@)";
+"privacy.modelConnection" = "Endpunkt und API-Schlüssel";
 "privacy.modelEndpointInvalid" = "Der Endpunkt ist ungültig. Lokale Modelle erlauben nur Loopback-Adressen mit gültigem Port.";
 "privacy.modelFollowUnavailable" = "Die aktuelle Analyse-Engine ist kein Vision-Modell. Wählen Sie oben einen Anbieter oder konfigurieren Sie einen unter „Engines“.";
 "privacy.modelMissingKey" = "Für diese Engine ist kein API-Schlüssel konfiguriert.";

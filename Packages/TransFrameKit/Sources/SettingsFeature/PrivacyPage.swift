@@ -174,6 +174,7 @@ private struct PrivacyModelConfigRows: View {
     @Bindable var model: SettingsViewModel
     @Bindable var engines: EnginesModel
     @Environment(Localizer.self) private var l10n
+    @State private var connectionExpanded = false
 
     var body: some View {
         let s = model.bindings
@@ -203,6 +204,18 @@ private struct PrivacyModelConfigRows: View {
                 Text(l10n.string(.privacyModelActive, resolved.model, localityLabel(resolved.locality)))
                     .font(DS.Typography.caption)
                     .foregroundStyle(.secondary)
+            }
+            if resolved.provider != .local {
+                DisclosureGroup(l10n[.privacyModelConnection], isExpanded: $connectionExpanded) {
+                    AnalysisProviderEditorBody(model: engines, provider: resolved.provider, showsModelField: false, showsTestButton: false)
+                        .padding(.vertical, DS.Space.s1)
+                }
+                .onAppear { syncConnectionExpansion(for: resolved) }
+                .onChange(of: resolved.provider) { _, _ in syncConnectionExpansion(for: resolved) }
+                .onChange(of: resolved.isEndpointValid) { _, _ in syncConnectionExpansion(for: resolved) }
+                .onChange(of: engines.isPrivacyCredentialMissing(for: resolved)) { _, missing in
+                    if missing { connectionExpanded = true }
+                }
             }
             HStack {
                 TextField(l10n[.privacyModelOverride], text: s.privacy.enhancedDetectionModelOverride)
@@ -251,6 +264,12 @@ private struct PrivacyModelConfigRows: View {
                 Spacer()
                 Button(l10n[.actionOpenSettings]) { model.deps.router.route(.openSettings(.engines)) }
             }
+        }
+    }
+
+    private func syncConnectionExpansion(for resolved: ResolvedPrivacyModel) {
+        if !resolved.isEndpointValid || engines.isPrivacyCredentialMissing(for: resolved) {
+            connectionExpanded = true
         }
     }
 

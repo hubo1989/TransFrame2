@@ -195,6 +195,8 @@ public struct PaddleSettings: Sendable, Codable, Equatable {
 public enum AnalysisProvider: String, Sendable, Codable, CaseIterable, Hashable {
     case vision, visionDocument, openAI, claude, gemini, local, paddle
 
+    public static let languageModels: [AnalysisProvider] = [.openAI, .claude, .gemini, .local]
+
     public var engineID: EngineID {
         switch self {
         case .vision: .visionText
@@ -205,7 +207,7 @@ public enum AnalysisProvider: String, Sendable, Codable, CaseIterable, Hashable 
         case .paddle: .paddleLocal
         }
     }
-    public var isLanguageModel: Bool { [.openAI, .claude, .gemini, .local].contains(self) }
+    public var isLanguageModel: Bool { Self.languageModels.contains(self) }
 }
 
 public enum OpenAIAPIMode: String, Sendable, Codable, CaseIterable { case chat, responses }

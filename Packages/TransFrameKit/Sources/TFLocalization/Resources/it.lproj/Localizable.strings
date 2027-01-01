@@ -119,6 +119,7 @@
 "engine.skipped" = "Ignorato";
 "engines.addInstance" = "Aggiungi motore compatibile";
 "engines.addToChain" = "Aggiungi motore…";
+"engines.analysisModels" = "Credenziali dei modelli di visione (Privacy ed esportazione Markdown)";
 "engines.analysisProvider" = "Analisi per traduzione istantanee";
 "engines.apiKey" = "Chiave API";
 "engines.apiMode" = "Modalità API";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "Rete locale";
 "privacy.localityOnDevice" = "Sul dispositivo";
 "privacy.modelActive" = "Attivo: %@ (%@)";
+"privacy.modelConnection" = "Endpoint e chiave API";
 "privacy.modelEndpointInvalid" = "L’endpoint non è valido. I modelli locali accettano solo indirizzi loopback con una porta valida.";
 "privacy.modelFollowUnavailable" = "Il motore di analisi attuale non è un modello di visione. Scegli un provider sopra o configuralo in Motori.";
 "privacy.modelMissingKey" = "Chiave API non configurata per questo motore.";

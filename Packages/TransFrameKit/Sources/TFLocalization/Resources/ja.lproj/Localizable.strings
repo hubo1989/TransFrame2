@@ -119,6 +119,7 @@
 "engine.skipped" = "スキップ";
 "engines.addInstance" = "互換エンジンを追加";
 "engines.addToChain" = "エンジンを追加…";
+"engines.analysisModels" = "ビジョンモデル設定（プライバシー強化・Markdown 書き出しで共用）";
 "engines.analysisProvider" = "スクリーンショット翻訳の解析";
 "engines.apiKey" = "API キー";
 "engines.apiMode" = "API モード";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "ローカルネットワーク";
 "privacy.localityOnDevice" = "ローカル";
 "privacy.modelActive" = "使用中: %@（%@）";
+"privacy.modelConnection" = "エンドポイントと API キー";
 "privacy.modelEndpointInvalid" = "エンドポイントが無効です。ローカルモデルは有効なポートのループバックアドレスのみ許可されます。";
 "privacy.modelFollowUnavailable" = "現在の解析エンジンはビジョンモデルではありません。上で指定するか「エンジン」で設定してください。";
 "privacy.modelMissingKey" = "このエンジンの API キーが設定されていません。";

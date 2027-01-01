@@ -119,6 +119,7 @@
 "engine.skipped" = "Пропущено";
 "engines.addInstance" = "Добавить совместимый движок";
 "engines.addToChain" = "Добавить движок…";
+"engines.analysisModels" = "Настройки моделей зрения (общие для приватности и экспорта Markdown)";
 "engines.analysisProvider" = "Анализ перевода снимков экрана";
 "engines.apiKey" = "Ключ API";
 "engines.apiMode" = "Режим API";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "Локальная сеть";
 "privacy.localityOnDevice" = "Локально";
 "privacy.modelActive" = "Активно: %@ (%@)";
+"privacy.modelConnection" = "Адрес и API-ключ";
 "privacy.modelEndpointInvalid" = "Недопустимый адрес. Локальные модели принимают только loopback-адреса с корректным портом.";
 "privacy.modelFollowUnavailable" = "Текущий движок анализа не является моделью зрения. Выберите провайдер выше или настройте его в «Движки».";
 "privacy.modelMissingKey" = "Для этого движка не настроен API-ключ.";

@@ -119,6 +119,7 @@
 "engine.skipped" = "Skipped";
 "engines.addInstance" = "Add Compatible Engine";
 "engines.addToChain" = "Add Engine…";
+"engines.analysisModels" = "Vision model credentials (reused by Privacy & Markdown export)";
 "engines.analysisProvider" = "Screenshot translation analysis";
 "engines.apiKey" = "API key";
 "engines.apiMode" = "API mode";
@@ -430,6 +431,7 @@
 "privacy.localityLocalNetwork" = "Local network";
 "privacy.localityOnDevice" = "On device";
 "privacy.modelActive" = "Active: %@ (%@)";
+"privacy.modelConnection" = "Endpoint and API key";
 "privacy.modelEndpointInvalid" = "The endpoint is invalid. Local models only accept loopback addresses with a valid port.";
 "privacy.modelFollowUnavailable" = "The current analysis engine is not a vision model. Choose a specific provider above or configure one in Engines.";
 "privacy.modelMissingKey" = "API key not configured for this engine.";
