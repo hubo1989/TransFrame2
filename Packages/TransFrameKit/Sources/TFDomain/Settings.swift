@@ -210,6 +210,70 @@ public enum AnalysisProvider: String, Sendable, Codable, CaseIterable, Hashable 
 
 public enum OpenAIAPIMode: String, Sendable, Codable, CaseIterable { case chat, responses }
 
+/// Validated loopback-only endpoint for local vision models (`http://127.0.0.1:<port><path>`).
+public struct LocalLoopbackEndpoint: Sendable, Equatable, Hashable {
+    public static let host = "127.0.0.1"
+    public static let defaultPort = 11434
+    public static let defaultPath = "/v1"
+    public static let validPortRange = 1...65535
+
+    public var port: Int
+    public var path: String
+
+    public init?(port: Int, path: String = "") {
+        guard Self.validPortRange.contains(port), let normalized = Self.normalizePath(path) else { return nil }
+        self.port = port
+        self.path = normalized
+    }
+
+    public var urlString: String { "http://\(Self.host):\(port)\(path)" }
+
+    /// Empty or `/` defaults to `/v1`; otherwise ensures a single leading `/` and strips trailing slashes.
+    public static func normalizePath(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.contains("?") || trimmed.contains("#") || trimmed.contains("@") || trimmed.contains("\\") { return nil }
+        if trimmed.unicodeScalars.contains(where: {
+            CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+        }) {
+            return nil
+        }
+        let segments = trimmed.split(separator: "/", omittingEmptySubsequences: true)
+        if segments.contains("..") { return nil }
+        guard !segments.isEmpty else { return defaultPath }
+        return "/" + segments.joined(separator: "/")
+    }
+
+    public static func make(port: Int, path: String = "") -> LocalLoopbackEndpoint? {
+        LocalLoopbackEndpoint(port: port, path: path)
+    }
+
+    public static func parse(_ raw: String) -> LocalLoopbackEndpoint? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let components = URLComponents(string: trimmed),
+              components.scheme?.lowercased() == "http",
+              components.user == nil,
+              components.password == nil,
+              components.query == nil,
+              components.fragment == nil,
+              EngineLocality.classify(host: components.host) == .onDevice,
+              let port = components.port,
+              validPortRange.contains(port),
+              let normalized = normalizePath(components.path)
+        else { return nil }
+        return LocalLoopbackEndpoint(port: port, path: normalized)
+    }
+
+    public static func validatedURLString(_ raw: String) -> String? { parse(raw)?.urlString }
+
+    public static func componentsForEditing(_ raw: String) -> (portText: String, pathText: String) {
+        if let parsed = parse(raw) {
+            return (String(parsed.port), parsed.path)
+        }
+        return (String(defaultPort), defaultPath)
+    }
+}
+
 public struct ModelEndpointConfig: Sendable, Codable, Equatable, Hashable {
     public var endpoint: String
     public var model: String
@@ -252,7 +316,7 @@ public struct RecognitionSettings: Sendable, Codable, Equatable {
         .gemini: ModelEndpointConfig(
             endpoint: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash", credential: .analysis(.gemini)
         ),
-        .local: ModelEndpointConfig(endpoint: "http://localhost:11434/v1", model: "qwen2.5vl", credential: .analysis(.local)),
+        .local: ModelEndpointConfig(endpoint: "http://127.0.0.1:11434/v1", model: "qwen2.5vl", credential: .analysis(.local)),
     ]
 
     public func config(for provider: AnalysisProvider) -> ModelEndpointConfig? {

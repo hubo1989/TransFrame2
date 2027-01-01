@@ -288,13 +288,43 @@ public final class EnginesModel {
         }
     }
 
+    var resolvedPrivacyModel: ResolvedPrivacyModel? {
+        PrivacyModelResolver.resolve(settings: settings.snapshot)
+    }
+
+    func isPrivacyCredentialMissing(for resolved: ResolvedPrivacyModel) -> Bool {
+        guard resolved.locality != .onDevice, let stored = secrets[resolved.credential] else { return false }
+        return stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !unreadableSecrets.contains(resolved.credential)
+    }
+
+    @discardableResult
+    func updateLocalAnalysisEndpoint(portText: String, pathText: String) -> Bool {
+        let trimmedPort = portText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let port = Int(trimmedPort), let parsed = LocalLoopbackEndpoint.make(port: port, path: pathText) else {
+            return false
+        }
+        updateAnalysis(.local) { $0.endpoint = parsed.urlString }
+        testResult["privacyDetection"] = nil
+        return true
+    }
+
     func fetchAnalysisModels(_ provider: AnalysisProvider) {
         guard let catalog = deps.catalog, let config = settings.recognition.config(for: provider) else { return }
         let key = "analysisModels-" + provider.rawValue
+        let endpoint: String
+        if provider == .local {
+            guard let normalized = LocalLoopbackEndpoint.validatedURLString(config.endpoint) else {
+                testResult[key] = l10n[.enginesLocalLoopbackInvalid]
+                return
+            }
+            endpoint = normalized
+        } else {
+            endpoint = config.endpoint
+        }
         testResult[key] = l10n[.enginesTesting]
         Task {
             do {
-                let models = try await catalog.models(for: provider.engineID, endpoint: config.endpoint, credential: config.credential)
+                let models = try await catalog.models(for: provider.engineID, endpoint: endpoint, credential: config.credential)
                 guard settings.recognition.config(for: provider)?.endpoint == config.endpoint else { return }
                 analysisModels[provider] = models
                 testResult[key] = models.isEmpty ? l10n[.errorEngineInvalidResponseTitle] : nil
@@ -315,6 +345,7 @@ public final class EnginesModel {
             testResult["analysisModels-" + provider.rawValue] = nil
         }
         testResult["analysis"] = nil
+        testResult["privacyDetection"] = nil
     }
 
     func testAnalysis() {
@@ -328,6 +359,24 @@ public final class EnginesModel {
             } catch {
                 if settings.recognition == snapshot.recognition {
                     testResult["analysis"] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
+                }
+            }
+        }
+    }
+
+    func testPrivacyDetection() {
+        guard let catalog = deps.catalog else { return }
+        let snapshot = settings.snapshot
+        testResult["privacyDetection"] = l10n[.enginesTesting]
+        Task {
+            do {
+                let modelName = try await catalog.testPrivacyDetection(settings: snapshot)
+                if settings.privacy == snapshot.privacy && settings.recognition == snapshot.recognition {
+                    testResult["privacyDetection"] = "✓ " + modelName
+                }
+            } catch {
+                if settings.privacy == snapshot.privacy && settings.recognition == snapshot.recognition {
+                    testResult["privacyDetection"] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
                 }
             }
         }

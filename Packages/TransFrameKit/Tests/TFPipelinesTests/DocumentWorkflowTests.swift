@@ -23,12 +23,14 @@ struct DocumentWorkflowFixture {
 
     func pipeline(
         recognition: RecognitionService, translators: [FakeTranslationEngine] = [], glossary: (any GlossaryStoring)? = nil,
-        codes: (any CodeDetecting)? = nil, detector: (any SensitiveContentDetecting)? = nil
+        codes: (any CodeDetecting)? = nil, detector: (any SensitiveContentDetecting)? = nil,
+        render: RenderService? = nil, enhancedDetector: (any EnhancedSensitiveContentDetecting)? = nil
     ) -> DocumentPipelineService {
         DocumentPipelineService(
             sessions: sessions, recognition: recognition,
             translation: TranslationService(engines: FakeTranslationEngines(translators), performance: performance),
-            history: history, thumbnails: FakeImageCodec(), glossary: glossary, codes: codes, detector: detector, preferredLanguages: { ["fr-FR"] }
+            history: history, thumbnails: FakeImageCodec(), glossary: glossary, codes: codes, detector: detector,
+            render: render, enhancedDetector: enhancedDetector, preferredLanguages: { ["fr-FR"] }
         )
     }
 
@@ -192,31 +194,85 @@ struct DocumentWorkflowTests {
 
     @Test func mosaicClipsFindingsAndUndoesAsOnePrivacyEdit() async throws {
         let findings = [
-            SensitiveFinding(category: .email, box: FrameRect(x: 0, y: 10, width: 12, height: 10), confidence: 0.9),
-            SensitiveFinding(category: .apiKey, box: FrameRect(x: 40, y: 20, width: 10, height: 12), confidence: 1),
+            SensitiveFinding(category: .email, box: FrameRect(x: 0, y: 2, width: 12, height: 10), confidence: 0.9),
+            SensitiveFinding(category: .apiKey, box: FrameRect(x: 32, y: 12, width: 10, height: 12), confidence: 1),
             SensitiveFinding(category: .password, box: FrameRect(x: 20, y: 20, width: 10, height: 10), confidence: 0.2),
-            SensitiveFinding(category: .phone, box: FrameRect(x: 0, y: 30, width: 2, height: 5), confidence: 1),
+            SensitiveFinding(category: .face, box: FrameRect(x: 50, y: 40, width: 20, height: 20), confidence: 0.9),
         ]
         var session = fixture.session(segments: [])
         session.crop = DocumentRect(x: 8, y: 8, width: 62, height: 52)
         let id = await fixture.sessions.insert(session)
         let detector = FakeSensitiveDetector(findings)
-        let pipeline = fixture.pipeline(recognition: fixture.recognition([]), detector: detector)
-        #expect(try await pipeline.smartMosaic(id, settings: SettingsSnapshot()) == 2)
+        let pipeline = fixture.pipeline(recognition: fixture.recognition([]), detector: detector, render: fixture.render)
+        #expect(try await pipeline.smartMosaic(id, settings: SettingsSnapshot()) == 3)
         let after = try await fixture.sessions.snapshot(of: id)
         #expect(after.annotations.map(\.bounds) == [
-            DocumentRect(x: 8, y: 10, width: 4, height: 10), DocumentRect(x: 40, y: 20, width: 10, height: 12),
+            DocumentRect(x: 40, y: 20, width: 10, height: 12),
+            DocumentRect(x: 8, y: 10, width: 12, height: 10),
+            DocumentRect(x: 58, y: 48, width: 12, height: 12),
         ])
         #expect(after.annotations.allSatisfy { $0.role == .redaction })
         #expect(after.analysis == nil)
         #expect(after.analysisInputRevision == 1)
-        #expect(detector.calls.calls.first?.pixelSize == session.baseImage.pixelSize)
+        #expect(detector.calls.calls.first?.pixelSize == PixelSize(width: 62, height: 52))
         #expect(await fixture.sessions.undo(id))
         #expect(try await fixture.sessions.snapshot(of: id).annotations.isEmpty)
         #expect(await fixture.sessions.undo(id) == false)
-        let noFindings = fixture.pipeline(recognition: fixture.recognition([]), detector: FakeSensitiveDetector([]))
+        let noFindings = fixture.pipeline(recognition: fixture.recognition([]), detector: FakeSensitiveDetector([]), render: fixture.render)
         #expect(try await noFindings.smartMosaic(id, settings: SettingsSnapshot()) == 0)
         #expect(try await fixture.pipeline(recognition: fixture.recognition([])).smartMosaic(id, settings: SettingsSnapshot()) == 0)
+    }
+
+    @Test func smartMosaicMergesDeduplicatesMasksCloudInputAndFallsBack() async throws {
+        let localKey = SensitiveFinding(category: .apiKey, box: FrameRect(x: 10, y: 10, width: 20, height: 10), confidence: 0.99)
+        let localLow = SensitiveFinding(category: .email, box: FrameRect(x: 50, y: 10, width: 20, height: 10), confidence: 0.3)
+        let enhancedOverlap = SensitiveFinding(category: .apiKey, box: FrameRect(x: 12, y: 10, width: 20, height: 10), confidence: 0.95)
+        let enhancedNew = SensitiveFinding(category: .personalInfo, box: FrameRect(x: 50, y: 40, width: 25, height: 12), confidence: 0.9)
+        let merged = SensitiveFindingMerger.merge(
+            local: [localKey, localLow], enhanced: [enhancedOverlap, enhancedNew],
+            allowed: SensitiveCategory.defaultSmartMosaic, minimumConfidence: 0.5
+        )
+        #expect(merged == [localKey, enhancedNew])
+
+        let session = fixture.session(segments: [])
+        let id = await fixture.sessions.insert(session)
+        let local = FakeSensitiveDetector([localKey])
+        let enhanced = FakeEnhancedDetector(result: .success([enhancedOverlap, enhancedNew]))
+        let pipeline = fixture.pipeline(recognition: fixture.recognition([]), detector: local, render: fixture.render, enhancedDetector: enhanced)
+
+        var cloudSettings = SettingsSnapshot()
+        cloudSettings.privacy.cloudEnhancedDetection = true
+        cloudSettings.privacy.enhancedDetectionProvider = .openAI
+        let cloudOutcome = try await pipeline.smartMosaicDetailed(id, settings: cloudSettings)
+        #expect(cloudOutcome.count == 2)
+        #expect(cloudOutcome.usedModel == "gpt-4o-mini")
+        #expect(cloudOutcome.enhancedFallbackError == nil)
+        let cloudImage = try #require(enhanced.images.calls.first)
+        #expect(TestImages.pixel(cloudImage, x: 15, y: 15).r == 0)
+        #expect(TestImages.pixel(cloudImage, x: 15, y: 15).g == 0)
+        #expect(TestImages.pixel(cloudImage, x: 15, y: 15).b == 0)
+        #expect(TestImages.pixel(cloudImage, x: 80, y: 60).r == 255)
+
+        var localSettings = SettingsSnapshot()
+        localSettings.privacy.cloudEnhancedDetection = true
+        localSettings.privacy.enhancedDetectionProvider = .local
+        let localOutcome = try await pipeline.smartMosaicDetailed(id, settings: localSettings)
+        #expect(localOutcome.usedModel == "qwen2.5vl")
+        let localImage = try #require(enhanced.images.calls.last)
+        #expect(TestImages.pixel(localImage, x: 15, y: 15).r == 255)
+
+        let failing = FakeEnhancedDetector(result: .failure(.engine(.timedOut(.openAICompatible))))
+        let fallbackPipeline = fixture.pipeline(recognition: fixture.recognition([]), detector: local, render: fixture.render, enhancedDetector: failing)
+        let fallbackOutcome = try await fallbackPipeline.smartMosaicDetailed(id, settings: cloudSettings)
+        #expect(fallbackOutcome.count == 1)
+        #expect(fallbackOutcome.usedModel == nil)
+        #expect(fallbackOutcome.enhancedFallbackError == .engine(.timedOut(.openAICompatible)))
+
+        let cancelling = FakeEnhancedDetector(result: .failure(.cancelled))
+        let cancelPipeline = fixture.pipeline(recognition: fixture.recognition([]), detector: local, render: fixture.render, enhancedDetector: cancelling)
+        await #expect(throws: AppError.cancelled) {
+            _ = try await cancelPipeline.smartMosaicDetailed(id, settings: cloudSettings)
+        }
     }
 
     @Test func translationSupportsEngineOverrideAndMultiSourceLanguages() async throws {
@@ -339,5 +395,17 @@ struct DocumentWorkflowTests {
         try await pipeline.selectEffectiveEngine(.mtran, in: id)
         let restored = try await fixture.sessions.snapshot(of: id)
         #expect(Set(restored.effectiveTranslation?.map(\.id) ?? []) == [first.id, second.id])
+    }
+}
+
+private struct FakeEnhancedDetector: EnhancedSensitiveContentDetecting {
+    let images = CallLog<PixelImage>()
+    let result: Result<[SensitiveFinding], AppError>
+
+    func detect(
+        in image: PixelImage, categories: Set<SensitiveCategory>, settings: SettingsSnapshot
+    ) async throws(AppError) -> [SensitiveFinding] {
+        images.append(image)
+        return try result.get()
     }
 }

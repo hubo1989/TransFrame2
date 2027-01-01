@@ -12,11 +12,12 @@ public struct EngineCatalogService: EngineCatalogProviding {
     private let generators: (any TextGeneratorProviding)?
     private let uploader: (any ImageUploading)?
     private let encoder: any ImageEncoding
+    private let privacyDetector: (any EnhancedSensitiveContentDetecting)?
 
     public init(
         translation: any TranslationEngineProviding, discovery: any ModelDiscovering, health: any EngineHealthProbing,
         recognition: any RecognitionEngineProviding, paddle: any PaddleInstallationChecking, generators: (any TextGeneratorProviding)?,
-        uploader: (any ImageUploading)?, encoder: any ImageEncoding
+        uploader: (any ImageUploading)?, encoder: any ImageEncoding, privacyDetector: (any EnhancedSensitiveContentDetecting)? = nil
     ) {
         self.translation = translation
         self.discovery = discovery
@@ -26,6 +27,7 @@ public struct EngineCatalogService: EngineCatalogProviding {
         self.generators = generators
         self.uploader = uploader
         self.encoder = encoder
+        self.privacyDetector = privacyDetector
     }
 
     public func translationEngines(settings: SettingsSnapshot) -> [EngineDescriptor] { translation.descriptors(for: settings) }
@@ -116,13 +118,7 @@ public struct EngineCatalogService: EngineCatalogProviding {
     /// Explicit image request to verify the configured model supports screenshot recognition.
     public func testAnalysis(_ provider: AnalysisProvider, settings: SettingsSnapshot) async throws(AppError) -> String {
         guard let engine = recognition.analysisEngine(provider, settings: settings) else { throw .engine(.notConfigured(provider.engineID)) }
-        guard let context = CGContext(data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-            let image = {
-                context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 64, height: 32)); return context.makeImage()
-            }()
-        else { throw .render(.contextUnavailable) }
-        let probe = PixelImage(cgImage: image, scale: 1)
+        let probe = try Self.makeProbeImage(width: 64, height: 32)
         do {
             _ = try await Deadline.run(engine.descriptor.limits.timeout, engine: engine.descriptor.id) {
                 try await engine.recognize(probe, hints: [], detail: .lines)
@@ -131,6 +127,38 @@ public struct EngineCatalogService: EngineCatalogProviding {
             throw AppError.from(error)
         }
         return settings.recognition.config(for: provider)?.model ?? engine.descriptor.id.raw
+    }
+
+    /// Explicit image request to verify the configured privacy enhancement model returns valid findings JSON.
+    public func testPrivacyDetection(settings: SettingsSnapshot) async throws(AppError) -> String {
+        guard let resolved = PrivacyModelResolver.resolve(settings: settings),
+              resolved.isEndpointValid, !resolved.model.isEmpty,
+              let privacyDetector else {
+            let id = PrivacyModelResolver.targetProvider(for: settings)?.engineID ?? .openAICompatible
+            throw .engine(.notConfigured(id))
+        }
+        let probe = try Self.makeProbeImage(width: 64, height: 32)
+        let categories = settings.privacy.smartMosaicCategories.isEmpty ? SensitiveCategory.defaultSmartMosaic : settings.privacy.smartMosaicCategories
+        do {
+            _ = try await Deadline.run(Self.testTimeout, engine: resolved.engineID) {
+                try await privacyDetector.detect(in: probe, categories: categories, settings: settings)
+            }
+        } catch {
+            throw AppError.from(error)
+        }
+        return resolved.model
+    }
+
+    private static func makeProbeImage(width: Int, height: Int) throws(AppError) -> PixelImage {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let image = {
+                context.setFillColor(CGColor(gray: 1, alpha: 1))
+                context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                return context.makeImage()
+            }()
+        else { throw .render(.contextUnavailable) }
+        return PixelImage(cgImage: image, scale: 1)
     }
 
     public func models(for id: EngineID, endpoint: String, credential: CredentialRef?) async throws(AppError) -> [String] {

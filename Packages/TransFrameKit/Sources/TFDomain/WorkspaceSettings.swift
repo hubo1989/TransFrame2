@@ -21,6 +21,91 @@ public struct PresentationSettings: Sendable, Codable, Equatable {
     }
 }
 
+public enum PrivacyDetectionProvider: String, Sendable, Codable, CaseIterable, Hashable {
+    case followAnalysis, local, openAI, claude, gemini
+
+    public var analysisProvider: AnalysisProvider? {
+        switch self {
+        case .followAnalysis: nil
+        case .local: .local
+        case .openAI: .openAI
+        case .claude: .claude
+        case .gemini: .gemini
+        }
+    }
+}
+
+public struct ResolvedPrivacyModel: Sendable, Equatable {
+    public let provider: AnalysisProvider
+    public let endpoint: String
+    public let model: String
+    public let apiMode: OpenAIAPIMode
+    public let credential: CredentialRef
+    public let locality: EngineLocality
+    public let engineID: EngineID
+    public let isEndpointValid: Bool
+
+    public init(
+        provider: AnalysisProvider, endpoint: String, model: String, apiMode: OpenAIAPIMode,
+        credential: CredentialRef, locality: EngineLocality, engineID: EngineID, isEndpointValid: Bool
+    ) {
+        self.provider = provider
+        self.endpoint = endpoint
+        self.model = model
+        self.apiMode = apiMode
+        self.credential = credential
+        self.locality = locality
+        self.engineID = engineID
+        self.isEndpointValid = isEndpointValid
+    }
+}
+
+public enum PrivacyModelResolver {
+    public static func targetProvider(for settings: SettingsSnapshot) -> AnalysisProvider? {
+        if let explicit = settings.privacy.enhancedDetectionProvider.analysisProvider {
+            return explicit
+        }
+        let analysis = settings.recognition.analysisProvider
+        return analysis.isLanguageModel ? analysis : nil
+    }
+
+    public static func resolve(settings: SettingsSnapshot) -> ResolvedPrivacyModel? {
+        guard let provider = targetProvider(for: settings),
+              let config = settings.recognition.config(for: provider) else { return nil }
+        let override = settings.privacy.enhancedDetectionModelOverride.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = override.isEmpty ? config.model.trimmingCharacters(in: .whitespacesAndNewlines) : override
+        let endpoint: String
+        let locality: EngineLocality
+        let isValid: Bool
+        if provider == .local {
+            locality = .onDevice
+            if let normalized = LocalLoopbackEndpoint.validatedURLString(config.endpoint) {
+                endpoint = normalized
+                isValid = true
+            } else {
+                endpoint = config.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+                isValid = false
+            }
+        } else {
+            let trimmed = config.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            endpoint = trimmed
+            locality = config.locality
+            if let components = URLComponents(string: trimmed),
+               let scheme = components.scheme?.lowercased(), scheme == "http" || scheme == "https",
+               let host = components.host, !host.isEmpty,
+               components.user == nil, components.password == nil {
+                isValid = true
+            } else {
+                isValid = false
+            }
+        }
+        return ResolvedPrivacyModel(
+            provider: provider, endpoint: endpoint, model: model, apiMode: config.apiMode,
+            credential: config.credential, locality: locality, engineID: provider.engineID, isEndpointValid: isValid
+        )
+    }
+}
+
 public struct PrivacySettings: Sendable, Codable, Equatable {
     public var schemaVersion = 1
     public var guardEnabled = true
@@ -29,12 +114,19 @@ public struct PrivacySettings: Sendable, Codable, Equatable {
     public var guardLocalNetwork = false
     /// Whether app name and window title are sent to language-model engines (AI-04).
     public var sendContext = true
-    /// Smart mosaic may use a cloud vision model when explicitly enabled (INP-08).
+    /// Smart mosaic may use a vision model when explicitly enabled (INP-08).
     public var cloudEnhancedDetection = false
+    /// Categories detected by smart mosaic (all privacy categories by default).
+    public var smartMosaicCategories: Set<SensitiveCategory> = SensitiveCategory.defaultSmartMosaic
+    /// Which analysis engine configuration to reuse for enhanced privacy detection.
+    public var enhancedDetectionProvider: PrivacyDetectionProvider = .followAnalysis
+    /// Optional model name override; empty uses the selected provider's configured model.
+    public var enhancedDetectionModelOverride = ""
 
     public init() {}
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, guardEnabled, redactedCategories, confidenceThreshold, guardLocalNetwork, sendContext, cloudEnhancedDetection
+        case smartMosaicCategories, enhancedDetectionProvider, enhancedDetectionModelOverride
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,6 +138,9 @@ public struct PrivacySettings: Sendable, Codable, Equatable {
         guardLocalNetwork = c.value(.guardLocalNetwork, default: d.guardLocalNetwork)
         sendContext = c.value(.sendContext, default: d.sendContext)
         cloudEnhancedDetection = c.value(.cloudEnhancedDetection, default: d.cloudEnhancedDetection)
+        smartMosaicCategories = c.value(.smartMosaicCategories, default: d.smartMosaicCategories)
+        enhancedDetectionProvider = c.value(.enhancedDetectionProvider, default: d.enhancedDetectionProvider)
+        enhancedDetectionModelOverride = c.value(.enhancedDetectionModelOverride, default: d.enhancedDetectionModelOverride)
     }
 }
 

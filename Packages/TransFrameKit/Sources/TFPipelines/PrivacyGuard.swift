@@ -23,12 +23,23 @@ public struct PrivacyGuard: Sendable {
 
     public func protect(_ image: PixelImage, settings: PrivacySettings) async throws(AppError) -> (PixelImage, PrivacyReport) {
         guard let detector else { return (image, .notApplied) }
-        let findings = try await detector.detect(in: image)
-        let redact = findings.filter { settings.redactedCategories.contains($0.category) && $0.confidence >= settings.confidenceThreshold }
-        let hinted = findings.count - redact.count
-        guard !redact.isEmpty else {
+        let options = SensitiveDetectionOptions(categories: settings.redactedCategories)
+        let findings = try await detector.detect(in: image, options: options)
+        let redactFindings = findings.filter { settings.redactedCategories.contains($0.category) && $0.confidence >= settings.confidenceThreshold }
+        let hinted = findings.count - redactFindings.count
+        guard !redactFindings.isEmpty else {
             return (image, PrivacyReport(applied: false, redactedCount: 0, categories: [], hintedCount: hinted))
         }
+        let masked = try Self.redact(image, boxes: redactFindings.map(\.box))
+        let categories = Array(Set(redactFindings.map(\.category))).sorted { $0.rawValue < $1.rawValue }
+        return (
+            masked,
+            PrivacyReport(applied: true, redactedCount: redactFindings.count, categories: categories, hintedCount: hinted)
+        )
+    }
+
+    public static func redact(_ image: PixelImage, boxes: [FrameRect]) throws(AppError) -> PixelImage {
+        guard !boxes.isEmpty else { return image }
         let width = image.cgImage.width, height = image.cgImage.height
         guard let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -36,16 +47,11 @@ public struct PrivacyGuard: Sendable {
         ) else { throw .render(.contextUnavailable) }
         context.draw(image.cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
         context.setFillColor(CGColor(gray: 0, alpha: 1))
-        for finding in redact {
-            let r = finding.box.raw
+        for r in boxes.map(\.raw) {
             context.fill(CGRect(x: r.minX, y: Double(height) - r.maxY, width: r.width, height: r.height))
         }
         guard let masked = context.makeImage() else { throw .render(.contextUnavailable) }
-        let categories = Array(Set(redact.map(\.category))).sorted { $0.rawValue < $1.rawValue }
-        return (
-            PixelImage(cgImage: masked, scale: image.scale),
-            PrivacyReport(applied: true, redactedCount: redact.count, categories: categories, hintedCount: hinted)
-        )
+        return PixelImage(cgImage: masked, scale: image.scale)
     }
 
     /// Text channel (ADR-0010 §7).

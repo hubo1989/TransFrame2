@@ -102,6 +102,18 @@ public struct DocumentPipelineOptions: Sendable {
     }
 }
 
+public struct SmartMosaicOutcome: Sendable, Equatable {
+    public let count: Int
+    public let usedModel: String?
+    public let enhancedFallbackError: AppError?
+
+    public init(count: Int, usedModel: String? = nil, enhancedFallbackError: AppError? = nil) {
+        self.count = count
+        self.usedModel = usedModel
+        self.enhancedFallbackError = enhancedFallbackError
+    }
+}
+
 public protocol DocumentPipelineWorkflow: Sendable {
     /// "Recognize": runs the OCR engine on the safe input and writes the result into the session.
     func recognize(_ id: SessionID, options: DocumentPipelineOptions) -> AsyncThrowingStream<DocumentPipelineEvent, any Error>
@@ -111,8 +123,10 @@ public protocol DocumentPipelineWorkflow: Sendable {
     /// Compare mode: switch the viewed engine without re-translating (TRN-08 / EDT-11).
     func selectEffectiveEngine(_ engine: EngineID, in id: SessionID) async throws(AppError)
     func smartActions(for id: SessionID) async -> [SmartAction]
-    /// Smart mosaic: local detection (optionally cloud-enhanced), adds privacy mosaics in one transaction.
+    /// Smart mosaic: local detection (optionally vision-model enhanced), adds privacy mosaics in one transaction.
     func smartMosaic(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> Int
+    /// Smart mosaic returning model usage and fallback details.
+    func smartMosaicDetailed(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> SmartMosaicOutcome
     /// Restores an excluded segment (OCR-13).
     func restoreExcluded(_ segment: SegmentID, in id: SessionID) async throws(AppError)
     /// Silently pre-runs on-device recognition into the shared result cache without mutating session state.
@@ -122,6 +136,9 @@ public protocol DocumentPipelineWorkflow: Sendable {
 }
 
 public extension DocumentPipelineWorkflow {
+    func smartMosaicDetailed(_ id: SessionID, settings: SettingsSnapshot) async throws(AppError) -> SmartMosaicOutcome {
+        SmartMosaicOutcome(count: try await smartMosaic(id, settings: settings))
+    }
     func preRunRecognition(_ id: SessionID, settings: SettingsSnapshot) async {}
     func prepareOverlayStyles(_ id: SessionID) async {}
 }
@@ -279,6 +296,7 @@ public protocol EngineCatalogProviding: Sendable {
     func health(of id: EngineID, settings: SettingsSnapshot, forceRefresh: Bool) async -> EngineHealth
     func testTranslation(_ id: EngineID, settings: SettingsSnapshot) async throws(AppError) -> String
     func testAnalysis(_ provider: AnalysisProvider, settings: SettingsSnapshot) async throws(AppError) -> String
+    func testPrivacyDetection(settings: SettingsSnapshot) async throws(AppError) -> String
     func models(for id: EngineID, endpoint: String, credential: CredentialRef?) async throws(AppError) -> [String]
     /// Runs the same small translation on each model (a few at a time) and streams results as they finish.
     func benchmarkModels(_ id: EngineID, models: [String], settings: SettingsSnapshot) -> AsyncStream<ModelSpeedResult>
@@ -290,6 +308,9 @@ public protocol EngineCatalogProviding: Sendable {
 }
 
 public extension EngineCatalogProviding {
+    func testPrivacyDetection(settings: SettingsSnapshot) async throws(AppError) -> String {
+        throw .engine(.notConfigured(.openAICompatible))
+    }
     func downloadPaddleModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
     func downloadPaddleServerModels(settings: SettingsSnapshot, onProgress: @escaping @Sendable (PaddleDownloadState) -> Void) async throws(AppError) {}
 }

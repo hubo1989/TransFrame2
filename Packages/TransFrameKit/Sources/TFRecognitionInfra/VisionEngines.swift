@@ -231,13 +231,65 @@ public struct VisionCodeDetector: CodeDetecting {
     }
 }
 
-// MARK: - Privacy guard detector (ADR-0010 §4): Vision OCR + local rules, nothing leaves the device
+// MARK: - On-device face detection (L2 privacy guard / smart mosaic)
+
+enum VisionFaceDetector {
+    static func faces(in image: CGImage) async throws(AppError) -> [SensitiveFinding] {
+        let width = Double(image.width), height = Double(image.height)
+        do {
+            let observations: [VNFaceObservation] = try await VisionOCR.withRetry {
+                let request = VNDetectFaceRectanglesRequest()
+                return try await withTaskCancellationHandler {
+                    try Task.checkCancellation()
+                    try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+                    try Task.checkCancellation()
+                    return request.results ?? []
+                } onCancel: {
+                    request.cancel()
+                }
+            }
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            return observations.compactMap { observation in
+                let raw = VisionGeometry.frameRect(observation.boundingBox, width: width, height: height).raw
+                let padX = max(raw.width * 0.08, 4)
+                let padY = max(raw.height * 0.10, 4)
+                let padded = raw.insetBy(dx: -padX, dy: -padY).integral.intersection(bounds)
+                guard !padded.isNull, padded.width >= 1, padded.height >= 1 else { return nil }
+                return SensitiveFinding(category: .face, box: FrameRect(padded), confidence: Double(observation.confidence))
+            }
+        } catch is CancellationError {
+            throw .cancelled
+        } catch {
+            if Task.isCancelled { throw .cancelled }
+            throw .recognition(.imageUnreadable)
+        }
+    }
+}
+
+// MARK: - Privacy guard detector (ADR-0010 §4): Vision OCR + local rules + optional face detection
 
 public struct LocalSensitiveContentDetector: SensitiveContentDetecting {
     private let preparation: VisionTextPreparation
     public init(preparation: VisionTextPreparation = VisionTextPreparation()) { self.preparation = preparation }
 
     public func detect(in image: PixelImage) async throws(AppError) -> [SensitiveFinding] {
+        try await detectText(in: image)
+    }
+
+    public func detect(in image: PixelImage, options: SensitiveDetectionOptions) async throws(AppError) -> [SensitiveFinding] {
+        guard !options.categories.isEmpty else { return [] }
+        var findings: [SensitiveFinding] = []
+        let needsText = options.categories.contains { $0 != .face }
+        if needsText {
+            findings += try await detectText(in: image)
+        }
+        if options.includeFaces {
+            findings += try await VisionFaceDetector.faces(in: image.cgImage)
+        }
+        return findings
+    }
+
+    private func detectText(in image: PixelImage) async throws(AppError) -> [SensitiveFinding] {
         let lines = try await preparation.recognize { () throws(AppError) in
             try await VisionOCR.lines(in: image.cgImage, hints: [], detectSensitive: true)
         }
