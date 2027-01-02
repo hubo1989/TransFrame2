@@ -2,9 +2,11 @@
 
 All notable changes to TransFrame 2.
 
-## Unreleased
+## 0.001.003 — 2027-01-02
 
 - Relaunch immediately when clicking Restart after downloading an update (in both Settings → General → Updates and the status bar menu) instead of showing a second confirmation dialog.
+- Unify and refine the layout across all 10 Settings pages: consistent 300 pt control column with left-aligned fields, split local loopback port and path rows, separate PaddleOCR and Markdown export sections, aligned sliders and shortcut conflict hints, and a larger default window (`820×640`).
+- Replace all model ID inputs (translation engines, vision analysis providers, and privacy enhanced-detection override) with a unified searchable dropdown selector supporting multi-token filtering, custom model ID entry directly from the search text, suggested fallback presets, on-demand model fetching, and automatic cache invalidation when endpoints or API keys change.
 
 ## 0.001.002 — 2027-01-01
 
