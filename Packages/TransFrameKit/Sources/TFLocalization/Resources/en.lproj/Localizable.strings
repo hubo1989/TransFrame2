@@ -147,9 +147,16 @@
 "engines.modeCompare" = "Compare";
 "engines.modeOrdered" = "Fallback Chain";
 "engines.model" = "Model";
+"engines.modelSearchPlaceholder" = "Search or enter custom model ID…";
+"engines.modelUseCustom" = "Use custom model “%@”";
+"engines.modelUseDefault" = "Use default (%@)";
 "engines.modelsChoose" = "Choose Model";
 "engines.modelsEmpty" = "The endpoint returned no models.";
 "engines.modelsLoaded" = "%d models";
+"engines.modelsLoading" = "Loading models…";
+"engines.modelsNoMatch" = "No matching models";
+"engines.modelsSuggested" = "Suggested models";
+"engines.modelsTypeOrFetch" = "Type a custom model ID above or fetch from endpoint.";
 "engines.moveDown" = "Move Down";
 "engines.moveUp" = "Move Up";
 "engines.ocrEngine" = "Recognize Text engine";

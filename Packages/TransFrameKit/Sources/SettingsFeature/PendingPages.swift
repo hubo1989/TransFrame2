@@ -17,6 +17,7 @@ public final class EnginesModel {
     var unreadableSecrets: Set<CredentialRef> = []
     @ObservationIgnored private var requestedSecrets: Set<CredentialRef> = []
     var analysisModels: [AnalysisProvider: [String]] = [:]
+    var fetchingAnalysisModels: Set<AnalysisProvider> = []
     var models: [EngineID: [String]] = [:]
     var fetchingModels: Set<EngineID> = []
     var speedResults: [EngineID: [ModelSpeedResult]] = [:]
@@ -155,7 +156,24 @@ public final class EnginesModel {
         if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, unreadableSecrets.contains(ref) || secrets[ref] == nil { return }
         let credentials = deps.credentials, errors = deps.errors
         Task {
-            do { try await credentials.store(value, for: ref); await refreshHealth(force: true) } catch { errors.present(error, near: nil) }
+            do {
+                try await credentials.store(value, for: ref)
+                clearEmptyModelCache(for: ref)
+                await refreshHealth(force: true)
+            } catch {
+                errors.present(error, near: nil)
+            }
+        }
+    }
+
+    private func clearEmptyModelCache(for ref: CredentialRef) {
+        for id in models.keys where ref == .engine(id) && models[id]?.isEmpty == true {
+            models[id] = nil
+            testResult["models-" + id.raw] = nil
+        }
+        for provider in analysisModels.keys where ref == .analysis(provider) && analysisModels[provider]?.isEmpty == true {
+            analysisModels[provider] = nil
+            testResult["analysisModels-" + provider.rawValue] = nil
         }
     }
 
@@ -179,13 +197,45 @@ public final class EnginesModel {
 
     func config(_ id: EngineID) -> EngineConfig { settings.engines.config(for: id) }
 
+    static func suggestedModels(for id: EngineID, config: EngineConfig) -> [String] {
+        switch id {
+        case .openAICompatible:
+            if config.preset == .ollama { return ["qwen2.5", "llama3.2", "gemma3"] }
+            if config.preset == .openAI || config.host?.lowercased() == "api.openai.com" {
+                return ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"]
+            }
+            return []
+        case .claude:
+            return ["claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1"]
+        case .gemini:
+            return ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite"]
+        default:
+            return []
+        }
+    }
+
+    static func suggestedAnalysisModels(for provider: AnalysisProvider) -> [String] {
+        switch provider {
+        case .openAI: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"]
+        case .claude: ["claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1"]
+        case .gemini: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite"]
+        case .local: ["qwen2.5vl", "llama3.2-vision", "gemma3"]
+        default: []
+        }
+    }
+
     func update(_ id: EngineID, _ body: (inout EngineConfig) -> Void) {
+        let previousEndpoint = config(id).endpoint
         if let index = settings.engines.compatibleInstances.firstIndex(where: { $0.engineID == id }) {
             body(&settings.engines.compatibleInstances[index].config)
         } else {
             var config = config(id)
             body(&config)
             settings.engines.builtins[id] = config
+        }
+        if config(id).endpoint != previousEndpoint {
+            models[id] = nil
+            testResult["models-" + id.raw] = nil
         }
     }
 
@@ -229,6 +279,19 @@ public final class EnginesModel {
         Task { try? await credentials.remove(.engine(engineID)) }
     }
 
+    func fetchModelsIfNeeded(_ id: EngineID) {
+        let config = config(id)
+        let endpoint = config.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard models[id] == nil, !fetchingModels.contains(id), !endpoint.isEmpty else { return }
+        if EngineLocality.classify(host: config.host) != .onDevice,
+           let stored = secrets[.engine(id)],
+           stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !unreadableSecrets.contains(.engine(id)) {
+            return
+        }
+        fetchModels(id, endpoint: config.endpoint, credential: .engine(id))
+    }
+
     /// Loads the free `/models` list; the outcome is shown next to the field (count, empty, or the error).
     func fetchModels(_ id: EngineID, endpoint: String, credential: CredentialRef?) {
         guard let catalog = deps.catalog, !fetchingModels.contains(id) else { return }
@@ -239,9 +302,11 @@ public final class EnginesModel {
             defer { fetchingModels.remove(id) }
             do {
                 let names = try await catalog.models(for: id, endpoint: endpoint, credential: credential)
+                guard config(id).endpoint == endpoint else { return }
                 models[id] = names
                 testResult[key] = names.isEmpty ? l10n[.enginesModelsEmpty] : l10n.string(.enginesModelsLoaded, names.count)
             } catch {
+                guard config(id).endpoint == endpoint else { return }
                 models[id] = []
                 testResult[key] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
             }
@@ -308,29 +373,51 @@ public final class EnginesModel {
         return true
     }
 
+    func fetchAnalysisModelsIfNeeded(_ provider: AnalysisProvider) {
+        guard analysisModels[provider] == nil,
+              !fetchingAnalysisModels.contains(provider),
+              let config = settings.recognition.config(for: provider) else { return }
+        let endpoint = config.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !endpoint.isEmpty else { return }
+        if provider == .local {
+            guard LocalLoopbackEndpoint.validatedURLString(config.endpoint) != nil else { return }
+        } else if config.locality != .onDevice,
+                  let stored = secrets[config.credential],
+                  stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !unreadableSecrets.contains(config.credential) {
+            return
+        }
+        fetchAnalysisModels(provider)
+    }
+
     func fetchAnalysisModels(_ provider: AnalysisProvider) {
-        guard let catalog = deps.catalog, let config = settings.recognition.config(for: provider) else { return }
+        guard let catalog = deps.catalog,
+              !fetchingAnalysisModels.contains(provider),
+              let config = settings.recognition.config(for: provider) else { return }
         let key = "analysisModels-" + provider.rawValue
         let endpoint: String
         if provider == .local {
             guard let normalized = LocalLoopbackEndpoint.validatedURLString(config.endpoint) else {
-                testResult[key] = l10n[.enginesLocalLoopbackInvalid]
+                testResult[key] = "✗ " + l10n[.enginesLocalLoopbackInvalid]
                 return
             }
             endpoint = normalized
         } else {
             endpoint = config.endpoint
         }
-        testResult[key] = l10n[.enginesTesting]
+        fetchingAnalysisModels.insert(provider)
+        testResult[key] = nil
         Task {
+            defer { fetchingAnalysisModels.remove(provider) }
             do {
                 let models = try await catalog.models(for: provider.engineID, endpoint: endpoint, credential: config.credential)
                 guard settings.recognition.config(for: provider)?.endpoint == config.endpoint else { return }
                 analysisModels[provider] = models
-                testResult[key] = models.isEmpty ? l10n[.errorEngineInvalidResponseTitle] : nil
+                testResult[key] = models.isEmpty ? l10n[.enginesModelsEmpty] : nil
             } catch {
                 guard settings.recognition.config(for: provider)?.endpoint == config.endpoint else { return }
-                testResult[key] = LocalizedErrorText(AppError.from(error), localizer: l10n).title
+                analysisModels[provider] = []
+                testResult[key] = "✗ " + LocalizedErrorText(AppError.from(error), localizer: l10n).title
             }
         }
     }

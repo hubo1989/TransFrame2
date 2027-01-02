@@ -4,6 +4,7 @@ import TFDomain
 import TFLocalization
 
 /// Shared editor for a language-model analysis provider (OpenAI, Claude, Gemini, local loopback).
+/// Emits direct grouped-form rows so macOS `Form(.grouped)` applies uniform dividers and spacing.
 struct AnalysisProviderEditorBody: View {
     @Bindable var model: EnginesModel
     let provider: AnalysisProvider
@@ -13,62 +14,59 @@ struct AnalysisProviderEditorBody: View {
 
     var body: some View {
         if let config = model.settings.recognition.config(for: provider) {
-            VStack(alignment: .leading, spacing: DS.Space.s2) {
-                if provider == .local {
-                    LocalLoopbackEndpointField(model: model)
-                } else {
-                    TextField(
-                        l10n[.enginesEndpoint],
-                        text: Binding(get: { config.endpoint }, set: { value in model.updateAnalysis(provider) { $0.endpoint = value } })
+            if provider == .local {
+                LocalLoopbackEndpointField(model: model)
+            } else {
+                SettingsTextFieldRow(
+                    l10n[.enginesEndpoint],
+                    text: Binding(
+                        get: { config.endpoint },
+                        set: { value in model.updateAnalysis(provider) { $0.endpoint = value } }
+                    ),
+                    monospaced: true
+                )
+            }
+            if showsModelField {
+                SettingsModelPickerRow(
+                    config: ModelPickerConfig(
+                        title: l10n[.enginesModel],
+                        selection: config.model,
+                        remoteModels: model.analysisModels[provider],
+                        suggestedModels: EnginesModel.suggestedAnalysisModels(for: provider),
+                        defaultModel: nil,
+                        isLoading: model.fetchingAnalysisModels.contains(provider),
+                        statusMessage: model.testResult["analysisModels-" + provider.rawValue]
+                    ),
+                    onSelect: { value in model.updateAnalysis(provider) { $0.model = value } },
+                    onOpen: { model.fetchAnalysisModelsIfNeeded(provider) },
+                    onRefresh: { model.fetchAnalysisModels(provider) }
+                )
+            }
+            if provider == .openAI || provider == .local {
+                Picker(
+                    l10n[.enginesApiMode],
+                    selection: Binding(
+                        get: { config.apiMode },
+                        set: { value in model.updateAnalysis(provider) { $0.apiMode = value } }
                     )
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typography.mono)
+                ) {
+                    Text(verbatim: "Chat Completions").tag(OpenAIAPIMode.chat)
+                    Text(verbatim: "Responses").tag(OpenAIAPIMode.responses)
                 }
-                if showsModelField {
-                    TextField(
-                        l10n[.enginesModel],
-                        text: Binding(get: { config.model }, set: { value in model.updateAnalysis(provider) { $0.model = value } })
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typography.mono)
-                    HStack {
-                        Button(l10n[.enginesFetchModels]) { model.fetchAnalysisModels(provider) }
-                        if let names = model.analysisModels[provider], !names.isEmpty {
-                            Menu(l10n[.enginesModel]) {
-                                ForEach(names, id: \.self) { name in Button(name) { model.updateAnalysis(provider) { $0.model = name } } }
-                            }
-                        }
-                        if let message = model.testResult["analysisModels-" + provider.rawValue] {
-                            Text(message).font(DS.Typography.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                if provider == .openAI || provider == .local {
-                    Picker(
-                        l10n[.enginesApiMode],
-                        selection: Binding(get: { config.apiMode }, set: { value in model.updateAnalysis(provider) { $0.apiMode = value } })
-                    ) {
-                        Text(verbatim: "Chat Completions").tag(OpenAIAPIMode.chat)
-                        Text(verbatim: "Responses").tag(OpenAIAPIMode.responses)
-                    }
-                }
-                HStack {
-                    SecretField(
-                        l10n[.enginesApiKey],
-                        text: model.secretBinding(config.credential),
-                        showLabel: l10n[.actionShow],
-                        hideLabel: l10n[.actionHide]
-                    )
-                    Button(l10n[.actionSave]) { model.saveSecret(config.credential) }
-                }
-                .task(id: config.credential) { model.loadSecret(config.credential) }
-                if showsTestButton {
-                    HStack {
-                        Button(l10n[.enginesTest]) { model.testAnalysis(provider) }
-                        if let result = model.testResult["analysis-" + provider.rawValue] {
-                            Text(result).font(DS.Typography.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                    }
+            }
+            SettingsSecretRow(
+                title: l10n[.enginesApiKey],
+                text: model.secretBinding(config.credential),
+                showLabel: l10n[.actionShow],
+                hideLabel: l10n[.actionHide],
+                saveLabel: l10n[.actionSave]
+            ) {
+                model.saveSecret(config.credential)
+            }
+            .task(id: config.credential) { model.loadSecret(config.credential) }
+            if showsTestButton {
+                SettingsActionRow(status: model.testResult["analysis-" + provider.rawValue]) {
+                    Button(l10n[.enginesTest]) { model.testAnalysis(provider) }
                 }
             }
         }
@@ -85,8 +83,11 @@ struct AnalysisProviderCard: View {
     var body: some View {
         let modelName = model.settings.recognition.config(for: provider)?.model ?? ""
         DisclosureGroup(isExpanded: $expanded) {
-            AnalysisProviderEditorBody(model: model, provider: provider)
-                .padding(.vertical, DS.Space.s1)
+            VStack(alignment: .leading, spacing: DS.Space.s3) {
+                AnalysisProviderEditorBody(model: model, provider: provider)
+            }
+            .padding(.top, DS.Space.s2)
+            .padding(.bottom, DS.Space.s1)
         } label: {
             HStack {
                 Text(l10n.string(rawKey: "analysis.\(provider.rawValue)"))

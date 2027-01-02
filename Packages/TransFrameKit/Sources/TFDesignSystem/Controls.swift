@@ -45,7 +45,7 @@ public struct ShortcutRecorder: View {
             Button(action: onStart) {
                 Text(isRecording ? prompt : current)
                     .font(isRecording ? DS.Typography.secondary : DS.Typography.mono)
-                    .frame(minWidth: 120)
+                    .frame(minWidth: DS.Size.settingsShortcutMinWidth)
             }
             .buttonStyle(.bordered)
             .tint(isRecording ? .accentColor : nil)

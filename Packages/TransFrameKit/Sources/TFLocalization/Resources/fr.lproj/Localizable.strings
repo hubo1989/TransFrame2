@@ -147,9 +147,16 @@
 "engines.modeCompare" = "Comparer";
 "engines.modeOrdered" = "Chaîne de repli";
 "engines.model" = "Modèle";
+"engines.modelSearchPlaceholder" = "Rechercher ou saisir un ID de modèle…";
+"engines.modelUseCustom" = "Utiliser le modèle personnalisé « %@ »";
+"engines.modelUseDefault" = "Utiliser par défaut (%@)";
 "engines.modelsChoose" = "Choisir un modèle";
 "engines.modelsEmpty" = "Le point de terminaison n’a renvoyé aucun modèle.";
 "engines.modelsLoaded" = "%d modèles";
+"engines.modelsLoading" = "Chargement des modèles…";
+"engines.modelsNoMatch" = "Aucun modèle correspondant";
+"engines.modelsSuggested" = "Modèles suggérés";
+"engines.modelsTypeOrFetch" = "Saisissez un ID de modèle ci-dessus ou récupérez la liste depuis le point de terminaison.";
 "engines.moveDown" = "Descendre";
 "engines.moveUp" = "Monter";
 "engines.ocrEngine" = "Moteur pour « Reconnaître le texte »";

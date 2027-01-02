@@ -147,9 +147,16 @@
 "engines.modeCompare" = "Comparar";
 "engines.modeOrdered" = "Cadeia de fallback";
 "engines.model" = "Modelo";
+"engines.modelSearchPlaceholder" = "Buscar ou inserir ID de modelo…";
+"engines.modelUseCustom" = "Usar modelo personalizado “%@”";
+"engines.modelUseDefault" = "Usar padrão (%@)";
 "engines.modelsChoose" = "Escolher modelo";
 "engines.modelsEmpty" = "O endpoint não retornou modelos.";
 "engines.modelsLoaded" = "%d modelos";
+"engines.modelsLoading" = "Carregando modelos…";
+"engines.modelsNoMatch" = "Nenhum modelo encontrado";
+"engines.modelsSuggested" = "Modelos sugeridos";
+"engines.modelsTypeOrFetch" = "Digite um ID de modelo acima ou busque no endpoint.";
 "engines.moveDown" = "Mover para baixo";
 "engines.moveUp" = "Mover para cima";
 "engines.ocrEngine" = "Mecanismo para “Reconhecer texto”";

@@ -147,9 +147,16 @@
 "engines.modeCompare" = "Сравнение";
 "engines.modeOrdered" = "Цепочка резерва";
 "engines.model" = "Модель";
+"engines.modelSearchPlaceholder" = "Поиск или ввод ID модели…";
+"engines.modelUseCustom" = "Использовать модель «%@»";
+"engines.modelUseDefault" = "По умолчанию (%@)";
 "engines.modelsChoose" = "Выбрать модель";
 "engines.modelsEmpty" = "Конечная точка не вернула моделей.";
 "engines.modelsLoaded" = "Моделей: %d";
+"engines.modelsLoading" = "Загрузка моделей…";
+"engines.modelsNoMatch" = "Подходящие модели не найдены";
+"engines.modelsSuggested" = "Рекомендуемые модели";
+"engines.modelsTypeOrFetch" = "Введите ID модели выше или загрузите список с эндпоинта.";
 "engines.moveDown" = "Переместить вниз";
 "engines.moveUp" = "Переместить вверх";
 "engines.ocrEngine" = "Движок для «Распознать текст»";
