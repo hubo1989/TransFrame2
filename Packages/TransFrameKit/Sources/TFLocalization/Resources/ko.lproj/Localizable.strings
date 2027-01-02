@@ -147,9 +147,16 @@
 "engines.modeCompare" = "비교";
 "engines.modeOrdered" = "순차 대체";
 "engines.model" = "모델";
+"engines.modelSearchPlaceholder" = "모델 ID 검색 또는 직접 입력…";
+"engines.modelUseCustom" = "사용자 지정 모델 “%@” 사용";
+"engines.modelUseDefault" = "기본값 사용 (%@)";
 "engines.modelsChoose" = "모델 선택";
 "engines.modelsEmpty" = "엔드포인트에서 모델을 반환하지 않았습니다.";
 "engines.modelsLoaded" = "모델 %d개";
+"engines.modelsLoading" = "모델 목록 불러오는 중…";
+"engines.modelsNoMatch" = "일치하는 모델이 없습니다";
+"engines.modelsSuggested" = "추천 모델";
+"engines.modelsTypeOrFetch" = "위에서 모델 ID를 입력하거나 새로고침하여 엔드포인트에서 가져오세요.";
 "engines.moveDown" = "아래로 이동";
 "engines.moveUp" = "위로 이동";
 "engines.ocrEngine" = "텍스트 인식 엔진";

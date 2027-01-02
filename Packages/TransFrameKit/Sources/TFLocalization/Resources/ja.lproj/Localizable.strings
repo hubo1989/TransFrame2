@@ -147,9 +147,16 @@
 "engines.modeCompare" = "比較";
 "engines.modeOrdered" = "フォールバック順";
 "engines.model" = "モデル";
+"engines.modelSearchPlaceholder" = "モデル ID を検索または入力…";
+"engines.modelUseCustom" = "カスタムモデル「%@」を使用";
+"engines.modelUseDefault" = "デフォルトを使用（%@）";
 "engines.modelsChoose" = "モデルを選択";
 "engines.modelsEmpty" = "エンドポイントからモデルが返されませんでした。";
 "engines.modelsLoaded" = "%d 個のモデル";
+"engines.modelsLoading" = "モデル一覧を取得中…";
+"engines.modelsNoMatch" = "一致するモデルがありません";
+"engines.modelsSuggested" = "よく使うモデル";
+"engines.modelsTypeOrFetch" = "上にモデル ID を入力するか、更新してエンドポイントから取得してください。";
 "engines.moveDown" = "下に移動";
 "engines.moveUp" = "上に移動";
 "engines.ocrEngine" = "「テキスト認識」エンジン";

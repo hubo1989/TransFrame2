@@ -25,30 +25,47 @@ struct LocalLoopbackEndpointField: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Space.s1) {
-            HStack(spacing: DS.Space.s1) {
-                Text(verbatim: "http://127.0.0.1:")
-                    .font(DS.Typography.mono)
-                    .foregroundStyle(.secondary)
-                TextField(l10n[.enginesLocalPort], text: $portText)
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typography.mono)
-                    .frame(width: 78)
-                    .onChange(of: portText) { _, _ in applyIfValid() }
-                TextField(l10n[.enginesLocalPath], text: $pathText)
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typography.mono)
-                    .onChange(of: pathText) { _, _ in applyIfValid() }
+        Group {
+            LabeledContent(l10n[.enginesLocalPort]) {
+                HStack(spacing: DS.Space.s1) {
+                    Text(verbatim: "http://127.0.0.1:")
+                        .font(DS.Typography.mono)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                    TextField(l10n[.enginesLocalPort], text: $portText, prompt: Text(verbatim: "11434"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .font(DS.Typography.mono)
+                        .multilineTextAlignment(.leading)
+                        .accessibilityLabel(l10n[.enginesLocalPort])
+                        .frame(maxWidth: .infinity)
+                        .onChange(of: portText) { _, _ in applyIfValid() }
+                }
+                .frame(width: DS.Size.settingsField, alignment: .trailing)
             }
-            if isValid, let previewURL {
-                Text(verbatim: previewURL).font(DS.Typography.monoCaption).foregroundStyle(.secondary)
-                Text(l10n[.enginesLocalLoopbackNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
-            } else {
-                Text(l10n[.enginesLocalLoopbackInvalid]).font(DS.Typography.caption).foregroundStyle(.secondary)
+            .onAppear { syncFromSettings(force: true) }
+            .onChange(of: storedEndpoint) { _, _ in syncFromSettings(force: false) }
+
+            SettingsFieldWithNoteRow {
+                SettingsTextFieldRow(l10n[.enginesLocalPath], text: $pathText, monospaced: true, prompt: "/v1")
+                    .onChange(of: pathText) { _, _ in applyIfValid() }
+            } note: {
+                if isValid, let previewURL {
+                    VStack(alignment: .leading, spacing: DS.Space.s1 / 2) {
+                        Text(verbatim: previewURL)
+                            .font(DS.Typography.monoCaption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Text(l10n[.enginesLocalLoopbackNote])
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    StatusDot(.error, label: l10n[.enginesLocalLoopbackInvalid])
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
-        .onAppear { syncFromSettings(force: true) }
-        .onChange(of: storedEndpoint) { _, _ in syncFromSettings(force: false) }
     }
 
     private func syncFromSettings(force: Bool) {
@@ -97,7 +114,10 @@ private struct PrivacyGuardSection: View {
         let current = model.settings
         Section {
             Toggle(l10n[.privacyGuardEnabled], isOn: s.privacy.guardEnabled)
-            Text(l10n[.privacyGuardNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
+        } footer: {
+            Text(l10n[.privacyGuardNote])
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
         }
         Section(l10n[.privacyCategories]) {
             ForEach(SensitiveCategory.allCases, id: \.self) { category in
@@ -112,10 +132,14 @@ private struct PrivacyGuardSection: View {
                     }
                 ))
             }
+        }
+        Section {
             LabeledSlider(
                 title: l10n[.privacyThreshold],
                 value: Binding(get: { current.privacy.confidenceThreshold * 100 }, set: { current.privacy.confidenceThreshold = $0 / 100 }),
-                range: 50...99, step: 1)
+                range: 50...99,
+                step: 1
+            )
             Toggle(l10n[.privacyLocalNetwork], isOn: s.privacy.guardLocalNetwork)
             Toggle(l10n[.privacySendContext], isOn: s.privacy.sendContext)
         }
@@ -131,7 +155,7 @@ private struct SmartMosaicSection: View {
     var body: some View {
         let s = model.bindings
         let current = model.settings
-        Section(l10n[.privacySmartMosaicSection]) {
+        Section {
             DisclosureGroup(isExpanded: $categoriesExpanded) {
                 ForEach(SensitiveCategory.allCases, id: \.self) { category in
                     Toggle(l10n.string(rawKey: "sensitive.\(category.rawValue)"), isOn: Binding(
@@ -145,10 +169,14 @@ private struct SmartMosaicSection: View {
                         }
                     ))
                 }
-                Button(l10n[.privacySmartMosaicSelectAll]) {
-                    current.privacy.smartMosaicCategories = SensitiveCategory.defaultSmartMosaic
+                HStack {
+                    Spacer()
+                    Button(l10n[.privacySmartMosaicSelectAll]) {
+                        current.privacy.smartMosaicCategories = SensitiveCategory.defaultSmartMosaic
+                    }
+                    .controlSize(.small)
+                    .disabled(current.privacy.smartMosaicCategories == SensitiveCategory.defaultSmartMosaic)
                 }
-                .disabled(current.privacy.smartMosaicCategories == SensitiveCategory.defaultSmartMosaic)
             } label: {
                 HStack {
                     Text(l10n[.privacySmartMosaicCategories])
@@ -165,6 +193,14 @@ private struct SmartMosaicSection: View {
             Toggle(l10n[.privacyCloudDetection], isOn: s.privacy.cloudEnhancedDetection)
             if current.privacy.cloudEnhancedDetection {
                 PrivacyModelConfigRows(model: model, engines: engines)
+            }
+        } header: {
+            Text(l10n[.privacySmartMosaicSection])
+        } footer: {
+            if current.privacy.cloudEnhancedDetection {
+                Text(l10n[.privacyModelReuseNote])
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -191,79 +227,74 @@ private struct PrivacyModelConfigRows: View {
         .task(id: resolved?.credential) {
             if let credential = resolved?.credential { engines.loadSecret(credential) }
         }
-        Text(l10n[.privacyModelReuseNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
         if let resolved {
-            if resolved.provider == .local {
-                LocalLoopbackEndpointField(model: engines)
-            }
-            if !resolved.isEndpointValid {
-                Label(l10n[.privacyModelEndpointInvalid], systemImage: "exclamationmark.triangle")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(l10n.string(.privacyModelActive, resolved.model, localityLabel(resolved.locality)))
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if resolved.provider != .local {
-                DisclosureGroup(l10n[.privacyModelConnection], isExpanded: $connectionExpanded) {
-                    AnalysisProviderEditorBody(model: engines, provider: resolved.provider, showsModelField: false, showsTestButton: false)
-                        .padding(.vertical, DS.Space.s1)
-                }
-                .onAppear { syncConnectionExpansion(for: resolved) }
-                .onChange(of: resolved.provider) { _, _ in syncConnectionExpansion(for: resolved) }
-                .onChange(of: resolved.isEndpointValid) { _, _ in syncConnectionExpansion(for: resolved) }
-                .onChange(of: engines.isPrivacyCredentialMissing(for: resolved)) { _, missing in
-                    if missing { connectionExpanded = true }
-                }
-            }
-            HStack {
-                TextField(l10n[.privacyModelOverride], text: s.privacy.enhancedDetectionModelOverride)
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typography.mono)
-                IconButton(l10n[.enginesFetchModelsAction], systemImage: "arrow.clockwise") {
-                    engines.fetchAnalysisModels(resolved.provider)
-                }
-                if let names = engines.analysisModels[resolved.provider], !names.isEmpty {
-                    Menu(l10n[.enginesModelsChoose]) {
-                        ForEach(names, id: \.self) { name in
-                            Button(name) { model.settings.privacy.enhancedDetectionModelOverride = name }
-                        }
-                    }
-                    .fixedSize()
-                }
-                if !model.settings.privacy.enhancedDetectionModelOverride.isEmpty {
-                    Button(l10n[.privacyModelOverrideClear]) {
-                        model.settings.privacy.enhancedDetectionModelOverride = ""
-                    }
-                }
-            }
-            if let message = engines.testResult["analysisModels-" + resolved.provider.rawValue] {
-                Text(message).font(DS.Typography.caption).foregroundStyle(.secondary)
-            }
-            if engines.isPrivacyCredentialMissing(for: resolved) {
-                HStack {
-                    Label(l10n[.privacyModelMissingKey], systemImage: "key")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button(l10n[.actionOpenSettings]) { model.deps.router.route(.openSettings(.engines)) }
-                }
-            }
-            HStack {
-                Button(l10n[.privacyTestDetection]) { engines.testPrivacyDetection() }
-                if let result = engines.testResult["privacyDetection"] {
-                    Text(result).font(DS.Typography.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
-            }
+            resolvedRows(for: resolved)
         } else {
-            HStack {
-                Label(l10n[.privacyModelFollowUnavailable], systemImage: "exclamationmark.triangle")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(.secondary)
+            HStack(spacing: DS.Space.s2) {
+                StatusDot(.warn, label: l10n[.privacyModelFollowUnavailable])
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(l10n[.actionOpenSettings]) { model.deps.router.route(.openSettings(.engines)) }
+                    .fixedSize()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func resolvedRows(for resolved: ResolvedPrivacyModel) -> some View {
+        if resolved.provider == .local {
+            LocalLoopbackEndpointField(model: engines)
+        }
+        if !resolved.isEndpointValid {
+            StatusDot(.error, label: l10n[.privacyModelEndpointInvalid])
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            StatusDot(
+                engines.isPrivacyCredentialMissing(for: resolved) ? .warn : .ok,
+                label: l10n.string(.privacyModelActive, resolved.model, localityLabel(resolved.locality))
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        if resolved.provider != .local {
+            DisclosureGroup(l10n[.privacyModelConnection], isExpanded: $connectionExpanded) {
+                VStack(alignment: .leading, spacing: DS.Space.s3) {
+                    AnalysisProviderEditorBody(model: engines, provider: resolved.provider, showsModelField: false, showsTestButton: false)
+                }
+                .padding(.top, DS.Space.s2)
+                .padding(.bottom, DS.Space.s1)
+            }
+            .onAppear { syncConnectionExpansion(for: resolved) }
+            .onChange(of: resolved.provider) { _, _ in syncConnectionExpansion(for: resolved) }
+            .onChange(of: resolved.isEndpointValid) { _, _ in syncConnectionExpansion(for: resolved) }
+            .onChange(of: engines.isPrivacyCredentialMissing(for: resolved)) { _, missing in
+                if missing { connectionExpanded = true }
+            }
+        }
+        SettingsModelPickerRow(
+            config: ModelPickerConfig(
+                title: l10n[.privacyModelOverride],
+                selection: model.settings.privacy.enhancedDetectionModelOverride,
+                remoteModels: engines.analysisModels[resolved.provider],
+                suggestedModels: EnginesModel.suggestedAnalysisModels(for: resolved.provider),
+                defaultModel: model.settings.recognition.config(for: resolved.provider)?.model ?? "",
+                isLoading: engines.fetchingAnalysisModels.contains(resolved.provider),
+                statusMessage: engines.testResult["analysisModels-" + resolved.provider.rawValue]
+            ),
+            onSelect: { model.settings.privacy.enhancedDetectionModelOverride = $0 },
+            onOpen: { engines.fetchAnalysisModelsIfNeeded(resolved.provider) },
+            onRefresh: { engines.fetchAnalysisModels(resolved.provider) }
+        )
+        if engines.isPrivacyCredentialMissing(for: resolved) {
+            HStack(spacing: DS.Space.s2) {
+                StatusDot(.warn, label: l10n[.privacyModelMissingKey])
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(l10n[.actionOpenSettings]) { model.deps.router.route(.openSettings(.engines)) }
+                    .fixedSize()
+            }
+        }
+        SettingsActionRow(status: engines.testResult["privacyDetection"]) {
+            Button(l10n[.privacyTestDetection]) { engines.testPrivacyDetection() }
         }
     }
 

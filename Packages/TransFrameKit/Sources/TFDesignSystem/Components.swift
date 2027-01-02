@@ -175,7 +175,10 @@ public struct SecretField: View {
                 }
             }
             .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
             .font(DS.Typography.mono)
+            .accessibilityLabel(title)
+            .frame(maxWidth: .infinity)
             IconButton(isRevealed ? hideLabel : showLabel, systemImage: isRevealed ? "eye.slash" : "eye") {
                 isRevealed.toggle()
             }

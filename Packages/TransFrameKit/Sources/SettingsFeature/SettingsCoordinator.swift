@@ -86,8 +86,8 @@ public final class SettingsCoordinator: NSObject, SettingsCoordinating, NSWindow
         if let section { model.requestScroll(to: section) }
         let root = SettingsRootView(model: model).localized(dependencies.localizer)
         let window = WindowFactory.makeWindow(
-            title: dependencies.localizer[.settingsTitle], content: root, size: NSSize(width: 760, height: 560),
-            minSize: NSSize(width: 680, height: 460), autosaveName: "TF2.SettingsWindow"
+            title: dependencies.localizer[.settingsTitle], content: root, size: NSSize(width: 820, height: 640),
+            minSize: NSSize(width: 760, height: 500), autosaveName: "TF2.SettingsWindow"
         )
         window.delegate = self
         window.toolbarStyle = .unified

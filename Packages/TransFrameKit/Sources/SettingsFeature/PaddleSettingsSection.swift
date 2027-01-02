@@ -12,43 +12,57 @@ struct PaddleSettingsSection: View {
         let s = model.bindings
         let current = model.settings.snapshot
         if let paddle = model.paddle {
-            LabeledContent(l10n[.enginesPaddleStatus]) {
-                statusView(for: paddle)
-            }
-            .task(id: current.recognition.paddle) { await model.refreshPaddleStatus() }
-            Picker(l10n[.enginesPaddleMode], selection: s.recognition.paddle.mode) {
-                Text(l10n[.enginesPaddleFast]).tag(PaddleMode.fast)
-                Text(l10n[.enginesPaddleAccurate]).tag(PaddleMode.accurate)
-            }
-            HStack(spacing: DS.Space.s2) {
-                TextField(
+            Section(l10n[.enginesPaddleStatus]) {
+                LabeledContent(l10n[.enginesPaddleStatus]) {
+                    statusView(for: paddle)
+                }
+                .task(id: current.recognition.paddle) { await model.refreshPaddleStatus() }
+                Picker(l10n[.enginesPaddleMode], selection: s.recognition.paddle.mode) {
+                    Text(l10n[.enginesPaddleFast]).tag(PaddleMode.fast)
+                    Text(l10n[.enginesPaddleAccurate]).tag(PaddleMode.accurate)
+                }
+                SettingsTextFieldRow(
                     l10n[.enginesPaddleModels],
                     text: Binding(
                         get: { current.recognition.paddle.modelDirectory ?? "" },
-                        set: { model.settings.recognition.paddle.modelDirectory = $0.isEmpty ? nil : $0 })
-                )
-                .textFieldStyle(.roundedBorder)
-                Button(l10n[.enginesPaddleBrowse]) { model.choosePaddleModelDirectory() }
-                if let directory = current.recognition.paddle.modelDirectory, !directory.isEmpty {
-                    IconButton(l10n[.enginesPaddleResetDirectory], systemImage: "arrow.counterclockwise") {
-                        model.resetPaddleModelDirectory()
+                        set: { model.settings.recognition.paddle.modelDirectory = $0.isEmpty ? nil : $0 }
+                    ),
+                    monospaced: true
+                ) {
+                    Button(l10n[.enginesPaddleBrowse]) { model.choosePaddleModelDirectory() }
+                        .fixedSize()
+                    if let directory = current.recognition.paddle.modelDirectory, !directory.isEmpty {
+                        IconButton(l10n[.enginesPaddleResetDirectory], systemImage: "arrow.counterclockwise") {
+                            model.resetPaddleModelDirectory()
+                        }
                     }
                 }
+                SettingsTextFieldRow(
+                    l10n[.enginesPaddleCloud],
+                    text: s.recognition.paddle.cloudEndpoint,
+                    monospaced: true
+                )
+                SettingsSecretRow(
+                    title: l10n[.enginesApiKey],
+                    text: model.secretBinding(current.recognition.paddle.cloudCredential),
+                    showLabel: l10n[.actionShow],
+                    hideLabel: l10n[.actionHide],
+                    saveLabel: l10n[.actionSave]
+                ) {
+                    model.saveSecret(current.recognition.paddle.cloudCredential)
+                }
+                .task(id: current.recognition.paddle.cloudCredential) {
+                    model.loadSecret(current.recognition.paddle.cloudCredential)
+                }
             }
-            TextField(l10n[.enginesPaddleCloud], text: s.recognition.paddle.cloudEndpoint).textFieldStyle(.roundedBorder)
-            HStack {
-                SecretField(
-                    l10n[.enginesApiKey], text: model.secretBinding(current.recognition.paddle.cloudCredential),
-                    showLabel: l10n[.actionShow], hideLabel: l10n[.actionHide])
-                Button(l10n[.actionSave]) { model.saveSecret(current.recognition.paddle.cloudCredential) }
+            Section(l10n[.actionExportMarkdown]) {
+                markdownExportRows(s: s, current: current, paddle: paddle)
             }
-            Divider()
-            markdownExportSection(s: s, current: current, paddle: paddle)
         }
     }
 
     @ViewBuilder
-    private func markdownExportSection(s: SettingsBindings, current: SettingsSnapshot, paddle: PaddleInstallation) -> some View {
+    private func markdownExportRows(s: SettingsBindings, current: SettingsSnapshot, paddle: PaddleInstallation) -> some View {
         Picker(l10n[.enginesMarkdownEngine], selection: s.recognition.markdownEngine) {
             Text(l10n[.enginesMarkdownLocalServer]).tag(MarkdownExportEngineKind.localServer)
             Text(l10n[.enginesMarkdownCloudVlm]).tag(MarkdownExportEngineKind.cloudVLM)
@@ -64,12 +78,12 @@ struct PaddleSettingsSection: View {
                     Text(l10n.string(rawKey: "analysis.\(provider.rawValue)")).tag(provider)
                 }
             }
-            if let config = current.recognition.config(for: current.recognition.markdownVLMProvider) {
-                if config.locality != .onDevice,
-                   (model.secrets[config.credential] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    StatusDot(.warn, label: l10n[.enginesMarkdownVlmUnconfigured])
-                        .task(id: config.credential) { model.loadSecret(config.credential) }
-                }
+            if let config = current.recognition.config(for: current.recognition.markdownVLMProvider),
+               config.locality != .onDevice,
+               (model.secrets[config.credential] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                StatusDot(.warn, label: l10n[.enginesMarkdownVlmUnconfigured])
+                    .fixedSize(horizontal: false, vertical: true)
+                    .task(id: config.credential) { model.loadSecret(config.credential) }
             }
         }
     }
@@ -80,12 +94,15 @@ struct PaddleSettingsSection: View {
         case .downloading(let progress, let file):
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
                 StatusDot(.busy, label: l10n.string(.enginesPaddleDownloading, file ?? "PP-OCRv5_server"))
-                ProgressView(value: progress).progressViewStyle(.linear)
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .frame(width: DS.Size.formLabel)
             }
         case .failed(let reason):
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
                 StatusDot(.error, label: l10n[.enginesPaddleDownloadFailed], detail: reason)
                 Button(l10n[.actionRetry]) { requestServerModelDownload() }
+                    .fixedSize()
             }
         case .idle:
             if !paddle.missingServerModels.isEmpty {
@@ -96,6 +113,7 @@ struct PaddleSettingsSection: View {
                         detail: paddle.executablePath
                     )
                     Button(l10n[.enginesPaddleDownload]) { requestServerModelDownload() }
+                        .fixedSize()
                 }
             } else {
                 StatusDot(.ok, label: l10n[.enginesMarkdownServerReady], detail: paddle.executablePath)
@@ -117,11 +135,13 @@ struct PaddleSettingsSection: View {
                 StatusDot(.busy, label: l10n.string(.enginesPaddleDownloading, file ?? "PP-OCRv5_mobile"))
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
+                    .frame(width: DS.Size.formLabel)
             }
         case .failed(let reason):
             VStack(alignment: .trailing, spacing: DS.Space.s1) {
                 StatusDot(.error, label: l10n[.enginesPaddleDownloadFailed], detail: reason)
                 Button(l10n[.actionRetry]) { model.downloadPaddleModels() }
+                    .fixedSize()
             }
         case .idle:
             if !paddle.missingModels.isEmpty {
@@ -132,6 +152,7 @@ struct PaddleSettingsSection: View {
                         detail: paddle.executablePath
                     )
                     Button(l10n[.enginesPaddleDownload]) { model.downloadPaddleModels() }
+                        .fixedSize()
                 }
             } else {
                 StatusDot(.ok, label: paddle.version ?? l10n[.healthAvailable], detail: paddle.executablePath)

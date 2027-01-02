@@ -15,7 +15,11 @@ struct SettingsRootView: View {
                 Label(l10n.string(rawKey: "settings.page.\(page.rawValue)"), systemImage: page.systemImage)
                     .tag(page)
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: DS.Size.settingsSidebar)
+            .navigationSplitViewColumnWidth(
+                min: DS.Size.settingsSidebarMin,
+                ideal: DS.Size.settingsSidebar,
+                max: DS.Size.settingsSidebarMax
+            )
         } detail: {
             detail
                 .navigationTitle(l10n.string(rawKey: "settings.page.\(model.selection.rawValue)"))
@@ -73,114 +77,28 @@ struct GeneralPage: View {
     @Environment(Localizer.self) private var l10n
 
     var body: some View {
-        let settings = model.bindings
-        let current = model.settings
         ScrollViewReader { proxy in
-        Form {
-            Section(l10n[.settingsGeneralPermissions]) {
-                ForEach(PermissionKind.allCases, id: \.self) { kind in
-                    PermissionRow(kind: kind, granted: model.permissionStates[kind] ?? false) { model.grant(kind) }
+            Form {
+                permissionsSection
+                savingSection
+                captureSection
+                interfaceSection
+                overlaySection
+                autoCopySection
+                historySection
+                updatesSection
+                resetSection
+            }
+            .formStyle(.grouped)
+            .onChange(of: model.scrollRequest, initial: true) { _, request in
+                guard let request, request.section == .updates else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    try? await Task.sleep(for: .milliseconds(80))
+                    proxy.scrollTo(SettingsSection.updates, anchor: .center)
+                    model.clearScrollRequest(request.id)
                 }
             }
-            Section(l10n[.settingsGeneralSaving]) {
-                LabeledContent(l10n[.settingsGeneralSaveLocation]) {
-                    HStack(spacing: DS.Space.s2) {
-                        Text(model.saveLocation.path(percentEncoded: false))
-                            .font(DS.Typography.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Button(l10n[.settingsGeneralChoose]) { model.chooseSaveLocation() }
-                        IconButton(l10n[.settingsGeneralReveal], systemImage: "folder") { model.revealSaveLocation() }
-                        IconButton(l10n[.settingsGeneralResetLocation], systemImage: "arrow.counterclockwise") { model.resetSaveLocation() }
-                    }
-                }
-                Picker(l10n[.settingsGeneralFormat], selection: settings.export.format) {
-                    ForEach(ExportFormat.allCases, id: \.self) { format in
-                        Text(verbatim: format.rawValue.uppercased()).tag(format)
-                    }
-                }
-                if current.export.format.isLossy {
-                    QualitySlider(
-                        title: l10n[.settingsGeneralQuality],
-                        value: current.export.format == .jpeg ? settings.export.jpegQuality : settings.export.heicQuality
-                    )
-                }
-                Toggle(l10n[.settingsGeneralSound], isOn: settings.general.playsSound)
-            }
-            Section(l10n[.settingsGeneralCapture]) {
-                Toggle(l10n[.settingsGeneralDetectWindows], isOn: settings.general.detectsWindows)
-                Text(l10n[.settingsGeneralDetectWindowsNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
-                Toggle(l10n[.settingsGeneralHideDesktopIcons], isOn: settings.general.hidesDesktopIcons)
-            }
-            Section(l10n[.settingsGeneralInterface]) {
-                Picker(l10n[.settingsGeneralLanguage], selection: Binding(
-                    get: { model.settings.general.interfaceLanguage ?? "" },
-                    set: { model.setInterfaceLanguage($0.isEmpty ? nil : $0) }
-                )) {
-                    Text(l10n[.settingsGeneralLanguageSystem]).tag("")
-                    Divider()
-                    ForEach(Localizer.supportedLanguages, id: \.self) { code in
-                        Text(verbatim: Localizer.nativeName(code)).tag(code)
-                    }
-                }
-                Text(l10n[.settingsGeneralLanguageNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
-            }
-            Section(l10n[.settingsGeneralOverlay]) {
-                Picker(l10n[.settingsGeneralOverlayMode], selection: Binding(
-                    get: { current.presentation.automaticOverlay ? OverlayChoice.automatic : OverlayChoice(current.presentation.overlayMode) },
-                    set: { choice in
-                        current.presentation.automaticOverlay = choice == .automatic
-                        if let mode = choice.mode { current.presentation.overlayMode = mode }
-                    }
-                )) {
-                    Text(l10n[.settingsGeneralOverlayAutomatic]).tag(OverlayChoice.automatic)
-                    Text(l10n[.overlayBelowOriginal]).tag(OverlayChoice.below)
-                    Text(l10n[.overlayReplaceOriginal]).tag(OverlayChoice.replace)
-                }
-                Text(l10n[.settingsGeneralOverlayNote]).font(DS.Typography.caption).foregroundStyle(.secondary)
-            }
-            Section(l10n[.settingsGeneralAutoCopy]) {
-                Toggle(l10n[.settingsGeneralAutoCopyRecognition], isOn: settings.recognition.autoCopyRecognition)
-                Toggle(l10n[.settingsGeneralAutoCopyTranslation], isOn: settings.recognition.autoCopyTranslation)
-            }
-            Section(l10n[.settingsGeneralHistory]) {
-                Stepper(value: settings.history.limit, in: HistorySettings.limitRange, step: 50) {
-                    LabeledContent(l10n[.settingsGeneralHistoryLimit]) {
-                        Text(current.history.limit, format: .number).font(DS.Typography.mono)
-                    }
-                }
-            }
-            Section {
-                if let flow = model.updateFlow {
-                    UpdateSettingsRow(flow: flow, appVersion: model.appVersion)
-                        .id(SettingsSection.updates)
-                }
-                Picker(l10n[.settingsGeneralUpdateChannel], selection: settings.general.updateChannel) {
-                    Text(l10n[.settingsGeneralUpdateChannelStable]).tag(UpdateChannel.stable)
-                    Text(l10n[.settingsGeneralUpdateChannelDev]).tag(UpdateChannel.dev)
-                }
-            } header: {
-                Text(l10n[.settingsGeneralUpdates])
-            } footer: {
-                Text(l10n[.settingsGeneralUpdateChannelNote])
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Button(l10n[.settingsGeneralResetAll], role: .destructive) { model.confirmingReset = true }
-            }
-        }
-        .formStyle(.grouped)
-        .onChange(of: model.scrollRequest, initial: true) { _, request in
-            guard let request, request.section == .updates else { return }
-            Task { @MainActor in
-                await Task.yield()
-                try? await Task.sleep(for: .milliseconds(80))
-                proxy.scrollTo(SettingsSection.updates, anchor: .center)
-                model.clearScrollRequest(request.id)
-            }
-        }
         }
         .onChange(of: model.updateFlow?.notice, initial: false) { _, notice in
             guard let notice, let flow = model.updateFlow else { return }
@@ -194,6 +112,158 @@ struct GeneralPage: View {
             Button(l10n[.actionCancel], role: .cancel) {}
         } message: {
             Text(l10n[.settingsGeneralResetConfirmMessage])
+        }
+    }
+
+    private var permissionsSection: some View {
+        Section(l10n[.settingsGeneralPermissions]) {
+            ForEach(PermissionKind.allCases, id: \.self) { kind in
+                PermissionRow(kind: kind, granted: model.permissionStates[kind] ?? false) { model.grant(kind) }
+            }
+        }
+    }
+
+    private var savingSection: some View {
+        let settings = model.bindings
+        let current = model.settings
+        return Section(l10n[.settingsGeneralSaving]) {
+            LabeledContent(l10n[.settingsGeneralSaveLocation]) {
+                HStack(spacing: DS.Space.s2) {
+                    Text(model.saveLocation.path(percentEncoded: false))
+                        .font(DS.Typography.secondary)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                        .layoutPriority(0)
+                    Button(l10n[.settingsGeneralChoose]) { model.chooseSaveLocation() }
+                        .fixedSize()
+                    HStack(spacing: DS.Space.s1) {
+                        IconButton(l10n[.settingsGeneralReveal], systemImage: "folder") { model.revealSaveLocation() }
+                        IconButton(l10n[.settingsGeneralResetLocation], systemImage: "arrow.counterclockwise") { model.resetSaveLocation() }
+                    }
+                }
+            }
+            Picker(l10n[.settingsGeneralFormat], selection: settings.export.format) {
+                ForEach(ExportFormat.allCases, id: \.self) { format in
+                    Text(verbatim: format.rawValue.uppercased()).tag(format)
+                }
+            }
+            if current.export.format.isLossy {
+                QualitySlider(
+                    title: l10n[.settingsGeneralQuality],
+                    value: current.export.format == .jpeg ? settings.export.jpegQuality : settings.export.heicQuality
+                )
+            }
+            Toggle(l10n[.settingsGeneralSound], isOn: settings.general.playsSound)
+        }
+    }
+
+    private var captureSection: some View {
+        let settings = model.bindings
+        return Section(l10n[.settingsGeneralCapture]) {
+            Toggle(isOn: settings.general.detectsWindows) {
+                VStack(alignment: .leading, spacing: DS.Space.s1 / 2) {
+                    Text(l10n[.settingsGeneralDetectWindows])
+                    Text(l10n[.settingsGeneralDetectWindowsNote])
+                        .font(DS.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Toggle(l10n[.settingsGeneralHideDesktopIcons], isOn: settings.general.hidesDesktopIcons)
+        }
+    }
+
+    private var interfaceSection: some View {
+        Section {
+            Picker(l10n[.settingsGeneralLanguage], selection: Binding(
+                get: { model.settings.general.interfaceLanguage ?? "" },
+                set: { model.setInterfaceLanguage($0.isEmpty ? nil : $0) }
+            )) {
+                Text(l10n[.settingsGeneralLanguageSystem]).tag("")
+                Divider()
+                ForEach(Localizer.supportedLanguages, id: \.self) { code in
+                    Text(verbatim: Localizer.nativeName(code)).tag(code)
+                }
+            }
+        } header: {
+            Text(l10n[.settingsGeneralInterface])
+        } footer: {
+            Text(l10n[.settingsGeneralLanguageNote])
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var overlaySection: some View {
+        let current = model.settings
+        return Section {
+            Picker(l10n[.settingsGeneralOverlayMode], selection: Binding(
+                get: { current.presentation.automaticOverlay ? OverlayChoice.automatic : OverlayChoice(current.presentation.overlayMode) },
+                set: { choice in
+                    current.presentation.automaticOverlay = choice == .automatic
+                    if let mode = choice.mode { current.presentation.overlayMode = mode }
+                }
+            )) {
+                Text(l10n[.settingsGeneralOverlayAutomatic]).tag(OverlayChoice.automatic)
+                Text(l10n[.overlayBelowOriginal]).tag(OverlayChoice.below)
+                Text(l10n[.overlayReplaceOriginal]).tag(OverlayChoice.replace)
+            }
+        } header: {
+            Text(l10n[.settingsGeneralOverlay])
+        } footer: {
+            Text(l10n[.settingsGeneralOverlayNote])
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var autoCopySection: some View {
+        let settings = model.bindings
+        return Section(l10n[.settingsGeneralAutoCopy]) {
+            Toggle(l10n[.settingsGeneralAutoCopyRecognition], isOn: settings.recognition.autoCopyRecognition)
+            Toggle(l10n[.settingsGeneralAutoCopyTranslation], isOn: settings.recognition.autoCopyTranslation)
+        }
+    }
+
+    private var historySection: some View {
+        let settings = model.bindings
+        let current = model.settings
+        return Section(l10n[.settingsGeneralHistory]) {
+            Stepper(value: settings.history.limit, in: HistorySettings.limitRange, step: 50) {
+                LabeledContent(l10n[.settingsGeneralHistoryLimit]) {
+                    Text(current.history.limit, format: .number)
+                        .font(DS.Typography.mono)
+                        .monospacedDigit()
+                }
+            }
+        }
+    }
+
+    private var updatesSection: some View {
+        let settings = model.bindings
+        return Section {
+            if let flow = model.updateFlow {
+                UpdateSettingsRow(flow: flow, appVersion: model.appVersion)
+                    .id(SettingsSection.updates)
+            }
+            Picker(l10n[.settingsGeneralUpdateChannel], selection: settings.general.updateChannel) {
+                Text(l10n[.settingsGeneralUpdateChannelStable]).tag(UpdateChannel.stable)
+                Text(l10n[.settingsGeneralUpdateChannelDev]).tag(UpdateChannel.dev)
+            }
+        } header: {
+            Text(l10n[.settingsGeneralUpdates])
+        } footer: {
+            Text(l10n[.settingsGeneralUpdateChannelNote])
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var resetSection: some View {
+        Section {
+            Button(l10n[.settingsGeneralResetAll], role: .destructive) { model.confirmingReset = true }
         }
     }
 }
@@ -214,9 +284,14 @@ struct QualitySlider: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack {
-                Slider(value: $value, in: 0.3...1, step: 0.05).frame(maxWidth: 220)
-                Text(value, format: .percent.precision(.fractionLength(0))).font(DS.Typography.mono).frame(width: 48, alignment: .trailing)
+            HStack(spacing: DS.Space.s2) {
+                Slider(value: $value, in: 0.3...1, step: 0.05)
+                    .labelsHidden()
+                    .frame(width: DS.Size.settingsSlider)
+                Text(value, format: .percent.precision(.fractionLength(0)))
+                    .font(DS.Typography.mono)
+                    .monospacedDigit()
+                    .frame(width: DS.Size.settingsSliderReadout, alignment: .trailing)
             }
         }
     }
@@ -328,9 +403,10 @@ struct PermissionRow: View {
             if granted {
                 StatusDot(.ok, label: l10n[.permissionGranted])
             } else {
-                HStack {
+                HStack(spacing: DS.Space.s2) {
                     StatusDot(.warn, label: l10n[.permissionNotGranted])
                     Button(l10n[.permissionGrant], action: action)
+                        .fixedSize()
                 }
             }
         } label: {
@@ -353,25 +429,27 @@ struct ShortcutsPage: View {
         Form {
             Section {
                 ForEach(HotkeyAction.allCases, id: \.self) { action in
-                    VStack(alignment: .trailing, spacing: DS.Space.s1) {
-                        LabeledContent(l10n.string(rawKey: "hotkey.\(action.rawValue)")) {
-                            ShortcutRecorder(
-                                current: model.settings.shortcuts[action].displayString,
-                                prompt: l10n[.settingsShortcutsRecording],
-                                recordLabel: l10n[.settingsShortcutsRecord],
-                                resetLabel: l10n[.settingsShortcutsReset],
-                                isRecording: model.recording == action,
-                                onStart: { model.startRecording(action) },
-                                onRecord: { model.record($0, for: action) },
-                                onCancel: { model.cancelRecording() },
-                                onReset: { model.resetShortcut(action) }
-                            )
-                        }
-                        if let message = model.shortcutMessage, message.action == action {
-                            Label(message.text, systemImage: "exclamationmark.triangle.fill")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(.secondary)
-                                .symbolRenderingMode(.multicolor)
+                    LabeledContent {
+                        ShortcutRecorder(
+                            current: model.settings.shortcuts[action].displayString,
+                            prompt: l10n[.settingsShortcutsRecording],
+                            recordLabel: l10n[.settingsShortcutsRecord],
+                            resetLabel: l10n[.settingsShortcutsReset],
+                            isRecording: model.recording == action,
+                            onStart: { model.startRecording(action) },
+                            onRecord: { model.record($0, for: action) },
+                            onCancel: { model.cancelRecording() },
+                            onReset: { model.resetShortcut(action) }
+                        )
+                    } label: {
+                        VStack(alignment: .leading, spacing: DS.Space.s1 / 2) {
+                            Text(l10n.string(rawKey: "hotkey.\(action.rawValue)"))
+                            if let message = model.shortcutMessage, message.action == action {
+                                Label(message.text, systemImage: "exclamationmark.triangle.fill")
+                                    .font(DS.Typography.caption)
+                                    .foregroundStyle(.secondary)
+                                    .symbolRenderingMode(.multicolor)
+                            }
                         }
                     }
                 }
@@ -431,9 +509,14 @@ struct LabeledSlider: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack {
-                Slider(value: $value, in: range, step: step).frame(maxWidth: 220)
-                Text(value, format: .number.precision(.fractionLength(0))).font(DS.Typography.mono).frame(width: 36, alignment: .trailing)
+            HStack(spacing: DS.Space.s2) {
+                Slider(value: $value, in: range, step: step)
+                    .labelsHidden()
+                    .frame(width: DS.Size.settingsSlider)
+                Text(value, format: .number.precision(.fractionLength(0)))
+                    .font(DS.Typography.mono)
+                    .monospacedDigit()
+                    .frame(width: DS.Size.settingsSliderReadout, alignment: .trailing)
             }
         }
     }

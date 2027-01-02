@@ -16,6 +16,7 @@ public enum DS {
 
     public enum Radius {
         public static let s: CGFloat = 4
+        public static let control: CGFloat = 6
         public static let m: CGFloat = 8
         public static let l: CGFloat = 12
     }
@@ -29,6 +30,20 @@ public enum DS {
         public static let toolbarHeight: CGFloat = 36
         public static let thumbnail: CGFloat = 48
         public static let settingsSidebar: CGFloat = 200
+        public static let settingsSidebarMin: CGFloat = 170
+        public static let settingsSidebarMax: CGFloat = 220
+        public static let settingsField: CGFloat = 300
+        public static let settingsCompactField: CGFloat = 150
+        public static let settingsControlHeight: CGFloat = 24
+        public static let settingsModelPopoverWidth: CGFloat = 320
+        public static let settingsModelPopoverMaxHeight: CGFloat = 260
+        public static let settingsModelPopoverRowHeight: CGFloat = 26
+        public static let settingsSlider: CGFloat = 220
+        public static let settingsSliderReadout: CGFloat = 48
+        public static let settingsShortcutMinWidth: CGFloat = 136
+        public static let settingsPromptMinHeight: CGFloat = 200
+        public static let settingsListIndex: CGFloat = 24
+        public static let settingsStatusIcon: CGFloat = 14
         public static let formLabel: CGFloat = 160
     }
 
